@@ -64,6 +64,8 @@ export function startPurchase(track: PayTrack, days = 30): void {
 export const hasPaidPlan = (): boolean => Object.values(getProfile().planUntil).some((u) => !!u && u > Date.now());
 export const fmtSum = (n: number): string => n.toLocaleString('ru-RU').replace(/,/g, ' ');
 export const fmtDate = (ms: number): string => new Date(ms).toLocaleDateString('uz-UZ', { day: '2-digit', month: '2-digit', year: 'numeric' });
+/** Sana va vaqt (admin jadvallari): «05.12.2026 20:41» — soat va daqiqa bilan. */
+export const fmtDateTime = (ms: number): string => new Date(ms).toLocaleString('uz-UZ', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 
 /** Ilova ochilganda: to'lov ulangan bo'lsa, obuna holati faqat serverdan olinadi (qurilmadagi eski demo belgilari tozalanadi). */
 export async function initPay(): Promise<void> {

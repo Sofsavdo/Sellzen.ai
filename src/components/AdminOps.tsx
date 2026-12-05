@@ -2,7 +2,7 @@
 import { Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getAccount } from '../lib/account';
-import { fmtDate, fmtSum } from '../lib/pay';
+import { fmtDate, fmtDateTime, fmtSum } from '../lib/pay';
 import { L } from '../i18n';
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -43,6 +43,7 @@ export function UsersPanel() {
     try { const r = await call<{ until: number }>('/api/staff/grant', { method: 'POST', body: JSON.stringify({ nickname, track: plan, days, reason: reason.trim() }) }); setMsg(L('{0}: obuna {1} gacha.', [nickname, fmtDate(r.until)])); setReason(''); await search(true); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
   const now = Date.now();
+  const [history, setHistory] = useState<number | null>(null);
   return (
     <section className="card">
       <h3 style={{ marginTop: 0 }}>{L('Foydalanuvchilar')}</h3>
@@ -63,11 +64,11 @@ export function UsersPanel() {
             const active = groupSubs(u.subs.filter((s) => s.until > now));
             return (
               <tr key={u.id}>
-                <td><b>{u.nickname}</b>{u.role && <small className="muted"> · {ROLE_UZ[u.role] ?? u.role}</small>}<br /><small className="muted">{fmtDate(u.createdAt)}</small><br /><button className="btn sm" style={{ marginTop: 6 }} disabled={busy} onClick={() => void give(u.nickname)}>{L('Obuna berish')}</button></td>
+                <td><b>{u.nickname}</b>{u.role && <small className="muted"> · {ROLE_UZ[u.role] ?? u.role}</small>}<br /><small className="muted">{L('Qo‘shilgan: {0}', [fmtDateTime(u.createdAt)])}</small><br /><button className="btn sm" style={{ marginTop: 6 }} disabled={busy} onClick={() => void give(u.nickname)}>{L('Obuna berish')}</button></td>
                 <td>{u.xp}<br /><small className="muted">🔥 {u.streak}</small></td>
                 <td>{active.length ? active.map((s) => <div key={s.track}><small>{TRACK_UZ[s.track] ?? s.track}: {fmtDate(s.until)}</small></div>) : <small className="muted">{L('Bepul')}</small>}</td>
                 <td>{u.paidCount ? <>{u.paidCount} · {fmtSum(u.paidSum)}</> : '—'}</td>
-                <td><small>{fmtDate(u.updatedAt)}</small></td>
+                <td><small>{fmtDateTime(u.updatedAt)}</small><br /><button className="btn sm" style={{ marginTop: 6 }} onClick={() => setHistory(history === u.id ? null : u.id)}>{L('Tarix')}</button>{history === u.id && <UserTimeline id={u.id} />}</td>
               </tr>
             );
           })}</tbody></table></div>
@@ -98,8 +99,8 @@ export function PaymentsPanel() {
       {list && <p className="muted">{L('To‘langan: {0} ta · {1} so‘m', [paid.length, fmtSum(paid.reduce((s, p) => s + (p.hamyon_amount ?? p.amount), 0))])}</p>}
       {claimed.length > 0 && <p className="notice">{L('«Men o‘tkazdim» deb bosilgan, lekin tushmagan: {0} ta. Bank ilovasida summani tekshiring va pul tushgan bo‘lsa «Qo‘lda tasdiqlash»ni bosing.', [claimed.length])}</p>}
       {list && (list.length === 0 ? <p className="muted">{L('Hali to‘lov yo‘q.')}</p> : (
-        <div className="table-scroll"><table className="data"><thead><tr><th>{L('Sana')}</th><th>{L('Laqab')}</th><th>{L('Tarif')}</th><th>{L('Summa')}</th><th>{L('Holat')}</th><th /></tr></thead>
-          <tbody>{list.map((p) => <tr key={p.id}><td><small>{fmtDate(p.created_at)}</small></td><td>{p.nickname}</td><td>{TRACK_UZ[p.track] ?? p.track} · {p.days} {L('kun')}</td><td>{fmtSum(p.hamyon_amount ?? p.amount)}</td><td><span className={`badge${p.status === 'success' ? ' on' : ''}`}>{STATUS_UZ[p.status] ?? p.status}</span>{p.claimed_at && p.status !== 'success' && <><br /><span className="badge warn">{L('To‘ladim dedi')}</span></>}{p.error && <><br /><small className="muted">{p.error}</small></>}</td><td>{['pending', 'prepared', 'cancelled', 'expired'].includes(p.status) && <button className="btn sm" onClick={() => void approve(p.id)}>{L('Qo‘lda tasdiqlash')}</button>}</td></tr>)}</tbody></table></div>
+        <div className="table-scroll"><table className="data"><thead><tr><th>{L('To‘lovga urinish vaqti')}</th><th>{L('Laqab')}</th><th>{L('Tarif')}</th><th>{L('Summa')}</th><th>{L('Holat')}</th><th /></tr></thead>
+          <tbody>{list.map((p) => <tr key={p.id}><td><small>{fmtDateTime(p.created_at)}</small>{p.claimed_at ? <><br /><small className="muted">{L('«O‘tkazdim» bosildi: {0}', [fmtDateTime(p.claimed_at)])}</small></> : null}{p.paid_at ? <><br /><small className="ok">{L('To‘langan: {0}', [fmtDateTime(p.paid_at)])}</small></> : null}</td><td>{p.nickname}</td><td>{TRACK_UZ[p.track] ?? p.track} · {p.days} {L('kun')}</td><td>{fmtSum(p.hamyon_amount ?? p.amount)}</td><td><span className={`badge${p.status === 'success' ? ' on' : ''}`}>{STATUS_UZ[p.status] ?? p.status}</span>{p.claimed_at && p.status !== 'success' && <><br /><span className="badge warn">{L('To‘ladim dedi')}</span></>}{p.error && <><br /><small className="muted">{p.error}</small></>}</td><td>{['pending', 'prepared', 'cancelled', 'expired'].includes(p.status) && <button className="btn sm" onClick={() => void approve(p.id)}>{L('Qo‘lda tasdiqlash')}</button>}</td></tr>)}</tbody></table></div>
       ))}
     </section>
   );
@@ -159,7 +160,7 @@ export function LeadsPanel() {
         <div className="table-scroll"><table className="data wrap"><thead><tr><th>{L('O‘quvchi')}</th><th>{L('Telefon')}</th><th>{L('Maqsad')}</th><th>{L('Holat')}</th><th>{L('Izoh')}</th></tr></thead>
           <tbody>{list.map((l) => (
             <tr key={l.playerId}>
-              <td><b>{l.nickname}</b><br /><small className="muted">{fmtDate(l.signedUpAt)} · {l.xp} {L('XP')}{l.subscribedUntil && l.subscribedUntil > now ? ` · ${L('obuna')} ${fmtDate(l.subscribedUntil)}` : ''}</small></td>
+              <td><b>{l.nickname}</b><br /><small className="muted">{fmtDateTime(l.signedUpAt)} · {l.xp} {L('XP')}{l.subscribedUntil && l.subscribedUntil > now ? ` · ${L('obuna')} ${fmtDate(l.subscribedUntil)}` : ''}</small></td>
               <td><a href={`tel:${l.phone}`}>{l.phone}</a>{l.source === 'telegram' && <><br /><small className="muted">{L('Telegram ✓')}</small></>}</td>
               <td>{l.goal ? GOAL_UZ[l.goal] ?? l.goal : '—'}{l.level && ` · ${l.level}`}{l.minutes && <><br /><small className="muted">{L('{0} daq/kun', [l.minutes])}</small></>}</td>
               <td><select value={l.status} onChange={(e) => void set(l, { status: e.target.value })} aria-label={L('Holat')}>{Object.entries(LEAD_UZ).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>{l.handledBy && <><br /><small className="muted">{l.handledBy}</small></>}</td>
@@ -199,6 +200,73 @@ export function AuditPanel() {
         <div className="table-scroll"><table className="data wrap"><thead><tr><th>{L('Vaqt')}</th><th>{L('Kim')}</th><th>{L('Amal')}</th></tr></thead>
           <tbody>{rows.map((a) => <tr key={a.id}><td><small>{new Date(a.ts).toLocaleString('ru-RU')}</small></td><td>{a.actor ?? L('tizim')}</td><td>{ACTION_UZ[a.action] ?? a.action}{a.target && <><br /><small className="muted">{target(a)}</small></>}</td></tr>)}</tbody></table></div>
       ))}
+    </section>
+  );
+}
+
+interface TlEvent { ts: number; kind: string; text: string }
+const PAY_ST: Record<string, string> = { success: L('to‘langan'), pending: L('kutilmoqda'), prepared: L('kutilmoqda'), cancel: L('bekor'), cancelled: L('bekor'), expired: L('muddati o‘tgan'), error: L('xato') };
+function tlText(e: TlEvent): string {
+  const [a, b, c, d, f] = e.text.split('|');
+  switch (e.kind) {
+    case 'joined': return L('Ro‘yxatdan o‘tdi');
+    case 'login': return L('Hisobga kirdi (yangi qurilma/sessiya)');
+    case 'seen': return e.text === 'lastActive' ? L('Oxirgi faollik (progress yangilandi)') : L('Sessiyada oxirgi ko‘rinish');
+    case 'payment': return `${L('To‘lovga urindi')}: ${TRACK_UZ[a ?? ''] ?? a} · ${b} ${L('kun')} · ${fmtSum(Number(c))} · ${PAY_ST[d ?? ''] ?? d}${f ? ` (${f})` : ''}`;
+    case 'paid': return `${L('To‘lov qabul qilindi')}: ${TRACK_UZ[a ?? ''] ?? a} · ${b} ${L('kun')} · ${fmtSum(Number(c))}`;
+    case 'grant': return `${L('Qo‘lda obuna berildi')} ${(c ?? '') || ''}`.trim() + (b ? ` — ${b}` : '');
+    case 'role': return L('Rol o‘zgardi');
+    default: return e.text;
+  }
+}
+/** Bitta foydalanuvchi tarixi: qachon qo'shilgan, kirishlar, to'lovga urinishlar (soat va daqiqa bilan), obuna berilishi. */
+export function UserTimeline({ id }: { id: number }) {
+  const [ev, setEv] = useState<TlEvent[] | null>(null);
+  const [err, setErr] = useState('');
+  useEffect(() => { void call<{ events: TlEvent[] }>(`/api/admin/users/${id}/timeline`).then((j) => setEv(j.events)).catch((e: Error) => setErr(e.message)); }, [id]);
+  return (
+    <div style={{ marginTop: 8, textAlign: 'left', minWidth: 260 }}>
+      {err && <small className="notice">{err}</small>}
+      {ev && <ul style={{ margin: 0, paddingLeft: 16, fontSize: 12.5 }}>{ev.map((e, i) => <li key={`${e.ts}${i}`}><b>{fmtDateTime(e.ts)}</b> — {tlText(e)}</li>)}</ul>}
+    </div>
+  );
+}
+
+const SECTION_UZ: Record<string, string> = { home: L('Bosh sahifa'), learn: L('Darslar'), lang: L('Til kurslari'), coach: L('Sellzen ustoz'), exam: L('Imtihon'), pricing: L('Tariflar/to‘lov'), profile: L('Profil'), games: L('O‘yinlar'), mistakes: L('Xatolar'), auth: L('Kirish/ro‘yxat'), admin: L('Admin'), groups: L('Guruhlar'), partners: L('Hamkorlik'), support: L('Yordam'), other: L('Boshqa') };
+interface Online { total: number; users: number; guests: number; bySection: Record<string, number>; list: { playerId: number; nickname: string; route: string; section: string; seenAgo: number; onlineFor: number; inRouteFor: number }[] }
+const dur = (s: number): string => (s < 60 ? L('{0} soniya', [s]) : s < 3600 ? L('{0} daqiqa', [Math.round(s / 60)]) : L('{0} soat {1} daqiqa', [Math.floor(s / 3600), Math.round((s % 3600) / 60)]));
+/** Hozir onlayn: nechta odam, qaysi bo'limda, kim (laqab) va qancha vaqtdan beri. 10 soniyada yangilanadi. */
+export function OnlinePanel() {
+  const [d, setD] = useState<Online | null>(null);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    let dead = false;
+    const load = () => void call<Online>('/api/admin/online').then((j) => { if (!dead) { setD(j); setErr(''); } }).catch((e: Error) => { if (!dead) setErr(e.message); });
+    load(); const iv = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 10_000);
+    return () => { dead = true; clearInterval(iv); };
+  }, []);
+  return (
+    <section className="card">
+      <h3 style={{ marginTop: 0 }}>{L('Hozir onlayn')}</h3>
+      <p className="muted" style={{ fontSize: 13 }}>{L('Oxirgi 90 soniyada ilovada bo‘lganlar. Mehmonlar anonim sanaladi.')}</p>
+      {err && <p className="notice">{err}</p>}
+      {d && (
+        <>
+          <div className="kpis" style={{ display: 'flex', gap: 12, flexWrap: 'wrap', margin: '8px 0' }}>
+            <div className="kpi2"><span>{L('Jami onlayn')}</span><b style={{ fontSize: 26 }}>{d.total}</b></div>
+            <div className="kpi2"><span>{L('Kirgan o‘quvchilar')}</span><b style={{ fontSize: 26 }}>{d.users}</b></div>
+            <div className="kpi2"><span>{L('Mehmonlar')}</span><b style={{ fontSize: 26 }}>{d.guests}</b></div>
+          </div>
+          <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+            {Object.entries(d.bySection).sort((a, b) => b[1] - a[1]).map(([k, n]) => <span key={k} className="badge on">{SECTION_UZ[k] ?? k}: {n}</span>)}
+            {d.total === 0 && <span className="muted">{L('Hozir hech kim yo‘q.')}</span>}
+          </div>
+          {d.list.length > 0 && (
+            <div style={{ marginTop: 10 }}><div className="table-scroll"><table className="data"><thead><tr><th>{L('Laqab')}</th><th>{L('Bo‘lim')}</th><th>{L('Shu bo‘limda')}</th><th>{L('Onlayn')}</th></tr></thead>
+              <tbody>{d.list.map((u) => <tr key={u.playerId}><td><b>{u.nickname}</b></td><td>{SECTION_UZ[u.section] ?? u.section}<br /><small className="muted">{u.route}</small></td><td>{dur(u.inRouteFor)}</td><td>{dur(u.onlineFor)}</td></tr>)}</tbody></table></div></div>
+          )}
+        </>
+      )}
     </section>
   );
 }

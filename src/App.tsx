@@ -20,6 +20,7 @@ import Pricing from './pages/Pricing';
 import Support from './pages/Support';
 import { SupportWidget } from './components/SupportWidget';
 import { useStaleBuild } from './lib/updateCheck';
+import { usePresence } from './lib/presence';
 import Placement from './pages/Placement';
 import Start from './pages/Start';
 import Practice from './pages/Practice';
@@ -140,8 +141,9 @@ export default function App() {
 }
 
 function MainApp() {
-  const { stale, update } = useStaleBuild(); // eski keshlangan versiya ochilib qolsa — yangilash tugmasi
+  const { stale, update } = useStaleBuild();
   const hash = useHash();
+  usePresence(hash); // admin «Hozir onlayn»: kim qaysi bo'limda
   const t = useT();
   const [acc, setAcc] = useState(() => !!getAccount());
   useEffect(() => onAccountChange(() => setAcc(!!getAccount())), []);
