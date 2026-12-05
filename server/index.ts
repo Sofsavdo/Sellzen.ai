@@ -30,6 +30,9 @@ import { unlockStatus, unlockWithFriends } from './langUnlock';
 import { approveManually, cancelPayment, createPayment, entitlements, findByCallback, grant, markPrepared, applyResult, callbackOutcome, reconcile, recent, statusFor, markClaimed, claimedUnpaid } from './payments';
 import { demoMode, PERIODS, PLAN_IDS, priceFor } from './pricing';
 import { getPromo, isPassOnly, passVoice, setPromo } from './passes';
+import { cleanVid } from './presence';
+import { beat as presenceBeat, snapshot as presenceSnapshot } from './presence';
+import { userTimeline } from './adminUsers';
 import { activeDiscount, createCode, listCodes, redeemCode, setCodeActive } from './promo';
 import { addCall, callLeft, planMonthSeconds, premiumDailySeconds, ttsSeconds, voiceLeft } from './callMinutes';
 import { ensureSettings, listSettings, publicLimits, settingValue, updateSettings } from './settings';
@@ -269,6 +272,16 @@ const httpServer = createServer(async (req, res) => {
       const b = await readJson(req, 256);
       recordEvent(db, b.name, ip, b.vid); // anonim identifikator xeshlanadi; IP faqat xotirada (suiiste'mol chegarasi)
       if (b.cid !== undefined) recordClickEvent(db, b.cid, b.name); // creator linkidan kelgan click bilan bog'liq hodisa (ro'yxatdagi nomlargina, bir click — bir marta)
+      res.writeHead(204); return void res.end();
+    }
+    // «Hozir onlayn»: har ~40 soniyada mijoz yo'lini yuboradi (token ixtiyoriy: mehmon ham sanaladi). Bazaga yozilmaydi.
+    if (req.method === 'POST' && url.pathname === '/api/presence') {
+      const b = await readJson(req, 512);
+      const tok = String(req.headers['x-token'] ?? '');
+      let pid: number | null = null;
+      try { pid = tok ? byToken(db, tok).id || null : null; } catch { /* token eskirgan — mehmon sifatida sanaladi */ }
+      const nick = pid ? (db.prepare('SELECT nickname FROM players WHERE id = ?').get(pid) as { nickname: string } | undefined)?.nickname ?? null : null;
+      presenceBeat({ pid, nickname: nick, vid: cleanVid(b.vid), route: b.route });
       res.writeHead(204); return void res.end();
     }
     // Kirgan o'quvchining hodisasi (Analytics 2.0): token majburiy, bir kunda bir hodisa bir marta sanaladi
@@ -576,6 +589,9 @@ const httpServer = createServer(async (req, res) => {
       const records = listBands(db, me.id);
       return send(res, 200, { records, summary: bandSummary(records) });
     }
+    // ---- Hozir onlayn va foydalanuvchi tarixi (admin) ----
+    if (req.method === 'GET' && url.pathname === '/api/admin/online') { requireRole(db, String(req.headers['x-token'] ?? ''), []); res.setHeader('cache-control', 'no-store'); return send(res, 200, presenceSnapshot()); }
+    { const tm = url.pathname.match(/^\/api\/admin\/users\/(\d{1,12})\/timeline$/); if (req.method === 'GET' && tm) { requireRole(db, String(req.headers['x-token'] ?? ''), []); return send(res, 200, userTimeline(db, Number(tm[1]))); } }
     // ---- Admin analitikasi ----
     if (req.method === 'GET' && url.pathname === '/api/admin/analytics') {
       requireRole(db, String(req.headers['x-token'] ?? ''), []); // faqat admin
