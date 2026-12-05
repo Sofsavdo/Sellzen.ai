@@ -19,6 +19,7 @@ import Exam from './pages/Exam';
 import Pricing from './pages/Pricing';
 import Support from './pages/Support';
 import { SupportWidget } from './components/SupportWidget';
+import { useStaleBuild } from './lib/updateCheck';
 import Placement from './pages/Placement';
 import Start from './pages/Start';
 import Practice from './pages/Practice';
@@ -139,6 +140,7 @@ export default function App() {
 }
 
 function MainApp() {
+  const { stale, update } = useStaleBuild(); // eski keshlangan versiya ochilib qolsa — yangilash tugmasi
   const hash = useHash();
   const t = useT();
   const [acc, setAcc] = useState(() => !!getAccount());
@@ -184,6 +186,7 @@ function MainApp() {
       {!fit && <Footer />}
       <PlanRunBar hash={hash} />
       <TabBar hash={hash} />
+      {stale && <div className="update-bar" role="status"><span>{L('Yangi versiya tayyor')}</span> <button type="button" className="btn sm primary" onClick={update}>{L('Yangilash')}</button></div>}
       {!wall && <SupportWidget hash={hash} />}
       <Toasts />
       <PaySheet />
