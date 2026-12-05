@@ -189,3 +189,17 @@ assert.ok(!liveKickoff({ firstCall: true, hasMemory: false, followUp: 'x' }).inc
   assert.ok(ru.includes('REACTION WORDS') && !/Qoyil|Ofarin|Barakalla/.test(ru), 'rus o‘quvchiga o‘zbekcha ibora berilmaydi');
 }
 console.log('coachMemory: OK');
+
+// 2026-12-05 (egasi: "har kuni bir xil narsa so'rayapti, dars shaklida bo'lsin, robot bilan gaplashayotgandek his qilmasin, talaffuz aralashib ketyapti")
+{
+  const t = buildLivePrompt({ adult: false, native: 'Uzbek (Latin script)', level: 'B1', rnd: () => 0.3 });
+  assert.ok(t.includes('SESSION FLOW') && t.includes('LESSON MODE') && t.includes('FREE TALK MODE') && t.includes('LESSON INVITATION'), 'dars oqimi: taklif → dars yoki erkin suhbat');
+  assert.ok(t.includes('REAL CONVERSATION') && t.includes('Stay on the topic THEY chose') && t.includes('sympathy'), 'jonli suhbat: hamdardlik, mavzuda qolish');
+  assert.ok(t.includes('PRONUNCIATION AND LANGUAGE SEPARATION') && t.includes('its OWN short sentence'), 'talaffuz: inglizcha ibora alohida gapda');
+  assert.ok(t.includes('TOPIC IDEAS') && /skip daily-routine stock questions/.test(t), 'mavzu banki');
+  const a = buildLivePrompt({ adult: false, native: 'Uzbek (Latin script)', rnd: () => 0.1 }), b = buildLivePrompt({ adult: false, native: 'Uzbek (Latin script)', rnd: () => 0.8 });
+  assert.notEqual(a.match(/TOPIC IDEAS[^\n]*/)?.[0], b.match(/TOPIC IDEAS[^\n]*/)?.[0], 'har qo‘ng‘iroqda boshqa mavzular');
+  const k = liveKickoff({ firstCall: false, hasMemory: true, rnd: () => 0 });
+  assert.ok(/either-or question: a short voice lesson/.test(k) && /no stock questions about breakfast, tea or coffee/.test(k), 'qo‘ng‘iroq boshida dars/erkin suhbat tanlovi');
+  assert.ok(!/tea or coffee, mountains or sea/.test(KICKOFF_MOVES.join(' ')), 'eski doimiy savollar yo‘q');
+}

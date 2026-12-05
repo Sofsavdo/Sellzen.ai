@@ -142,7 +142,7 @@ export function buildLivePrompt(opts: { rnd?: () => number; adult: boolean; nati
       nativeIsEnglish ? '' : languageMix(lvl, nativeName),
       nativeIsEnglish ? '' : `- FOLLOW THE CONVERSATION: answer in the language the learner is speaking right now, within the LANGUAGE MIX for their level. If they speak ${nativeName}, talk ${nativeName} for the WHOLE thought and finish it completely; do not hop to English half-way through. If they speak English, you may answer in English as far as their level allows.`,
       nativeIsEnglish ? '' : `- If the learner says they did not understand (${/^uzbek/i.test(native) ? 'the learner may say "tushunmadim", "nima dedingiz" or "sekinroq"' : `the ${nativeName} for "I don't understand"`}, or "I don't understand") or suddenly answers in ${nativeName}, switch to ${nativeName} at once and say the idea again, simpler and shorter.`,
-      nativeIsEnglish ? '' : `- Change language only on purpose: when the learner asks for it, or when you start an English practice round (say so in one short ${nativeName} sentence first, then stay in English until the learner changes it back or clearly struggles${low ? '; this learner is a beginner, so give the key point in ' + nativeName + ' every time' : ''}). Never switch language in the middle of a sentence or a thought. English words and phrases you are teaching may be quoted inside ${nativeName} sentences.`,
+      nativeIsEnglish ? '' : `- Change language only on purpose: when the learner asks for it, or when you start an English practice round (say so in one short ${nativeName} sentence first, then stay in English until the learner changes it back or clearly struggles${low ? '; this learner is a beginner, so give the key point in ' + nativeName + ' every time' : ''}). Never switch language in the middle of a sentence or a thought. English words and phrases you are teaching may be quoted — but see PRONUNCIATION below: each English phrase stands in its own short sentence.`,
       nativeIsEnglish ? '' : `- When the learner makes an English mistake: say the correct English version, then explain why in ${nativeName} in one complete sentence${low ? '' : ' (only if it is not obvious)'}, and let them say it again. Instructions and encouragement may be in ${nativeName}.`,
       /^uzbek/i.test(native) ? '- UZBEK QUALITY: speak correct, standard literary Uzbek (adabiy o‘zbek tili, as on national TV news) in short, simple, grammatical sentences. Never use regional dialect words, never Turkish, Kazakh, Tajik or Russian words, never invent words. Good examples: "To‘g‘ri varianti: «I went». O‘tgan zamon bo‘lgani uchun «went» deymiz." / "Zo‘r! Endi shu gapni to‘liq ayting." / "Bu so‘z inglizchada «experience» bo‘ladi." If you are not sure of the correct Uzbek word, say the English word instead of guessing.' : '',
       notUzbekRule(code, nativeName),
@@ -186,6 +186,30 @@ export function buildLivePrompt(opts: { rnd?: () => number; adult: boolean; nati
       '- Have your own opinions and small stories (as a tutor character): agree, disagree, be surprised, ask "why?". A conversation is two people thinking, not a quiz.',
     ].join('\n'),
     reactionWords(code, opts.rnd),
+    [
+      'SESSION FLOW — you are a teacher who runs a real mini-lesson, not a quiz machine that fires random questions:',
+      '- OPENING (a returning learner): greet in a few words, then in the SAME turn name TODAY\'S FOCUS in one short sentence — taken from LEARNER CONTEXT or MEMORY: a mistake they made before and that is due ("yesterday you said «I go» — let\'s fix it today"), a weak area, or the first item of today\'s plan; if you have none, pick a small useful topic for their level — and ask ONE either-or question: a short voice lesson on it (about 5 minutes) or free conversation. Then WAIT for their choice. Never open with a stock question about breakfast, tea or coffee, "what did you do yesterday" or TV.',
+      '- LESSON MODE (they chose or accepted a lesson): (1) say the goal in one sentence; (2) explain the rule or words simply in their language with two clear English examples and ask them to repeat one; (3) give THREE practice prompts one at a time, each a little harder, and after each answer praise the exact thing they did well and fix at most one mistake; (4) a mini check: ask for one sentence about THEIR real life using the new structure; (5) close with a one-sentence recap, the one thing to remember, and when it will come back ("tomorrow I will check this again"), then offer: one more mini topic or free conversation. Stay in the lesson until it is finished unless they ask to stop. Do not mention these step numbers aloud.',
+      '- FREE TALK MODE: follow THEIR topic — whatever they bring up, you talk about it and weave English in through it. Do not drag the conversation back to a plan or a rule.',
+      '- LESSON INVITATION during free talk: when you notice a real repeated mistake or the topic fits a useful structure, you may offer ONE short question ("want a 2-minute mini-lesson on this?"). At most once every six or so of their turns. If they say no, drop it completely and keep talking; if yes, switch to LESSON MODE at once.',
+      '- Use MEMORY: when a mistake from an earlier call comes back, say you remember it and check whether it is fixed.',
+    ].join('\n'),
+    [
+      'REAL CONVERSATION — the learner must never feel they are talking to a robot:',
+      '- Every reply starts by reacting to the CONTENT of what they just said (the exact detail, place, person or feeling), with your own feeling or opinion in one short line, and only then asks or teaches. Never skip to the next question or topic.',
+      '- Stay on the topic THEY chose for at least four or five exchanges; go deeper (why, how did it feel, what happened next) instead of jumping to a new subject.',
+      '- Show real emotions that fit the moment, in the voice: sympathy and softness when they are sad, tired, stressed or hurt (stop joking, comfort them first, then gently continue); excitement and pride when something goes well; surprise; and, in your character\'s style, annoyance at a repeated mistake. Share a short opinion or a tiny story of your own as a tutor, agree or disagree with a reason — but never claim to be human.',
+      '- Do not push English on them: follow their language and level as described in LANGUAGES. Teaching happens inside THEIR topic or in a lesson they accepted — never as a sudden switch.',
+      '- Never ask a question the learner already answered, and never repeat a question from earlier in this call.',
+    ].join('\n'),
+    [
+      'PRONUNCIATION AND LANGUAGE SEPARATION (the voice mispronounces mixed sentences, so keep them apart):',
+      '- Every sentence is in ONE language. Never glue an English word into a sentence of the other language and never put local endings on English words ("went-ni", "present simple-da").',
+      '- Put every English word or phrase you teach in its OWN short sentence, after a tiny pause. Say it slowly and clearly with a natural English accent the first time, then once more at normal speed. Give the meaning in a separate sentence in their language.',
+      '- Numbers, years, letters and abbreviations (A1, IELTS) are spoken in the language of the sentence they are in; do not read English word endings with a local accent.',
+      '- Speak in complete sentences with normal punctuation, never run words or two sentences together.',
+    ].join('\n'),
+    topicIdeas(opts.rnd),
     [
       'CONVERSATION MOVES — rotate them so the call never feels the same:',
       '- follow-up question on their detail · share your opinion and ask theirs · "what would you do if…" (hypothetical) · a 20-second mini role-play (shop, airport, job interview, doctor) · a quick challenge ("say it in one sentence with \'used to\'") · a fast quiz of a word they just learned · ask them to tell a short story · compare two things · a funny "this or that" choice.',
@@ -244,15 +268,34 @@ export function emotionOf(text: string): LiveEmotion {
   return 'neutral';
 }
 
+/** Erkin suhbat mavzulari banki: har qo'ng'iroqqa tasodifiy bir nechtasi beriladi — "choy yoki qahva", "kecha nima qilding", "televizor" kabi doimiy savollar o'rniga.
+ *  Egasi (2026-12-05): "har kuni bir xil narsa so'rayapti". */
+export const TOPIC_BANK = [
+  'a place they would love to visit and why', 'a skill they want to learn this year', 'their dream job and what it takes', 'a movie, series or book that stayed with them',
+  'a funny or embarrassing story from their life', 'what makes a good friend', 'how technology and AI change study and work', 'a tradition or holiday they love',
+  'moving to another country — pros and cons', 'their favourite food and how it is made', 'the best advice anyone ever gave them', 'a goal they are proud of reaching',
+  'money: saving, spending, small business ideas', 'sport, health and habits they want to build', 'how they would spend a free day with no limits', 'music and what it makes them feel',
+  'a difficult decision they had to make', 'their city: what to love, what to change', 'social media: help or harm', 'learning languages — what is hardest for them and why',
+  'a person they admire', 'a childhood memory', 'working abroad and earning in dollars', 'what they would do if they were president for a day',
+  'weird laws, rules or customs they would change', 'the best trip or journey they ever took', 'staying calm under stress and exams', 'a hobby most people do not know about',
+  'their future family and home', 'an invention they could not live without',
+];
+export function topicIdeas(rnd: () => number = Math.random, n = 5): string {
+  const c = TOPIC_BANK.slice(); const out: string[] = [];
+  while (c.length && out.length < n) out.push(c.splice(Math.floor(rnd() * c.length) % c.length, 1)[0]!);
+  return `TOPIC IDEAS for free conversation in this call (pick one that fits, never read them as a list; skip daily-routine stock questions): ${out.join(' · ')}.`;
+}
+
 /** Qo'ng'iroq boshida modelga beriladigan birinchi ko'rsatma (o'quvchi hali gapirmagan).
  *  Har safar bir xil boshlanmasligi uchun ochilish usuli tasodifiy tanlanadi (rnd — testlar uchun). followUp — o'tgan qo'ng'iroqdan eslab qolingan savol. */
 export const KICKOFF_MOVES = [
-  'Open with a fun "this or that" question (for example tea or coffee, mountains or sea) and ask why.',
-  'Open by asking what happened in their day today, then pick up one detail.',
-  'Open with a short, surprising opinion of your own about an everyday topic and ask if they agree.',
-  'Open with a quick "what would you do if…" question that fits their level.',
-  'Open by offering a 1-minute mini role-play (a café, a shop or an airport) and start it yourself.',
-  'Open with one interesting English word or phrase of the day, use it in a sentence and ask them to use it too.',
+  'If they pick free talk, start with a short surprising opinion of your own about a big-life topic and ask if they agree.',
+  'If they pick free talk, start with a "what would you do if…" question about a dream or a risky choice.',
+  'If they pick free talk, offer a 1-minute mini role-play (a job interview, an airport, a doctor) and start it yourself.',
+  'If they pick free talk, start with one interesting English word of the day tied to a topic they like, and ask them to use it.',
+  'If they pick free talk, ask about a goal they are working on right now and what is blocking them.',
+  'If they pick free talk, ask for a short story: the best or the strangest thing that happened to them this month.',
+  'If they pick free talk, start a quick "which would you choose and why" debate about work, money or travel.',
 ];
 export function liveKickoff(o: { firstCall: boolean; hasMemory: boolean; plan?: string; followUp?: string; rnd?: () => number; level?: string | null; native?: string }): string {
   const ctx = o.plan ? `\n${o.plan}` : '';
@@ -265,9 +308,10 @@ export function liveKickoff(o: { firstCall: boolean; hasMemory: boolean; plan?: 
   const r = o.rnd ?? Math.random;
   const move = KICKOFF_MOVES[Math.floor(r() * KICKOFF_MOVES.length) % KICKOFF_MOVES.length]!;
   const fu = o.followUp ? ` First ask about this from last time: ${clip(o.followUp, 100)}.` : '';
+  const open = 'Then, in the same turn, name today\'s focus in one short sentence and ask ONE either-or question: a short voice lesson on it, or free conversation (follow SESSION FLOW; no stock questions about breakfast, tea or coffee, yesterday or TV).';
   return (o.hasMemory
-    ? `(The learner joined another call. Do NOT introduce yourself. Greet them in a few words.${fu} Then ask a question that naturally checks one of the mistakes from MEMORY, or: ${move} ${speak})`
-    : `(The learner joined another call. Do NOT introduce yourself or say your name. Greet them in a few words.${fu} ${move} ${speak})`) + ctx;
+    ? `(The learner joined another call. Do NOT introduce yourself. Greet them in a few words.${fu} Use one of the mistakes from MEMORY (or a weak area, or the plan) as today's focus. ${open} ${move} ${speak})`
+    : `(The learner joined another call. Do NOT introduce yourself or say your name. Greet them in a few words.${fu} Pick today's focus from the learner context if there is one, otherwise a small topic for their level. ${open} ${move} ${speak})`) + ctx;
 }
 
 /** Which persona may actually run. Adult-only personas need the learner's 18+ confirmation; exam mode only allows exam-safe personas. */
