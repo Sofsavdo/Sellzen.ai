@@ -93,6 +93,16 @@ const live = liveConfigFromEnv(ai.provider === 'gemini' ? ai.key : null); // Gem
 const COACH_DAILY_LIMIT = () => settingValue('AI_COACH_DAILY_LIMIT');
 const HOST = process.env.HOST ?? (process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1');
 const DIST = fileURLToPath(new URL('../dist', import.meta.url));
+let buildCache: { at: number; v: string } = { at: 0, v: '' };
+/** dist/index.html dagi asosiy skript xeshi (masalan «2R6kt31T»); 30 soniya keshlanadi. Topilmasa — bo'sh. */
+function currentBuild(): string {
+  const now = Date.now();
+  if (now - buildCache.at < 30_000) return buildCache.v;
+  let v = '';
+  try { v = /\/assets\/index-([\w-]+)\.js/.exec(readFileSync(`${DIST}/index.html`, 'utf8'))?.[1] ?? ''; } catch { /* dist yo'q (dev) */ }
+  buildCache = { at: now, v };
+  return v;
+}
 const TRUST_PROXY = process.env.TRUST_PROXY === '1';
 // Telefon+parol va Google bilan kirish. GOOGLE_CLIENT_ID sozlanmaguncha Google tugmasi ko'rinmaydi va /api/auth/google 503 qaytaradi.
 const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID ?? '').trim() || null;
@@ -1164,6 +1174,11 @@ const httpServer = createServer(async (req, res) => {
       }
       res.writeHead(200, { 'content-type': type, 'content-length': size, 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=86400' });
       return createReadStream(full).pipe(res);
+    }
+    // Yangi versiya tekshiruvi: mijoz o'z skript xeshini shu bilan solishtiradi (sekin internetda eski keshlangan sahifa ochilib qolishi mumkin)
+    if (url.pathname === '/api/build') {
+      res.setHeader('cache-control', 'no-store');
+      return send(res, 200, { build: currentBuild() });
     }
     if (url.pathname === '/api/health') {
       // O'chirilayotganda 503 (yangi so'rovlar boshqa nusxaga o'tsin); aks holda baza javob berishini ham tekshiramiz

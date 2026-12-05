@@ -86,8 +86,8 @@ em.it { font-style: italic; font-weight: 500; }
 .eyebrow { background: var(--surface); color: var(--ink-2); border: 1.5px solid var(--line); font-weight: 650; }
 .notice { background: var(--butter-50); border: 0; border-radius: var(--r); padding: 13px 16px; color: var(--ink); }
 .lvl-tag { border-radius: 99px; padding: 2px 9px; }
-input[type=text], input[type=tel], input[type=password], input[type=number], select, textarea, .input { border-radius: 16px; border: 1.5px solid var(--line); background: var(--surface); }
-input[type=text]:focus, input[type=tel]:focus, input[type=password]:focus, select:focus, textarea:focus, input[type=number]:focus { border-color: var(--brand); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 16%, transparent); }
+input:not([type]), input[type=text], input[type=tel], input[type=password], input[type=number], input[type=email], input[type=url], input[type=search], select, textarea, .input { border-radius: 16px; border: 1.5px solid var(--line); background: var(--surface); }
+input:not([type]):focus, input[type=text]:focus, input[type=tel]:focus, input[type=password]:focus, select:focus, textarea:focus, input[type=number]:focus, input[type=email]:focus, input[type=url]:focus, input[type=search]:focus { border-color: var(--brand); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 16%, transparent); }
 input[type=checkbox], input[type=radio] { accent-color: var(--brand); }
 
 /* ---------- Kartalar ---------- */
@@ -2229,3 +2229,6 @@ input.gap-input:disabled { opacity: .75; }
 .promo-disc svg { flex: none; color: var(--green, #16a34a); }
 .p5-price .p5-old { color: var(--muted); font-size: .72em; margin-right: 4px; }
 .pay-disc { margin: 6px 0 0; text-align: center; font-weight: 700; color: var(--green, #16a34a); font-size: 13.5px; }
+
+/* Yangi versiya tayyor: pastki panel ustida, ekranni to'smaydi */
+.update-bar { position: fixed; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 60; display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 14px; border-radius: 16px; background: var(--ink); color: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.25); font-weight: 600; font-size: 14px; max-width: 520px; margin: 0 auto; }

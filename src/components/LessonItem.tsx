@@ -1,5 +1,5 @@
 import { CheckCircle2, RotateCcw, Volume2, XCircle } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Item } from '../content/lessons/types';
 import { checkItem, correctAnswerText, optionOrder, type ItemAnswer } from '../lib/lessons';
 import { say, stopSpeaking } from '../lib/speech';
@@ -35,9 +35,7 @@ export function ItemView({ item, value, onChange, revealed, quiet = false }: { i
           </div>
         );
       })()}
-      {item.kind === 'gap' && (
-        <input type="text" className="gap-input" autoComplete="off" disabled={revealed} value={typeof value === 'string' ? value : ''} placeholder={L('Javobni yozing')} onChange={(e) => onChange(e.target.value)} />
-      )}
+      {item.kind === 'gap' && <GapInput value={typeof value === 'string' ? value : ''} revealed={revealed} onChange={onChange} />}
       {item.kind === 'order' && <OrderInput key={item.answer} item={item} value={(Array.isArray(value) ? value : []) as string[]} onChange={onChange} disabled={revealed} />}
       {revealed && !quiet && (
         <p style={{ marginTop: 8 }}>
@@ -47,6 +45,13 @@ export function ItemView({ item, value, onChange, revealed, quiet = false }: { i
       )}
     </div>
   );
+}
+
+/** Bo'sh joyni to'ldirish: savol chiqishi bilan klaviatura o'zi ochiladi (telefonda «klaviatura chiqmayapti» shikoyati), avtotuzatish va bosh harf o'chiq. */
+export function GapInput({ value, revealed, onChange }: { value: string; revealed: boolean; onChange: (v: string) => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (!revealed) { try { ref.current?.focus({ preventScroll: true }); } catch { /* fokus bo'lmasa — o'quvchi maydonni bosadi */ } } }, [revealed]);
+  return <input ref={ref} type="text" className="gap-input" inputMode="text" enterKeyHint="done" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} disabled={revealed} value={value} placeholder={L('Javobni yozing')} aria-label={L('Javobni yozing')} onChange={(e) => onChange(e.target.value)} />;
 }
 
 export function OrderInput({ item, value, onChange, disabled }: { item: Extract<Item, { kind: 'order' }>; value: string[]; onChange: (v: string[]) => void; disabled: boolean }) {
