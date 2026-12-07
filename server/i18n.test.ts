@@ -120,5 +120,16 @@ assert.ok(calls >= 3);
   assert.equal(courseJobBlocked(), 'daily', 'kunlik limit');
   delete process.env.I18N_DAILY_BATCHES;
   assert.equal(courseJobBlocked(), null);
+  // Google band (503): navbat 30 daqiqa to'xtaydi (o'quvchilar bilan talashmaydi), 3 soat emas
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(JSON.stringify({ error: { status: 'UNAVAILABLE', message: 'high demand' } }), { status: 503 })) as typeof fetch;
+  try {
+    assert.equal(startCourseJob(db, cfg, ['kk']), true);
+    for (let k = 0; k < 200 && courseJob.running; k++) await new Promise((r) => setTimeout(r, 50));
+    assert.equal(courseJob.running, false);
+    const left = courseJob.pausedUntil - Date.now();
+    assert.ok(left > 25 * 60_000 && left <= 30 * 60_000, `503 → 30 daqiqa tanaffus (${left})`);
+    assert.equal(courseJobBlocked(), 'quota');
+  } finally { globalThis.fetch = realFetch; courseJob.pausedUntil = 0; }
 }
 console.log('i18n server: OK');

@@ -178,8 +178,26 @@ assert.equal((await import('./ai')).configFromEnv({ AI_API_KEY: 'AQ.Ab12' }).pro
   assert.ok(Date.now() - t0 < 2000, 'osilib qolgan model kutilmaydi'); assert.deepEqual(seen, ['gemini-3.8-flash', 'gemini-3.5-flash-lite']);
   let n = 0;
   const allBusy = (async () => { n++; return { ok: false, status: 503, json: async () => ({}) }; }) as never;
-  await assert.rejects(comp(g, 's', 'u', { fetchImpl: allBusy }), (e: unknown) => e instanceof AE && e.status === 503 && /band/.test(e.message));
-  assert.equal(n, 3);
+  await assert.rejects(comp(g, 's', 'u', { fetchImpl: allBusy, retryBusyMs: 1 }), (e: unknown) => e instanceof AE && e.status === 503 && /band/.test(e.message));
+  assert.equal(n, 6, 'hamma model band (503) — qisqa tanaffusdan keyin yana bir marta urinadi');
+  n = 0;
+  await assert.rejects(comp(g, 's', 'u', { fetchImpl: allBusy, retryBusyMs: 0 }));
+  assert.equal(n, 3, 'retryBusyMs: 0 — qayta urinishsiz');
+  // ikkinchi urinishda Google bo'shadi — o'quvchi xato ko'rmaydi
+  n = 0;
+  const busyOnce = (async () => (++n <= 3 ? { ok: false, status: 503, json: async () => ({}) } : { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: 'later' }] } }] }) })) as never;
+  assert.equal(await comp(g, 's', 'u', { fetchImpl: busyOnce, retryBusyMs: 1 }), 'later');
+  // Kvotasi tugagan (429) model keyingi so'rovlarda oxirga suriladi — ishlaydigan model birinchi
+  const { __resetAiCooldown } = await import('./ai');
+  __resetAiCooldown();
+  const order: string[] = [];
+  const quota = (async (u: string) => { const m = decodeURIComponent(u.split('/models/')[1]!.split(':')[0]!); order.push(m); return m === 'gemini-3.8-flash' ? { ok: false, status: 429, json: async () => ({ error: { status: 'RESOURCE_EXHAUSTED' } }) } : { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: 'q' }] } }] }) }; }) as never;
+  assert.equal(await comp(g, 's', 'u', { fetchImpl: quota }), 'q');
+  assert.deepEqual(order, ['gemini-3.8-flash', 'gemini-3.5-flash-lite']);
+  order.length = 0;
+  assert.equal(await comp(g, 's', 'u', { fetchImpl: quota }), 'q');
+  assert.deepEqual(order, ['gemini-3.5-flash-lite'], '429 olgan model 5 daqiqa birinchi urinilmaydi');
+  __resetAiCooldown();
   n = 0;
   const badKey = (async () => { n++; return { ok: false, status: 401, json: async () => ({}) }; }) as never;
   await assert.rejects(comp(g, 's', 'u', { fetchImpl: badKey }), /kaliti yaroqsiz/);
