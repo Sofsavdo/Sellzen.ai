@@ -259,7 +259,7 @@ export function trServer(db: DatabaseSync, lang: string | undefined, msg: string
 export interface CourseJob { running: boolean; lang: Target | null; added: number; error: string | null; startedAt: number | null; finishedAt: number | null; pausedUntil: number; dayBatches: number }
 export const courseJob: CourseJob = { running: false, lang: null, added: 0, error: null, startedAt: null, finishedAt: null, pausedUntil: 0, dayBatches: 0 };
 /** AI kvotasini o'quvchilar uchun saqlash: tarjima navbati kuniga ko'pi bilan shuncha AI so'rovi yuboradi (I18N_DAILY_BATCHES, standart 300),
- *  provayder «kvota tugadi» (429) desa — 3 soat to'xtaydi. */
+ *  provayder «kvota tugadi» (429) desa — 3 soat, «band» (503) desa — 30 daqiqa to'xtaydi. */
 const dailyBatches = (): number => { const v = Number(process.env.I18N_DAILY_BATCHES ?? 300); return Number.isFinite(v) && v >= 0 ? v : 300; };
 let dayKey = '';
 const used = (now = Date.now()): number => { const k = new Date(now).toISOString().slice(0, 10); if (k !== dayKey) { dayKey = k; courseJob.dayBatches = 0; } return courseJob.dayBatches; };
@@ -287,6 +287,8 @@ export function startCourseJob(db: DatabaseSync, cfg: AiConfig, langs: readonly 
             courseJob.error = `${l}: ${(e as Error).message}`; console.error(`[i18n] course translation ${l}: ${(e as Error).message}`);
             courseJob.dayBatches++;
             if (e instanceof AiError && e.upstream === 429) { courseJob.pausedUntil = Date.now() + 3 * 3600_000; console.error('[i18n] course translation paused for 3 h: AI quota exhausted (learners keep the remaining quota)'); stop = true; break; }
+            // Google'da talab oshgan (503/529): navbat o'quvchilar bilan talashmasin — 30 daqiqa tanaffus
+            if (e instanceof AiError && (e.upstream === 503 || e.upstream === 529)) { courseJob.pausedUntil = Date.now() + 30 * 60_000; console.error('[i18n] course translation paused for 30 min: AI service overloaded (learners first)'); stop = true; break; }
             if (++fails >= 8) break;
             await new Promise((res) => setTimeout(res, 60_000));
           }
