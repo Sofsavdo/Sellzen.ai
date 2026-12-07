@@ -8,6 +8,7 @@ import { say, stopSpeaking } from '../lib/speech';
 import { useProfile } from '../lib/store';
 import { Illo } from '../components/Illo';
 import { L } from '../i18n';
+import { localPrompt, useGeDict } from '../lang/courseDict';
 
 type Phase = 'intro' | 'reading' | 'listening' | 'done';
 const MAX_PLAYS = 2;
@@ -17,7 +18,7 @@ function Questions({ items, answers, onPick, show }: { items: Item[]; answers: (
     <div>
       {items.map((it, i) => it.kind === 'choice' && (
         <div className="q" key={i}>
-          <p><b>{i + 1}. {it.prompt}</b></p>
+          <p><b>{i + 1}. {localPrompt(it.prompt, [it.options[it.answer] ?? ''])}</b></p>
           <div className="stack">
             {it.options.map((o, k) => (
               <button key={o} type="button" disabled={show} className={`opt ${show ? (k === it.answer ? 'right' : answers[i] === k ? 'bad' : '') : answers[i] === k ? 'sel' : ''}`} onClick={() => onPick(i, k)}>{o}</button>
@@ -32,6 +33,7 @@ function Questions({ items, answers, onPick, show }: { items: Item[]; answers: (
 
 /** Reading + Listening skill check, separate from the grammar/vocabulary placement. */
 export default function SkillCheck() {
+  useGeDict();
   const p = useProfile();
   const set = setFor(p.level);
   const [phase, setPhase] = useState<Phase>('intro');
