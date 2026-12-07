@@ -5,15 +5,25 @@ import { checkItem, correctAnswerText, optionOrder, type ItemAnswer } from '../l
 import { say, stopSpeaking } from '../lib/speech';
 import { clipKnown, hasClip } from '../lib/clips';
 import { L } from '../i18n';
+import { localPrompt, useGeDict } from '../lang/courseDict';
+
+/** Savolning to'g'ri javob(lar)i matni: ishora tarjimasi javobni oshkor qilsa, ishora ko'rsatilmaydi. */
+function itemAnswers(item: Item): string[] {
+  if (item.kind === 'gap') return item.accept;
+  if (item.kind === 'choice') return [item.options[item.answer] ?? ''];
+  if (item.kind === 'multi') return item.answers.map((i) => item.options[i] ?? '');
+  return [];
+}
 
 /** Renders one deterministic exercise item (choice / gap / order) with optional reveal of the answer. Shared by lessons and mistake review. */
 export function ItemView({ item, value, onChange, revealed, quiet = false }: { item: Item; value: ItemAnswer; onChange: (v: ItemAnswer) => void; revealed: boolean; /** o'yin rejimi: izoh pastki panelda ko'rsatiladi */ quiet?: boolean }) {
+  useGeDict(); // ishora tarjimalari (ingliz kursi lug'ati) yuklanganda qayta chiziladi
   const ok = revealed && checkItem(item, value);
   const listen = item.kind === 'choice' || item.kind === 'gap' ? item.listen : undefined;
   return (
     <div className="q">
       {listen && <ListenClip key={listen} text={listen} revealed={revealed} />}
-      <p><b>{item.kind === 'order' ? L('So‘zlardan to‘g‘ri gap tuzing:') : item.prompt}</b></p>
+      <p><b>{item.kind === 'order' ? L('So‘zlardan to‘g‘ri gap tuzing:') : localPrompt(item.prompt, itemAnswers(item))}</b></p>
       {item.kind === 'choice' && (
         <div className="stack">
           {optionOrder(item).map((i) => { const o = item.options[i]!; return (

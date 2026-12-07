@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { getLang, L } from '../i18n';
 import { localizeCourse } from './l10n';
 import { readFor } from './readScript';
+import { promptHints } from './geHints';
 import type { LangCourse } from './types';
 
 type Dict = Record<string, string>;
@@ -71,3 +72,16 @@ export function T(s: string | undefined): string | undefined {
   const n = s.replace(/\s+/g, ' ').trim();
   return d[n] ?? s;
 }
+
+const normAns = (s: string): string => s.toLowerCase().replace(/[’']/g, '').replace(/\s+/g, ' ').trim().replace(/^to /, '');
+/** Savoldagi o'zbekcha ishoralarni `tr` bilan o'giradi; tarjimasi javobning o'zi bo'lib qolsa (inglizcha interfeysda «(qizil)» → red) — ishora olib tashlanadi. */
+export function localizePrompt(prompt: string, answers: readonly string[], tr: (s: string) => string): string {
+  const hints = promptHints(prompt);
+  if (!hints.length) return prompt;
+  const ans = new Set(answers.map(normAns));
+  let out = prompt;
+  for (const h of hints) { const x = tr(h); out = out.replace(`(${h})`, ans.has(normAns(x)) ? '' : `(${x})`); }
+  return out.replace(/\s+([.?!:,])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+}
+/** Ingliz kursi savoli interfeys tilida (o'zbekchada o'zgarishsiz). */
+export const localPrompt = (prompt: string, answers: readonly string[] = []): string => (getLang() === 'uz' ? prompt : localizePrompt(prompt, answers, T));
