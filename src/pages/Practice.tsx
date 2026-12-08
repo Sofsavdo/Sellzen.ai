@@ -1,7 +1,7 @@
 import type { Mood } from '../components/Mascot';
 import { hasTrack } from '../lib/entitlement';
 import { ArrowRight, CheckCircle2, CircleAlert, Lightbulb, Sparkles, Target } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { DailyLimit } from '../components/DailyLimit';
 import { FREE_INFO } from '../config';
 import { usesWindow } from '../lib/freeRules';
@@ -77,6 +77,7 @@ export default function Practice() {
   const [log, setLog] = useState<{ e: Exercise; v: Result['verdict'] }[]>([]);
   const [xp, setXp] = useState(0);
   const [lockedNow, setLockedNow] = useState(false);
+  useEffect(() => { if (lockedNow) window.scrollTo({ top: 0, behavior: 'smooth' }); }, [lockedNow]); // limit kartasi ko'rinib qolsin
 
   const cur = queue?.[i];
   const bank = useMemo(() => (cur?.kind === 'build' ? shuffle([...cur.model.replace(/[.?!]$/, '').split(' '), ...(cur.extra ?? [])].map((w, k) => ({ w, k }))) : []), [cur]);
@@ -124,6 +125,7 @@ export default function Practice() {
   if (!queue) {
     return (
       <div>
+        {lockedNow && <DailyLimit course="ge" resetAt={freeWin().resetAt ?? Date.now() + FREE_INFO.windowHours * 3600_000} back="#/practice" friend={false} title={L('Bepul mashqlar vaqtincha tugadi')} />}
         <div className="card page-head with-illo t-mint">
           <h2>{L('Gap tuzish va xatolar ustida ishlash')}</h2><Illo kind="pencil" size={124} />
           <p>{L('Javobingizni tekshiradi, xatoni')} <del>{L('qizil')}</del>{L(', to‘g‘risini')} <ins>{L('yashil')}</ins>  {L('ko‘rsatadi va o‘zbekcha tushuntiradi.')}</p>
@@ -140,8 +142,7 @@ export default function Practice() {
             {!unlocked && <span className="evidence">{L('Bepul: {0} ta mashq', [Math.max(0, FREE_PER_WINDOW - freeUsed())])}</span>}
           </div>
         </div>
-        {lockedNow && <DailyLimit course="ge" resetAt={freeWin().resetAt ?? Date.now() + FREE_INFO.windowHours * 3600_000} back="#/practice" friend={false} title={L('Bepul mashqlar vaqtincha tugadi')} />}
-      </div>
+              </div>
     );
   }
 
