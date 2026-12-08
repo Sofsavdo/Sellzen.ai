@@ -41,7 +41,7 @@ export function liveConfigFromEnv(geminiKey: string | null, env: NodeJS.ProcessE
     voiceFemale: (env.GEMINI_LIVE_VOICE_FEMALE ?? '').trim() || 'Leda', // egasi (2026-11-26): erkak va ayol ustoz; Aoede katta yoshli ayoldek eshitildi — yosh, yoqimli ovoz (Leda: «youthful»)
     url: (env.GEMINI_LIVE_URL ?? '').trim() || 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent',
     // Admin panelda o'zgaradi — har safar env'dan o'qiladi (getter)
-    get freeWeeklySeconds() { return Math.max(0, Number(env.LIVE_FREE_WEEKLY_MINUTES ?? 5) || 0) * 60; },
+    get freeWeeklySeconds() { return Math.max(0, Number(env.LIVE_FREE_WEEKLY_MINUTES ?? 0) || 0) * 60; },
     get maxSessionSec() { return Math.max(60, (Number(env.LIVE_MAX_SESSION_MINUTES ?? 10) || 10) * 60); },
     pricePerMin: Number(env.PRICE_LIVE_PER_MIN ?? 0.058),
     get freeGlobalDailySeconds() { return Math.max(0, Number(env.LIVE_FREE_GLOBAL_DAILY_MINUTES ?? 0) || 0) * 60; },
@@ -91,10 +91,7 @@ export function liveAllowance(cfg: LiveConfig, who: { staff: boolean; subscriber
   // Obunachi — faqat o'z tarifi daqiqalari (bepul haftalik zaxira obunachilarga emas: ularning pullik daqiqalari ham shu jadvalda)
   if (who.plan) return Math.min(cfg.maxSessionSec, Math.max(0, who.subscriberLeftSec));
   if (who.subscriberLeftSec > 0) return Math.min(cfg.maxSessionSec, who.subscriberLeftSec);
-  const personal = Math.max(0, cfg.freeWeeklySeconds - who.freeUsedWeekSec); // bepul — shu hafta (dushanbadan, Toshkent)
-  // Platformaning kunlik bepul byudjeti tugasa — bepul foydalanuvchilarga ertagacha Live berilmaydi (obunachilarga ta'sir qilmaydi)
-  const global = cfg.freeGlobalDailySeconds > 0 ? Math.max(0, cfg.freeGlobalDailySeconds - (who.platformUsedTodaySec ?? 0)) : Number.POSITIVE_INFINITY;
-  return Math.min(cfg.maxSessionSec, personal, global);
+  return 0; // Egasi qarori (2026-12-08): jonli ustoz bepulga yopiq — faqat tarif bilan (cfg.freeWeeklySeconds hisobga olinmaydi)
 }
 
 /** Gemini Live'ga birinchi xabar: model, ovoz, Sellzen ko'rsatmasi, ikkala tomon matn nusxasi. */
@@ -298,7 +295,7 @@ function handleClient(client: WebSocket, url: URL, token: string, d: LiveDeps, l
   if (allowance < 5) {
     const msg = who.plan === 'premium' ? tr(lang, 'Bugungi ovozli suhbat daqiqalari tugadi — ertaga yangilanadi.')
       : who.plan ? tr(lang, 'Bu oylik ovozli suhbat daqiqalari tugadi — keyingi oyda yangilanadi. Ko‘proq gaplashish uchun — Premium tarifi.')
-      : tr(lang, `Bu haftalik bepul ovozli suhbat daqiqalari tugadi — dushanba kuni yangilanadi. Obuna bilan — oyiga ${Math.round(callMonthSeconds() / 60)} daqiqadan.`);
+      : tr(lang, 'Sellzen ustoz bilan jonli suhbat tarif bilan ochiladi.');
     log(`[live] rad etildi ${who.id}: daqiqa tugagan (tarif ${who.plan ?? 'bepul'}, qoldi ${Math.round(allowance)}s)`);
     send({ type: 'limit', kind: 'quota', message: msg }); client.close(); return;
   }

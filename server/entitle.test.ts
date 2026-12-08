@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { ApiError, createDb, join } from './db';
-import { assessLimit, assessmentUsage, hasLangAccess, planOf, refundAssessment, useAssessment } from './entitle';
+import { assessLimit, assessmentUsage, hasLangAccess, planOf, refundAssessment, requirePaidAi, useAssessment } from './entitle';
 import { extend } from './payments';
 
 const T0 = Date.UTC(2026, 10, 17);
@@ -17,13 +17,11 @@ assert.equal(planOf(db, id('Exam1'), T0 + 31 * 86_400_000), null, 'muddati tugag
 assert.deepEqual([assessLimit('exam', 'writing'), assessLimit('all', 'speaking'), assessLimit('general', 'writing'), assessLimit(null, 'speaking')], [10, 20, 0, 0]);
 
 // Bepul va General — haftasiga 1 ta bepul AI baho (B varianti), keyin 402; mijoz "plan" belgisiga ishonilmaydi
-assert.equal(useAssessment(db, free.token, 'writing', T0).limit, 1);
-assert.throws(() => useAssessment(db, free.token, 'writing', T0), (e: ApiError) => e.status === 402 && /haftalik/.test(e.message));
-assert.equal(useAssessment(db, gen.token, 'speaking', T0).used, 1);
+// (2026-12-08) AI baholash bepul va General tarifda yopiq: darhol 402, sozlamadan qat'i nazar
+assert.throws(() => useAssessment(db, free.token, 'writing', T0), (e: ApiError) => e.status === 402 && /tarif/.test(e.message));
 assert.throws(() => useAssessment(db, gen.token, 'speaking', T0), (e: ApiError) => e.status === 402);
-assert.equal(useAssessment(db, free.token, 'writing', T0 + 7 * 86_400_000).used, 1, 'keyingi haftada yana bitta');
-refundAssessment(db, id('Free1'), 'writing', T0 + 7 * 86_400_000);
-assert.equal(useAssessment(db, free.token, 'writing', T0 + 7 * 86_400_000).used, 1, 'bepul ulush ham qaytariladi');
+assert.doesNotThrow(() => requirePaidAi(db, id('Gen1'), false, T0)); assert.doesNotThrow(() => requirePaidAi(db, id('Free1'), true, T0));
+assert.throws(() => requirePaidAi(db, id('Free1'), false, T0), (e: ApiError) => e.status === 402);
 assert.throws(() => useAssessment(db, 'yolgon', 'writing', T0), (e: ApiError) => e.status === 401);
 
 // EXAM: oyiga 10 ta; 11-chisi rad etiladi; xato bo'lsa qaytariladi; yangi oyda yangilanadi

@@ -32,6 +32,6 @@ assert.equal(ws.walled, 1); assert.equal(ws.converted, 0); assert.equal(ws.today
 assert.throws(() => unlockLesson(db, free.token, 'xx', 'a1', L, T0), (e: ApiError) => e.status === 400);
 assert.throws(() => unlockLesson(db, 'yolgon', 'ge', 'a1-u1-l1', L, T0), (e: ApiError) => e.status === 401);
 // Railway o'zgaruvchilari bilan sozlash
-assert.deepEqual(freeLimitsFromEnv({ FREE_LESSONS_PER_DAY: '2', FREE_FIRST_DAY_LESSONS: '5', FREE_WRITING_PER_WEEK: '0' } as never), { perDay: 2, firstDay: 5, writingPerWeek: 0, speakingPerWeek: 1 });
+assert.deepEqual(freeLimitsFromEnv({ FREE_LESSONS_PER_DAY: '2', FREE_FIRST_DAY_LESSONS: '5', FREE_WRITING_PER_WEEK: '0' } as never), { perDay: 2, firstDay: 5, writingPerWeek: 0, speakingPerWeek: 0 });
 assert.deepEqual(freeLimitsFromEnv({ FREE_LESSONS_PER_DAY: 'abc' } as never).perDay, 1);
 console.log('freeQuota.test: OK');

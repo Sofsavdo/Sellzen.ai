@@ -8,13 +8,13 @@ import { attachLive, liveUsedTodayAll, liveUsedWeek, weekMonday, ctxPrompt, navI
 // Sozlama: Gemini kaliti bo'lsa yoqiq, GEMINI_LIVE=0 o'chiradi
 assert.equal(liveConfigFromEnv(null, {}), null);
 const cfg0 = { ...liveConfigFromEnv('AQ.k', {})!, nudgeMs: 60_000 }; // davom ettirish — alohida testda qisqa kutish bilan
-assert.equal(cfg0.model, 'gemini-3.8-live'); assert.equal(cfg0.voice, 'Puck'); assert.equal(cfg0.freeWeeklySeconds, 300);
+assert.equal(cfg0.model, 'gemini-3.8-live'); assert.equal(cfg0.voice, 'Puck'); assert.equal(cfg0.freeWeeklySeconds, 0, 'bepul jonli suhbat yopiq (2026-12-08)');
 assert.equal(liveConfigFromEnv('AQ.k', { GEMINI_LIVE: '0' }), null);
 
 // Ruxsat: xodim — sessiya chegarasi; obunachi — oylik qoldiq; bepul — kunlik bepul daqiqa
 assert.equal(liveAllowance(cfg0, { staff: true, subscriberLeftSec: 0, freeUsedWeekSec: 9999 }), 600);
 assert.equal(liveAllowance(cfg0, { staff: false, subscriberLeftSec: 120, freeUsedWeekSec: 0 }), 120);
-assert.equal(liveAllowance(cfg0, { staff: false, subscriberLeftSec: 0, freeUsedWeekSec: 200 }), 100);
+assert.equal(liveAllowance(cfg0, { staff: false, subscriberLeftSec: 0, freeUsedWeekSec: 200 }), 0, 'bepul — yopiq');
 assert.equal(liveAllowance(cfg0, { staff: false, subscriberLeftSec: 0, freeUsedWeekSec: 400 }), 0);
 // Bepul — haftalik, dushanbadan (Toshkent): 5 daqiqa haftasiga (egasi, 2026-11-27); obunachi bepul zaxiraga tushmaydi
 {
@@ -25,7 +25,7 @@ assert.equal(liveAllowance(cfg0, { staff: false, subscriberLeftSec: 0, freeUsedW
   recordLive(wdb, 5, 900, mon + 86_400_000, false); // obuna paytidagi qo'ng'iroq — bepul limitga kirmaydi
   assert.equal(liveUsedWeek(wdb, 5, mon + 3 * 86_400_000), 220, 'shu hafta: dushanba va payshanba');
   assert.equal(liveUsedWeek(wdb, 5, mon + 7 * 86_400_000), 0, 'keyingi dushanba — yangi hafta');
-  assert.equal(liveAllowance(cfg0, { staff: false, subscriberLeftSec: 0, freeUsedWeekSec: 220 }), 80, 'haftalik qoldiq');
+  assert.equal(liveAllowance(cfg0, { staff: false, subscriberLeftSec: 0, freeUsedWeekSec: 220 }), 0, 'bepul — haftalik zaxira ham yo‘q');
   assert.equal(liveAllowance(cfg0, { staff: false, subscriberLeftSec: 0, freeUsedWeekSec: 0, plan: 'general' }), 0, 'oylik daqiqasi tugagan obunachi — bepul zaxira emas');
   assert.equal(liveAllowance(cfg0, { staff: false, subscriberLeftSec: 300, freeUsedWeekSec: 9999, plan: 'exam' }), 300, 'obunachi — o‘z daqiqalari');
   assert.equal(liveUsedTodayAll(wdb, mon + 86_400_000), 0, 'platformaning bepul byudjeti — obunachi qo‘ng‘irog‘i kirmaydi');
@@ -86,7 +86,7 @@ const ended: { pid: number; secs: number; model: string }[] = []; const styles: 
 const http = createServer((_q, s) => { s.end(); });
 attachLive(http, {
   db, cfg,
-  auth: (t) => (t === 'good' ? { id: 7, staff: false, subscriberLeftSec: 0 } : null),
+  auth: (t) => (t === 'good' ? { id: 7, staff: false, subscriberLeftSec: 600, plan: 'exam' } : t === 'free' ? { id: 8, staff: false, subscriberLeftSec: 0 } : null),
   prompt: (o) => { styles.push(o.style); return `bandi adult=${o.adult} native=${o.native}`; },
   native: (l) => (l === 'ru' ? 'Russian' : 'Uzbek'),
   onEnd: (pid, secs, model) => { ended.push({ pid, secs, model }); recordLive(db, pid, secs); },
@@ -127,16 +127,15 @@ const port = (http.address() as { port: number }).port;
   assert.equal(ended.length, 1); assert.equal(ended[0]!.pid, 7); assert.equal(ended[0]!.model, 'gemini-2.5-flash-native-audio-preview-12-2025');
   assert.ok(liveUsedToday(db, 7) > 0);
 }
-// bepul daqiqa tugagan — darhol "limit"
+// bepulga jonli ustoz yopiq (2026-12-08) — darhol "limit"
 {
-  recordLive(db, 7, 10_000, Date.now(), true); // bepul qo'ng'iroqlar (haftalik bepul limit)
-  const ws = new WebSocket(`ws://127.0.0.1:${port}/api/ai/live?token=good`);
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/api/ai/live?token=free`);
   const msg = await new Promise<string>((r) => ws.on('message', (d) => r(d.toString())));
   assert.equal(JSON.parse(msg).type, 'limit');
 }
 // Token subprotocol sarlavhasida (URL'da emas): server protokolni tanlaydi va tokenni o'qiydi
 {
-  const ws = new WebSocket(`ws://127.0.0.1:${port}/api/ai/live?lang=uz`, ['sellzen.v1', 'tk.good']);
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/api/ai/live?lang=uz`, ['sellzen.v1', 'tk.free']);
   const msg = await new Promise<string>((r) => ws.on('message', (d) => r(d.toString())));
   assert.equal(ws.protocol, 'sellzen.v1', 'server sellzen.v1 protokolini tanladi');
   assert.equal(JSON.parse(msg).type, 'limit', 'token sarlavhadan o‘qildi (401 emas, kunlik limit)');
@@ -230,7 +229,7 @@ http.close(); upstream.close();
 {
   const capped = liveConfigFromEnv('k', { LIVE_FREE_GLOBAL_DAILY_MINUTES: '100' } as never)!;
   assert.equal(capped.freeGlobalDailySeconds, 6000);
-  assert.equal(liveAllowance(capped, { staff: false, subscriberLeftSec: 0, freeUsedWeekSec: 0, platformUsedTodaySec: 5970 }), 30, 'umumiy byudjet oxirida — qolgan soniyalar');
+  assert.equal(liveAllowance(capped, { staff: false, subscriberLeftSec: 0, freeUsedWeekSec: 0, platformUsedTodaySec: 5970 }), 0, 'bepulga Live yopiq (2026-12-08)');
   assert.equal(liveAllowance(capped, { staff: false, subscriberLeftSec: 0, freeUsedWeekSec: 0, platformUsedTodaySec: 7000 }), 0, 'byudjet tugadi — bepulga Live yo‘q');
   assert.ok(liveAllowance(capped, { staff: false, subscriberLeftSec: 600, freeUsedWeekSec: 0, platformUsedTodaySec: 7000 }) > 0, 'obunachiga ta’sir qilmaydi');
   assert.equal(liveConfigFromEnv('k', {} as never)!.freeGlobalDailySeconds, 0, 'standart — chegarasiz (avvalgidek)');

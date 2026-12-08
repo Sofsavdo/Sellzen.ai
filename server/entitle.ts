@@ -3,7 +3,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { PlanId } from '../src/config';
 import { ApiError, byToken } from './db';
-import { freeAssessKey, freeAssessLimit, freeLimitsFromEnv } from './freeQuota';
+import { freeAssessKey } from './freeQuota';
 import { settingValue } from './settings';
 
 /** Faol tarif: voice + exam + grammar → premium, exam + grammar → all, faqat exam → exam, faqat grammar → general. */
@@ -20,6 +20,12 @@ export function hasLangAccess(db: DatabaseSync, playerId: number, now = Date.now
   return has('lang') || has('grammar');
 }
 
+/** Egasi qarori (2026-12-08): xarajatli AI (Sellzen ustoz suhbati, savol-javob, dars fikri) faqat tarifdagilar va xodimlar uchun. */
+export function requirePaidAi(db: DatabaseSync, playerId: number, staff: boolean, now = Date.now()): void {
+  if (staff || planOf(db, playerId, now) !== null) return;
+  throw new ApiError(402, 'Sellzen ustoz va AI imkoniyatlari tarif bilan ochiladi.');
+}
+
 export type AssessKind = 'writing' | 'speaking';
 /** Oylik kvota: tarifdagi son (standart EXAM 10, ALL 20; GENERAL va bepul — 0). Admin panelda o'zgartiriladi (PLAN_<TARIF>_<TUR>). */
 export const assessLimit = (plan: PlanId | null, kind: AssessKind): number => (plan ? settingValue(`PLAN_${plan.toUpperCase()}_${kind.toUpperCase()}`) : 0);
@@ -30,14 +36,13 @@ export function useAssessment(db: DatabaseSync, token: string, kind: AssessKind,
   const p = byToken(db, token);
   const name = kind === 'writing' ? 'Writing' : 'Speaking';
   const paidLimit = assessLimit(planOf(db, p.id, now), kind);
-  // Obunasiz (yoki General): haftalik bepul ulush — AI baholashni sinab ko'rish uchun (B varianti)
-  const free = paidLimit <= 0;
-  const limit = free ? freeAssessLimit(kind, freeLimitsFromEnv()) : paidLimit;
-  if (limit <= 0) throw new ApiError(402, `AI ${name} baholash Premium va VIP tariflarida bor.`);
-  const key = free ? freeAssessKey(kind, now) : monthKey(kind, now);
+  // Egasi qarori (2026-12-08): AI baholash bepul tarifda yopiq — faqat tarif bilan (sozlamadan qat'i nazar).
+  const limit = paidLimit;
+  if (limit <= 0) throw new ApiError(402, `AI ${name} baholash tarif bilan ochiladi (Premium va VIP).`);
+  const key = monthKey(kind, now);
   const row = db.prepare('SELECT calls FROM ai_usage WHERE player_id = ? AND day = ?').get(p.id, key) as { calls: number } | undefined;
   const used = row?.calls ?? 0;
-  if (used >= limit) throw new ApiError(free ? 402 : 429, free ? `Bu haftalik bepul AI ${name} baholash ishlatildi. Keyingisi dushanba kuni ochiladi; ko‘proq baholash — Premium va VIP tariflarida.` : `Bu oylik AI ${name} baholash limiti tugadi (${limit} ta).`);
+  if (used >= limit) throw new ApiError(429, `Bu oylik AI ${name} baholash limiti tugadi (${limit} ta).`);
   db.prepare('INSERT INTO ai_usage (player_id, day, calls) VALUES (?, ?, 1) ON CONFLICT(player_id, day) DO UPDATE SET calls = calls + 1').run(p.id, key);
   return { playerId: p.id, used: used + 1, limit };
 }
@@ -47,12 +52,11 @@ export function refundAssessment(db: DatabaseSync, playerId: number, kind: Asses
 }
 export function assessmentUsage(db: DatabaseSync, playerId: number, now = Date.now()): Record<AssessKind, { used: number; limit: number; period: 'month' | 'week' }> {
   const plan = planOf(db, playerId, now);
-  const lim = freeLimitsFromEnv();
   const one = (k: AssessKind) => {
     const paid = assessLimit(plan, k) > 0;
     const key = paid ? monthKey(k, now) : freeAssessKey(k, now);
     const used = (db.prepare('SELECT calls FROM ai_usage WHERE player_id = ? AND day = ?').get(playerId, key) as { calls: number } | undefined)?.calls ?? 0;
-    return { used, limit: paid ? assessLimit(plan, k) : freeAssessLimit(k, lim), period: paid ? 'month' as const : 'week' as const };
+    return { used, limit: paid ? assessLimit(plan, k) : 0, period: paid ? 'month' as const : 'week' as const };
   };
   return { writing: one('writing'), speaking: one('speaking') };
 }

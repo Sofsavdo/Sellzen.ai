@@ -9,7 +9,7 @@ export const COURSES: Course[] = ['ge', 'ielts', 'cefr', 'sat'];
 export const COURSE_TRACK: Record<Course, 'grammar' | 'exam'> = { ge: 'grammar', ielts: 'exam', cefr: 'exam', sat: 'exam' };
 
 export interface FreeLimits { perDay: number; firstDay: number; writingPerWeek: number; speakingPerWeek: number }
-export const DEFAULT_LIMITS: FreeLimits = { perDay: 1, firstDay: 3, writingPerWeek: 1, speakingPerWeek: 1 };
+export const DEFAULT_LIMITS: FreeLimits = { perDay: 1, firstDay: 3, writingPerWeek: 0, speakingPerWeek: 0 }; // AI baholash bepulga yopiq (2026-12-08)
 
 export interface FreeState {
   /** ochilgan darslar: id → kurs va ochilgan kun */

@@ -12,10 +12,10 @@ export const SETTINGS: SettingDef[] = [
   // Bepul tarif
   { key: 'FREE_LESSONS_PER_DAY', group: 'free', label: 'Kuniga bepul yangi darslar (har bir kurs)', def: 1, min: 0, max: 50 },
   { key: 'FREE_FIRST_DAY_LESSONS', group: 'free', label: 'Birinchi kuni bepul darslar (har bir kurs)', def: 3, min: 0, max: 50 },
-  { key: 'FREE_WRITING_PER_WEEK', group: 'free', label: 'Haftasiga bepul AI Writing baholash', def: 1, min: 0, max: 50 },
-  { key: 'FREE_SPEAKING_PER_WEEK', group: 'free', label: 'Haftasiga bepul AI Speaking baholash', def: 1, min: 0, max: 50 },
-  { key: 'LIVE_FREE_WEEKLY_MINUTES', group: 'free', label: 'Bepul ovozli suhbat (Sellzen), haftasiga', hint: 'Har dushanba yangilanadi (Toshkent vaqti)', def: 5, min: 0, max: 600, unit: 'min' },
-  { key: 'COACH_FREE_DAILY_ANSWERS', group: 'free', label: 'Kuniga bepul ovozli javoblar (matnli suhbatda)', def: 5, min: 0, max: 500 },
+  { key: 'FREE_WRITING_PER_WEEK', group: 'free', label: 'Haftasiga bepul AI Writing baholash', hint: 'Yopiq: AI baholash faqat tarif bilan (bu sozlama ishlamaydi)', def: 0, min: 0, max: 50 },
+  { key: 'FREE_SPEAKING_PER_WEEK', group: 'free', label: 'Haftasiga bepul AI Speaking baholash', hint: 'Yopiq: AI baholash faqat tarif bilan (bu sozlama ishlamaydi)', def: 0, min: 0, max: 50 },
+  { key: 'LIVE_FREE_WEEKLY_MINUTES', group: 'free', label: 'Bepul ovozli suhbat (Sellzen), haftasiga', hint: 'Yopiq: jonli ustoz faqat tarif bilan (bu sozlama ishlamaydi)', def: 0, min: 0, max: 600, unit: 'min' },
+  { key: 'COACH_FREE_DAILY_ANSWERS', group: 'free', label: 'Kuniga bepul ovozli javoblar (matnli suhbatda)', hint: 'Yopiq: Sellzen ustoz faqat tarif bilan (bu sozlama ishlamaydi)', def: 0, min: 0, max: 500 },
   // Obuna tariflari
   { key: 'COACH_CALL_MONTH_MINUTES', group: 'plans', label: 'Starter: ovozli suhbat, oyiga', def: 30, min: 0, max: 3000, unit: 'min' },
   { key: 'PLAN_EXAM_VOICE_MINUTES', group: 'plans', label: 'Exam Preparation (eski, sotilmaydi): ovozli suhbat, oyiga', def: 60, min: 0, max: 3000, unit: 'min', legacy: true },
