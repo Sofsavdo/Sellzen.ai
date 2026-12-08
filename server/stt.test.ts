@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { ApiError, byToken, createDb, join } from './db';
-import { WEAK_LOGPROB, markSttUpstream, resetSttHealth, STT_FAULT_MS, sttHealthy, recordStt, sttAllowed, sttConfigFromEnv, transcribe, weakWords, type SttConfig } from './stt';
+import { WEAK_LOGPROB, markSttUpstream, resetSttHealth, STT_FAULT_MS, STT_RATE_FAULT_MS, sttHealthy, recordStt, sttAllowed, sttConfigFromEnv, transcribe, weakWords, type SttConfig } from './stt';
 
 assert.equal(sttConfigFromEnv({}), null, 'kalitsiz — o‘chiq');
 assert.ok(sttConfigFromEnv({ ELEVENLABS_API_KEY: 'k' }));
@@ -113,6 +113,7 @@ console.log('stt: OK');
   const t = Date.now();
   assert.equal(sttHealthy(t), true);
   markSttUpstream(502, t); assert.equal(sttHealthy(t), true, '502 — vaqtincha tarmoq xatosi, e’lon qilinmaydi');
+  markSttUpstream(429, t); assert.equal(sttHealthy(t + 1000), false, '429 — qisqa pauza'); assert.equal(sttHealthy(t + STT_RATE_FAULT_MS + 1), true, '429 pauzasi qisqa — hamma uzoq to‘xtab qolmaydi');
   markSttUpstream(402, t); assert.equal(sttHealthy(t + 1000), false, 'balans tugagan — tanish yo‘q');
   assert.equal(sttHealthy(t + STT_FAULT_MS + 1), true, 'muddat o‘tgach qayta sinaladi');
   markSttUpstream(401, t); markSttUpstream(200, t + 10); assert.equal(sttHealthy(t + 20), true, 'muvaffaqiyat darhol tiklaydi');
