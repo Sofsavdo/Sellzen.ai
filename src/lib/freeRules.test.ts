@@ -41,6 +41,7 @@ assert.ok(decide(emptyState(), 'sat', 'sat-rw', t0, { ...LIM, firstDay: 0, perDa
 // Shadowing — alohida «kurs»: Starter ham, Exam ham to'liq ochadi; bepulga oynada cheklangan
 assert.ok(COURSES.includes('shadow')); assert.deepEqual(courseTracks('shadow'), ['grammar', 'exam']); assert.deepEqual(courseTracks('ielts'), ['exam']);
 assert.ok(decide(emptyState(), 'shadow', 'airport', t0, L).ok);
+assert.ok(COURSES.includes('grammar')); assert.deepEqual(courseTracks('grammar'), ['grammar']); assert.ok(decide(emptyState(), 'grammar', 'gt5', t0, L).ok);
 // AI baholash bepulga yopiq
 assert.equal(LIM.writingPerWeek, 0); assert.equal(LIM.speakingPerWeek, 0);
 // Qurilmadagi limit oynasi (Mashq): birinchi foydalanishdan 5 soat; to'planmaydi

@@ -5,10 +5,10 @@
 //  - Bir marta ochilgan dars abadiy ochiq (takrorlash bepul). Mock testlar, o'yinlar, xatolar ustida ishlash — cheklanmaydi.
 //  - AI baholash va Sellzen ustoz bepulga YOPIQ (egasi, 2026-12-08): faqat tarif bilan.
 //  - weekKey/tashkentDay — boshqa hisoblar uchun (kunlik/haftalik kalitlar).
-export type Course = 'ge' | 'ielts' | 'cefr' | 'sat' | 'shadow';
-export const COURSES: Course[] = ['ge', 'ielts', 'cefr', 'sat', 'shadow'];
+export type Course = 'ge' | 'ielts' | 'cefr' | 'sat' | 'shadow' | 'grammar';
+export const COURSES: Course[] = ['ge', 'ielts', 'cefr', 'sat', 'shadow', 'grammar'];
 /** Qaysi obuna kursni to'liq ochadi: General English → grammar (General / All Access), qolganlari → exam (Exam / All Access). */
-export const COURSE_TRACK: Record<Course, 'grammar' | 'exam'> = { ge: 'grammar', ielts: 'exam', cefr: 'exam', sat: 'exam', shadow: 'grammar' };
+export const COURSE_TRACK: Record<Course, 'grammar' | 'exam'> = { ge: 'grammar', ielts: 'exam', cefr: 'exam', sat: 'exam', shadow: 'grammar', grammar: 'grammar' };
 /** Shadowing: Starter (grammar) ham, Exam ham to'liq ochadi — boshqa kurslarda faqat o'z tarifi. */
 export const courseTracks = (c: Course): ('grammar' | 'exam')[] => (c === 'shadow' ? ['grammar', 'exam'] : [COURSE_TRACK[c]]);
 
