@@ -50,10 +50,10 @@ export function DailyLimit({ course, resetAt, back, friend = true, title }: { co
 }
 
 /** Kurs sahifalarida: limit bor bo'lsa — qolgan soni; tugagan bo'lsa — yangilanish taymeri. Obunachiga ko'rinmaydi. */
-export function FreeLeft({ course }: { course: Course }) {
+export function FreeLeft({ course, unit = 'lesson' }: { course: Course; unit?: 'lesson' | 'topic' }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   const w = freeWindowOf(course, now);
   if (!w) return null;
-  return <> · <a href="#/pricing" className="pill">{w.left > 0 ? L('Bepul: {0} ta yangi dars', [w.left]) : L('Yangi dars: {0}', [hms((w.resetAt ?? now) - now)])}</a></>;
+  return <> · <a href="#/pricing" className="pill">{w.left > 0 ? (unit === 'topic' ? L('Bepul: {0} ta yangi mavzu', [w.left]) : L('Bepul: {0} ta yangi dars', [w.left])) : (unit === 'topic' ? L('Yangi mavzu: {0}', [hms((w.resetAt ?? now) - now)]) : L('Yangi dars: {0}', [hms((w.resetAt ?? now) - now)]))}</a></>;
 }

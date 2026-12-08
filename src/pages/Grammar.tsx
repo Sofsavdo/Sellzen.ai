@@ -1,9 +1,11 @@
 import { Lock } from 'lucide-react';
 import { hasTrack } from '../lib/entitlement';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { grammar, grammarTopics, topicLevel } from '../content/grammar';
 import { fits } from '../lib/levels';
 import { LockCard } from '../components/Gate';
+import { DailyLimit, FreeLeft } from '../components/DailyLimit';
+import { requestUnlock } from '../lib/freeQuota';
 import { saveResult } from '../lib/storage';
 import { addXp, recordReview, useProfile } from '../lib/store';
 import { recordGrammarItem } from '../lib/adaptive/record';
@@ -29,7 +31,18 @@ export default function Grammar() {
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [done, setDone] = useState(false);
 
-  const locked = !unlocked && !FREE_TOPICS.includes(topic);
+  // Bepul foydalanuvchi: har limit oynasida cheklangan yangi mavzular (darslar bilan bir xil qoida); 2 ta mavzu va «Xatolarim» doim bepul; tarifda — cheksiz
+  const topicId = (t: string): string | null => { const i = (grammarTopics as readonly string[]).indexOf(t); return i >= 0 ? `gt${i}` : null; };
+  const [gate, setGate] = useState<'ok' | 'wait' | 'lock' | number>('ok');
+  useEffect(() => {
+    if (unlocked || FREE_TOPICS.includes(topic) || topic === MISTAKES) { setGate('ok'); return; }
+    const id = topicId(topic);
+    if (!id) { setGate('lock'); return; } // «Hammasi» / «Sizga mos» — faqat tarifda
+    let off = false; setGate('wait');
+    void requestUnlock('grammar', id).then((r) => { if (!off) setGate(r.ok ? 'ok' : r.resetAt); });
+    return () => { off = true; };
+  }, [topic, unlocked]);
+  const locked = gate === 'lock';
   const items = useMemo(() => {
     if (topic === ALL) return grammar;
     if (topic === FOR_YOU) return grammar.filter((g) => fits(g.level, profile.level, 0, 1)).slice(0, 15);
@@ -67,21 +80,21 @@ export default function Grammar() {
           <div className="row" style={{ gap: 6 }}>
             {filters.map((t) => (
               <button key={t} className={`btn sm ${t === topic ? 'primary' : ''}`} aria-pressed={t === topic} onClick={() => change(t)}>
-                {!unlocked && !FREE_TOPICS.includes(t) && <Lock size={14} />}{t}
+                {!unlocked && !topicId(t) && t !== MISTAKES && <Lock size={14} />}{t}
               </button>
             ))}
           </div>
           <label className="gram-topic">{L('Mavzu')}
             <select value={isTopic ? topic : ''} onChange={(e) => { if (e.target.value) change(e.target.value); }}>
               <option value="" disabled>{L('Mavzuni tanlang')}</option>
-              {grammarTopics.map((t) => <option key={t} value={t}>{t}{topicLevel[t] ? ` · ${topicLevel[t]}` : ''}{!unlocked && !FREE_TOPICS.includes(t) ? ' 🔒' : ''}</option>)}
+              {grammarTopics.map((t) => <option key={t} value={t}>{t}{topicLevel[t] ? ` · ${topicLevel[t]}` : ''}</option>)}
             </select>
           </label>
         </div>
-        {!unlocked && <p className="evidence">{L('Bepul mavzular: {0}. Qolganlari Starter tarifida ochiladi.', [FREE_TOPICS.map((x) => `“${x}”`).join(', ')])}</p>}
+        {!unlocked && <p className="evidence"><FreeLeft course="grammar" unit="topic" /></p>}
       </div>
 
-      {locked ? <LockCard track="grammar" /> : (
+      {gate === 'wait' ? null : typeof gate === 'number' ? <DailyLimit course="grammar" resetAt={gate} back="#/grammar" title={L('Bepul mavzular vaqtincha tugadi')} /> : locked ? <LockCard track="grammar" /> : (
         <>
           {topic === MISTAKES && items.length === 0 && <div className="card">{L('Hozircha takrorlanadigan xato yo‘q. Zo‘r!')}</div>}
           {done && (
