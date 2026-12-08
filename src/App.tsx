@@ -66,6 +66,10 @@ const Leads = lazy(() => import('./pages/Leads'));
 const IeltsCourse = lazy(() => import('./pages/IeltsCourse'));
 const SatCourse = lazy(() => import('./pages/SatCourse'));
 const CefrCourse = lazy(() => import('./pages/CefrCourse'));
+const FullCefr = lazy(() => import('./pages/FullCefr'));
+const CefrWriting = lazy(() => import('./pages/CefrWriting'));
+const CefrSpeaking = lazy(() => import('./pages/CefrSpeaking'));
+const FullSat = lazy(() => import('./pages/FullSat'));
 const MockCefr = lazy(() => import('./pages/MockExam').then((m) => ({ default: m.MockCefr })));
 const MockSat = lazy(() => import('./pages/MockExam').then((m) => ({ default: m.MockSat })));
 const Certificates = lazy(() => import('./pages/Certificates'));
@@ -100,6 +104,10 @@ const routes: Record<string, () => ReactNode> = {
   // PXD-09 (owner, 2026-11-15): the full objective mock (Listening + Reading) is free (DR-19); AI-scored Writing/Speaking stay in the plan (their own routes are gated).
   '#/mocks/full': () => <FullExam />,
   '#/mocks/cefr': () => <MockCefr />,
+  '#/mocks/full-cefr': () => <FullCefr />,
+  '#/mocks/full-sat': () => <FullSat />,
+  '#/mocks/cefr/writing': () => <CefrWriting />,
+  '#/mocks/cefr/speaking': () => <CefrSpeaking />,
   '#/mocks/sat': () => <MockSat />,
   '#/games': () => <GamesHub />,
   '#/games/rush': () => <WordRush />,
@@ -139,7 +147,7 @@ function testRoute(hash: string): ReactNode | null {
 
 /** Ommaviy sertifikat tekshirish: /certificate/<ID> (QR-kod) — hash yo'llaridan oldin, hisobsiz. */
 /** Bo'lim ichidagi ro'yxat sahifalari: tepada «orqaga» havolasi (yuqori menyu o'rniga) */
-const INNER = /^#\/(learn|ielts|cefr|sat|grammar|games|practice|mistakes|shadow|homework|results|tools|mocks|mocks\/cefr|mocks\/sat|certificates|pricing)$/;
+const INNER = /^#\/(learn|ielts|cefr|sat|grammar|games|practice|mistakes|shadow|homework|results|tools|mocks|mocks\/cefr|mocks\/sat|mocks\/full-cefr|mocks\/full-sat|mocks\/cefr\/(writing|speaking)|certificates|pricing)$/;
 
 export default function App() {
   const certId = typeof location !== 'undefined' ? location.pathname.match(/^\/certificate\/([A-Za-z0-9-]{6,40})\/?$/)?.[1] : undefined;

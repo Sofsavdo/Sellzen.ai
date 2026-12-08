@@ -246,7 +246,7 @@ export default function LessonPage({ id }: { id: string }) {
 
       {started && step === 'write' && lesson.writing && (
         <section className="card">
-          <LessonWrite task={lesson.writing} onDone={() => setWriteDone(true)} />
+          <LessonWrite task={lesson.writing} autoFocus onDone={() => setWriteDone(true)} />
           <button className="btn primary" style={{ marginTop: 14 }} disabled={!writeDone} onClick={() => setStep('check')}>{L('Yakuniy tekshiruvga o‘tish')} <ArrowRight size={14} /></button>
         </section>
       )}
