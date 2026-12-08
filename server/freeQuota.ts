@@ -1,7 +1,7 @@
 // Bepul tarif kvotasi (serverda — hisobli o'quvchilar uchun; mehmonlar uchun ilova shu qoidalarni qurilmada qo'llaydi).
 // Qoidalar src/lib/freeRules.ts da (server va ilova bir xil hisoblaydi). Chegaralar Railway o'zgaruvchilari bilan sozlanadi.
 import type { DatabaseSync } from 'node:sqlite';
-import { COURSE_TRACK, DEFAULT_LIMITS, decide, emptyState, isCourse, tashkentDay, validLessonId, weekKey, windowOf, type Course, type FreeLimits, type FreeState } from '../src/lib/freeRules';
+import { courseTracks, DEFAULT_LIMITS, decide, emptyState, isCourse, tashkentDay, validLessonId, weekKey, windowOf, type Course, type FreeLimits, type FreeState } from '../src/lib/freeRules';
 import { ApiError, byToken, tx } from './db';
 import { qualifiedFriends } from './referral';
 import { spentFriends } from './langUnlock';
@@ -58,7 +58,7 @@ export function freeStatus(db: DatabaseSync, token: string, limits: FreeLimits, 
 export function unlockLesson(db: DatabaseSync, token: string, course: unknown, lessonId: unknown, limits: FreeLimits, now = Date.now()): { ok: boolean; left: number; resetAt: number | null; subscribed: boolean } {
   if (!isCourse(course) || !validLessonId(lessonId)) throw new ApiError(400, 'Noto‘g‘ri so‘rov');
   const p = byToken(db, token);
-  if (hasTrack(db, p.id, COURSE_TRACK[course], now)) return { ok: true, left: Number.POSITIVE_INFINITY, resetAt: null, subscribed: true };
+  if (courseTracks(course).some((t) => hasTrack(db, p.id, t, now))) return { ok: true, left: Number.POSITIVE_INFINITY, resetAt: null, subscribed: true };
   const today = tashkentDay(now);
   const s = stateOf(db, p.id);
   const d = decide(s, course, lessonId, now, limits);

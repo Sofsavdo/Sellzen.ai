@@ -4,7 +4,7 @@
 import { getAccount, logout } from './account';
 import { hasTrack } from './entitlement';
 import { getProfile } from './store';
-import { COURSE_TRACK, DEFAULT_LIMITS, applyUnlock, decide, emptyState, windowOf, type Course, type FreeLimits, type FreeState, type Win } from './freeRules';
+import { courseTracks, DEFAULT_LIMITS, applyUnlock, decide, emptyState, windowOf, type Course, type FreeLimits, type FreeState, type Win } from './freeRules';
 
 const KEY = 'bandly.free.v1';
 let limits: FreeLimits = DEFAULT_LIMITS;
@@ -14,7 +14,7 @@ let friends = { available: 0, cost: 1 };
 const load = (): FreeState => { try { const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as FreeState | null; return s && typeof s.unlocked === 'object' ? { ...s, resets: s.resets ?? {} } : emptyState(); } catch { return emptyState(); } };
 const save = (s: FreeState) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* */ } };
 
-export const isSubscribed = (course: Course): boolean => hasTrack(getProfile(), COURSE_TRACK[course]);
+export const isSubscribed = (course: Course): boolean => courseTracks(course).some((t) => hasTrack(getProfile(), t));
 
 /** Serverdagi holatni olish (hisob bo'lsa): chegaralar va ochilgan darslar boshqa qurilmalar bilan mos bo'ladi. */
 export async function syncFree(): Promise<void> {

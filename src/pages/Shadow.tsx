@@ -11,6 +11,8 @@ import { markStep, progressOf, type StepId } from '../lib/shadowStore';
 import { addXp, markDone, recordReview, useProfile } from '../lib/store';
 import { saveResult } from '../lib/storage';
 import { Mascot } from '../components/Mascot';
+import { DailyLimit, FreeLeft } from '../components/DailyLimit';
+import { requestUnlock } from '../lib/freeQuota';
 import { L } from '../i18n';
 
 const STEPS: { id: StepId; label: string; icon: LucideIcon; tip: string }[] = [
@@ -226,6 +228,9 @@ function Retell({ sc, onDone }: { sc: Scene; onDone: (pct: number) => void }) {
 // ------------------ Sahna va ro'yxat ------------------
 function SceneView({ sc }: { sc: Scene }) {
   useProfile();
+  // Bepul foydalanuvchi: har limit oynasida cheklangan sahnalar (darslar bilan bir xil qoida); tarifda — cheklovsiz
+  const [gate, setGate] = useState<'wait' | 'ok' | number>('wait');
+  useEffect(() => { let off = false; void requestUnlock('shadow', sc.id).then((r) => { if (!off) setGate(r.ok ? 'ok' : r.resetAt); }); return () => { off = true; }; }, [sc.id]);
   const [step, setStep] = useState<StepId>('watch');
   const [, force] = useState(0);
   const prog = progressOf(sc.id);
@@ -236,6 +241,8 @@ function SceneView({ sc }: { sc: Scene }) {
     if (s === 'retell' || s === 'shadow' || s === 'dictate') saveResult({ kind: 'practice', title: L('Lavha: {0} ({1})', [sc.title, STEPS.find((x) => x.id === s)!.label]), correct: Math.round(score ?? 0), total: 100 });
   };
   const S = STEPS.find((x) => x.id === step)!;
+  if (gate === 'wait') return null;
+  if (typeof gate === 'number') return <DailyLimit course="shadow" resetAt={gate} back="#/shadow" />;
   return (
     <div>
       <a className="evidence" href="#/shadow"><ArrowLeft size={14} style={{ verticalAlign: -2 }} />  {L('Barcha sahnalar')}</a>
@@ -269,7 +276,7 @@ export default function ShadowHub({ id }: { id?: string }) {
         <h2 style={{ margin: '4px 0' }}>{L('Senior Examiner studiyasi')}</h2>
         <p><Rich text={L('Bir joyda: *subtitrli sahnalar, shadowing, diktant, bo‘shliqni to‘ldirish va qayta aytish*.')} /></p>
         <ol className="pay-steps"><li>{L('Subtitr bilan tinglang, so‘ng subtitrsiz.')}</li><li>{L('Gapni eshitib, aynan shu ritm bilan takrorlang (shadowing).')}</li><li>{L('Eshitganingizni yozing, keyin sahnani o‘z so‘zingiz bilan aytib bering.')}</li></ol>
-        <p className="evidence">{L('Darajangizga mos sahnadan boshlang. Ovoz saqlanmaydi.')}</p>
+        <p className="evidence">{L('Darajangizga mos sahnadan boshlang. Ovoz saqlanmaydi.')}<FreeLeft course="shadow" /></p>
       </div>
       <div className="hw-grid">
         {scenes.map((s) => {

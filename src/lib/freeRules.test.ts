@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { DEFAULT_LIMITS as LIM, applyReset, applyUnlock, decide, emptyState, leftNow, nextReset, tashkentDay, weekKey, windowOf } from './freeRules';
+import { COURSES, courseTracks, DEFAULT_LIMITS as LIM, applyReset, applyUnlock, decide, emptyState, leftNow, nextReset, tashkentDay, weekKey, windowOf } from './freeRules';
 
 // Toshkent kuni (boshqa hisoblar uchun): UTC 19:00 = Toshkent 00:00 (keyingi kun)
 assert.equal(tashkentDay(Date.UTC(2026, 10, 18, 18, 59)), '2026-11-18');
@@ -38,6 +38,9 @@ const one = { ...L, firstDay: 1, perDay: 1 };
 const r1 = decide(emptyState(), 'sat', 'sat-rw', t0, one); assert.ok(r1.ok); assert.equal(r1.resetAt, t0 + 5 * H);
 // Sozlanadigan chegaralar
 assert.ok(decide(emptyState(), 'sat', 'sat-rw', t0, { ...LIM, firstDay: 0, perDay: 0 }).ok === false);
+// Shadowing — alohida «kurs»: Starter ham, Exam ham to'liq ochadi; bepulga oynada cheklangan
+assert.ok(COURSES.includes('shadow')); assert.deepEqual(courseTracks('shadow'), ['grammar', 'exam']); assert.deepEqual(courseTracks('ielts'), ['exam']);
+assert.ok(decide(emptyState(), 'shadow', 'airport', t0, L).ok);
 // AI baholash bepulga yopiq
 assert.equal(LIM.writingPerWeek, 0); assert.equal(LIM.speakingPerWeek, 0);
 console.log('freeRules.test: OK');
