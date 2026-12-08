@@ -68,7 +68,7 @@ import { runNudges } from './nudges';
 import { runWallOffers } from './wallOffers';
 import { assertCanSend, audienceOf, parseInput as parseBroadcast, recent as recentBroadcasts, runBroadcast } from './broadcast';
 import { runLeagueNotices } from './leagueNotify';
-import { expectOf, MAX_AUDIO, NATIVE_STT_CODE, recordStt, sttAllowed, sttConfigFromEnv, transcribeLearner } from './stt';
+import { expectOf, MAX_AUDIO, NATIVE_STT_CODE, recordStt, sttAllowed, sttConfigFromEnv, sttHealthy, transcribeLearner } from './stt';
 import { analytics } from './analytics';
 import { ensureEventsTable, recordEvent } from './events';
 import { cohortReport, DEFINITIONS, ensureUserEventsTable, recordUserEvent } from './userEvents';
@@ -949,7 +949,7 @@ const httpServer = createServer(async (req, res) => {
       const b = await readJson(req);
       return send(res, 200, submitDuel(db, String(b.token ?? ''), dm[1], Number(b.score), Number(b.correct), Number(b.ms)));
     }
-    if (req.method === 'GET' && url.pathname === '/api/ai/status') return send(res, 200, { enabled: ai.provider !== 'none' && COACH_GLOBAL_DAILY() > 0, coach: ai.provider !== 'none' && COACH_GLOBAL_DAILY() > 0, configured: ai.provider !== 'none', stt: !!stt, live: !!live && COACH_GLOBAL_DAILY() > 0 });
+    if (req.method === 'GET' && url.pathname === '/api/ai/status') return send(res, 200, { enabled: ai.provider !== 'none' && COACH_GLOBAL_DAILY() > 0, coach: ai.provider !== 'none' && COACH_GLOBAL_DAILY() > 0, configured: ai.provider !== 'none', stt: !!stt && sttHealthy(), live: !!live && COACH_GLOBAL_DAILY() > 0 });
     if (req.method === 'GET' && url.pathname === '/api/coach/minutes') {
       const tk = String(req.headers['x-token'] ?? ''); const pid = byToken(db, tk).id; const sub = entitlements(db, tk).plan !== null; const mr = roleOf(db, pid); const open = sub || mr === 'admin' || mr === 'methodologist';
       const planNow = sub ? entitlements(db, String(req.headers['x-token'] ?? '')).plan : null;
@@ -960,6 +960,7 @@ const httpServer = createServer(async (req, res) => {
     // Nutqni tanish: brauzer yozib olgan bitta navbat (ovoz) → matn. Ovoz saqlanmaydi.
     if (req.method === 'POST' && url.pathname === '/api/ai/stt') {
       if (!stt) throw new ApiError(503, 'Ovozli tanish sozlanmagan');
+      if (!sttHealthy()) throw new ApiError(503, 'Ovozli tanish vaqtincha ishlamayapti. Yozib yuboring.');
       const p = byToken(db, String(req.headers['x-token'] ?? ''));
       sttAllowed(db, stt, p.id);
       const audio = await readRaw(req, MAX_AUDIO + 1024);

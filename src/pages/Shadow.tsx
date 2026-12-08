@@ -143,9 +143,17 @@ function useRecorder() {
   const accent = (() => { try { return localStorage.getItem('bandly.stt') ?? 'en-US'; } catch { return 'en-US'; } })();
   const listen = async (maxMs = 15000, silenceMs = 1600): Promise<string | null> => {
     setErr(''); setLive(''); setBusy(true); sig.current = { cancelled: false };
-    try { const r = await listenTurn({ silenceMs, maxMs, noSpeechMs: 9000, lang: accent, onInterim: setLive, signal: sig.current, endRef: end }); setText(r.text); return r.text; }
-    catch (e) { setErr(L('{0}. Yozma rejimga o‘tildi.', [e instanceof SpeechError ? e.message : L('Nutqni tanishda xato')])); setTextMode(true); return null; }
-    finally { setBusy(false); }
+    // Vaqtincha xato (tarmoq, server band): bir marta qayta tinglaymiz — yozma rejimga faqat doimiy xatoda (ruxsat yo'q, mikrofon yo'q) o'tiladi
+    try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try { const r = await listenTurn({ silenceMs, maxMs, noSpeechMs: 9000, lang: accent, onInterim: setLive, signal: sig.current, endRef: end }); setText(r.text); if (!r.text.trim() && r.heard === false) setErr(L('Mikrofon ovoz olmadi. Mikrofon yoqilganini va ovoz balandligini tekshirib, qayta gapiring.')); return r.text; }
+      catch (e) {
+        if (e instanceof SpeechError && e.retryable && attempt === 0 && !sig.current.cancelled) { setErr(L('Aloqa uzildi — qayta tinglayapman…')); continue; }
+        setErr(L('{0}. Yozma rejimga o‘tildi.', [e instanceof SpeechError ? e.message : L('Nutqni tanishda xato')])); setTextMode(true); return null;
+      }
+    }
+    return null;
+    } finally { setBusy(false); }
   };
   return { text, setText, live, busy, err, textMode, setTextMode, listen, finish: () => end.current?.() };
 }

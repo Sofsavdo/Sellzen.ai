@@ -6,10 +6,19 @@ export interface CoachReply { reply: string; question: string | null; emotion: C
 export interface CoachStatus { ai: boolean; coach: boolean; stt: boolean; live: boolean }
 
 let st: Promise<CoachStatus> | null = null;
-export function coachStatus(): Promise<CoachStatus> {
-  st ??= fetch('/api/ai/status').then((r) => r.json()).then((j: { enabled?: boolean; coach?: boolean; stt?: boolean; live?: boolean }) => ({ ai: !!j.enabled, coach: !!j.coach, stt: !!j.stt, live: !!j.live })).catch(() => ({ ai: false, coach: false, stt: false, live: false }));
-  return st;
+const DOWN: CoachStatus = { ai: false, coach: false, stt: false, live: false };
+/** Holat serverdan kelgan bo'lsa — shu holat; tarmoq xatosida null (keshlanmaydi: keyingi so'rovda qayta uriniladi).
+ *  Bitta tarmoq uzilishi butun sessiyani «ovoz yo'q» holatda qoldirmasligi uchun. */
+export function coachStatusOrNull(fresh = false): Promise<CoachStatus | null> {
+  if (fresh) st = null;
+  if (!st) {
+    const p = fetch('/api/ai/status').then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then((j: { enabled?: boolean; coach?: boolean; stt?: boolean; live?: boolean }) => ({ ai: !!j.enabled, coach: !!j.coach, stt: !!j.stt, live: !!j.live }));
+    st = p; p.catch(() => { if (st === p) st = null; });
+  }
+  return st.catch(() => null);
 }
+export const coachStatus = (): Promise<CoachStatus> => coachStatusOrNull().then((x) => x ?? DOWN);
 
 export const newTurnId = (): string => `t-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 

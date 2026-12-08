@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { nextFloor, quietSpeechOk, shouldSend, speechThreshold } from './voiceTurn';
+import { nextFloor, quietSpeechOk, shouldSend, speechThreshold, sttBlockFor, sttRetryable, STT_BLOCK_MS } from './voiceTurn';
 
 // Jim xonada: past chegaradan yuqori ovoz — nutq; shovqinli xonada chegara ko'tariladi
 assert.equal(speechThreshold(0.002), 0.014);
@@ -30,3 +30,12 @@ assert.equal(quietSpeechOk({ cancelled: false, recMs: 800, peak: 0.02 }), false,
 assert.equal(quietSpeechOk({ cancelled: true, recMs: 6000, peak: 0.02 }), false, 'bekor qilingan');
 console.log('voiceTurn quiet speech: OK');
 assert.equal(shouldSend({ ...base, manual: true, peak: 0.002, recMs: 1000 }), true, 'past ovozli desktop mikrofoni (0.002) — o‘quvchi bosib turgan yozuv yuboriladi');
+
+// Server tanishi xatolari: butun sessiyani o'ldirmaydi — qisqa muddatga to'xtaydi, vaqtincha xatoda qayta uriniladi
+assert.equal(sttBlockFor(503), STT_BLOCK_MS.busy, 'server band — qisqa to‘xtash');
+assert.equal(sttBlockFor(429), STT_BLOCK_MS.daily, 'kunlik limit — uzoqroq');
+assert.equal(sttBlockFor(0), 0, 'tarmoq uzilishi — to‘xtatilmaydi'); assert.equal(sttBlockFor(400), 0); assert.equal(sttBlockFor(502), 0);
+assert.ok(STT_BLOCK_MS.busy < STT_BLOCK_MS.daily);
+for (const st of [0, 400, 502, 503, 504]) assert.equal(sttRetryable(st), true, `status ${st} — qayta uriniladi`);
+for (const st of [401, 413, 415, 429]) assert.equal(sttRetryable(st), false, `status ${st} — qayta urinish foydasiz`);
+console.log('voiceTurn stt recovery: OK');

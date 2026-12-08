@@ -32,7 +32,8 @@ export interface TurnOptions {
 export interface TurnResult { text: string; seconds: number; latencyMs: number; heard?: boolean; /** Ovoz bo'lagi (faqat Speaking: hisobotda AI talaffuzni eshitib baholashi uchun, xotirada, saqlanmaydi) */ blob?: Blob; mime?: string; /** Server tanishi (Scribe): so'zlar ishonchining o'rtacha logprob'i (≤ 0) va noaniq so'zlar */ score?: number | null; weak?: string[] }
 
 export class SpeechError extends Error {
-  constructor(public code: 'denied' | 'network' | 'nomic' | 'unstable' | 'unsupported', message: string) { super(message); }
+  /** retryable — vaqtincha xato (tarmoq, server band, juda qisqa ovoz): bir marta qayta tinglash mumkin, yozma rejimga o'tish shart emas */
+  constructor(public code: 'denied' | 'network' | 'nomic' | 'unstable' | 'unsupported', message: string, public retryable = false) { super(message); }
 }
 
 

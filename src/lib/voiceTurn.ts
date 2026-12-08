@@ -5,7 +5,7 @@
 import { getAccount } from './account';
 import { L } from '../i18n';
 import { SpeechError, type TurnOptions, type TurnResult } from './speech';
-import { coachStatus } from './coach';
+import { coachStatusOrNull } from './coach';
 
 type Mic = { stream: MediaStream; ctx: AudioContext; an: AnalyserNode; buf: Float32Array; floor: number };
 let mic: Mic | null = null;
@@ -208,14 +208,29 @@ if (typeof window !== 'undefined') {
 }
 
 // ---------------- Barcha ovozli mashqlar uchun server tanishi ----------------
+// serverOk: true — server tanishi bor; false — server aniq «yo'q» dedi (kalit sozlanmagan); null — noma'lum (tarmoq xatosi yoki hali kelmadi: qayta uriniladi).
 let serverOk: boolean | null = null;
-const statusP: Promise<void> = typeof window !== 'undefined' ? coachStatus().then((st) => { serverOk = st.stt; }).catch(() => { serverOk = false; }) : Promise.resolve();
-/** Server tanishi holati hali noma'lum (sahifa endi ochilgan): mikrofon bosilsa shu javobni kutamiz (ko'pi 3 s), aks holda
- *  Telegram ichida yo'q brauzer tanishiga tushib qolardi. */
-export const sttStatusPending = (): boolean => serverOk === null && recorderSupported() && !!getAccount();
-export const waitSttStatus = (): Promise<void> => Promise.race([statusP, new Promise<void>((r) => setTimeout(r, 3000))]);
-/** Server tanishi ishlatiladimi (kalit bor, brauzer yozib oladi, o'quvchi kirgan, limit tugamagan). */
-export const serverSttReady = (): boolean => serverOk === true && recorderSupported() && !!getAccount();
+/** Limit/band xatosidan keyin tanish vaqtincha o'chadi, lekin butun sessiyaga EMAS: shu vaqtdan keyin qayta uriniladi. */
+let blockedUntil = 0;
+export const STT_BLOCK_MS = { busy: 2 * 60_000, daily: 30 * 60_000 };
+/** Server tanishi vaqtincha to'xtatilishi kerakmi: 429 (kunlik limit) — uzoqroq, 503 (band) — qisqa. Boshqa xato — to'xtatilmaydi. Qaytadi: to'xtatish muddati (ms) yoki 0. */
+export const sttBlockFor = (status: number): number => (status === 429 ? STT_BLOCK_MS.daily : status === 503 ? STT_BLOCK_MS.busy : 0);
+/** Xato vaqtincha (qayta urinsa bo'ladi) yoki doimiymi: tarmoq, band, qisqa ovoz, server xatosi — vaqtincha. */
+export const sttRetryable = (status: number): boolean => status === 0 || status === 400 || status === 502 || status === 503 || status === 504;
+let statusP: Promise<void> = Promise.resolve();
+let probedAt = 0;
+/** «Tanish yo'q» javobi bir daqiqadan keyin qayta tekshiriladi (server vaqtincha uzilgan bo'lishi mumkin — masalan, provayder balansi to'ldirilgach). */
+const PROBE_AGAIN_MS = 60_000;
+const probe = (): Promise<void> => (statusP = typeof window !== 'undefined' ? coachStatusOrNull(true).then((st) => { serverOk = st ? st.stt : null; probedAt = Date.now(); }).catch(() => { serverOk = null; }) : Promise.resolve());
+const stale = (): boolean => serverOk === false && Date.now() - probedAt > PROBE_AGAIN_MS;
+if (typeof window !== 'undefined') void probe();
+const blocked = (): boolean => Date.now() < blockedUntil;
+/** Server tanishi holati hali noma'lum: mikrofon bosilsa shu javobni kutamiz (ko'pi 3 s), aks holda
+ *  Telegram ichida yo'q brauzer tanishiga tushib qolardi. Tarmoq xatosidan keyin ham qayta so'raladi. */
+export const sttStatusPending = (): boolean => (serverOk === null || stale()) && !blocked() && recorderSupported() && !!getAccount();
+export const waitSttStatus = (): Promise<void> => { if (serverOk === null || stale()) void probe(); return Promise.race([statusP, new Promise<void>((r) => setTimeout(r, 3000))]); };
+/** Server tanishi ishlatiladimi (kalit bor, brauzer yozib oladi, o'quvchi kirgan, limit/band bo'lmasa). */
+export const serverSttReady = (): boolean => serverOk === true && !blocked() && recorderSupported() && !!getAccount();
 
 /** Brauzer tanishi o'rniga: bitta mikrofon, aniq server tanishi. Limit tugasa — shu sessiyada brauzer tanishiga qaytiladi. */
 export async function serverTurn(o: TurnOptions): Promise<TurnResult> {
@@ -230,8 +245,8 @@ export async function serverTurn(o: TurnOptions): Promise<TurnResult> {
     const t = await transcribeTurn(r, o.mixed ? 'any' : 'en');
     return { text: t.text, seconds: r.speechMs / 1000, latencyMs: performance.now() - start, heard: true, score: t.score, weak: t.weak, blob: r.blob, mime: r.mime };
   } catch (e) {
-    if (e instanceof SttError && (e.status === 429 || e.status === 503)) serverOk = false;
-    throw e instanceof SttError ? new SpeechError(e.status === 0 ? 'network' : 'unstable', e.message) : e;
+    if (e instanceof SttError) { const ms = sttBlockFor(e.status); if (ms) blockedUntil = Date.now() + ms; }
+    throw e instanceof SttError ? new SpeechError(e.status === 0 ? 'network' : 'unstable', e.message, sttRetryable(e.status)) : e;
   }
 }
 

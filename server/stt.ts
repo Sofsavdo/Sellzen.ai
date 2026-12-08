@@ -98,6 +98,17 @@ export async function transcribeLearner(cfg: SttConfig, audio: Buffer, mime: str
   return { ...a, forced: aIsEn, billedSeconds: billed };
 }
 
+/** Provayder (ElevenLabs) xatosi — kalit yaroqsiz (401), balans/kredit tugagan (402), limit (429): shundan keyin qisqa muddat tanish «yo'q» deb e'lon qilinadi,
+ *  mijoz ovozni yozib, keyin xato olib o'tirmasdan darhol yozma rejimga o'tadi. Muddat o'tgach keyingi so'rov qayta sinaydi. */
+export const STT_FAULT_MS = 5 * 60_000;
+const fault = { until: 0, status: 0 };
+export const sttHealthy = (now = Date.now()): boolean => now >= fault.until;
+export const sttFaultInfo = (): { until: number; status: number } => ({ ...fault });
+export const resetSttHealth = (): void => { fault.until = 0; fault.status = 0; };
+export function markSttUpstream(status: number, now = Date.now()): void {
+  if ([401, 402, 429].includes(status)) { fault.until = now + STT_FAULT_MS; fault.status = status; } else if (status >= 200 && status < 300) resetSttHealth();
+}
+
 export async function transcribe(cfg: SttConfig, audio: Buffer, mime: string, language?: string, signal?: AbortSignal): Promise<SttResult> {
   const type = mime.split(';')[0]!.trim().toLowerCase();
   if (!MIMES.includes(type)) throw new ApiError(415, 'Audio formati qo‘llab-quvvatlanmaydi');
@@ -109,6 +120,8 @@ export async function transcribe(cfg: SttConfig, audio: Buffer, mime: string, la
   if (language) form.append('language_code', language);
   form.append('file', new Blob([new Uint8Array(audio)], { type }), `turn.${type.split('/')[1]}`);
   const r = await (cfg.fetchImpl ?? fetch)(`${cfg.baseUrl ?? 'https://api.elevenlabs.io'}/v1/speech-to-text`, { method: 'POST', headers: { 'xi-api-key': cfg.key }, body: form, signal: signal ? AbortSignal.any([AbortSignal.timeout(30_000), signal]) : AbortSignal.timeout(30_000) });
+  markSttUpstream(r.status);
+  if (!r.ok) { const body = await r.text().catch(() => ''); console.error(`[stt] ElevenLabs HTTP ${r.status}${[401, 402, 429].includes(r.status) ? ' (key, credit or rate limit — owner action needed)' : ''}: ${body.replace(/\s+/g, ' ').slice(0, 200)}`); }
   if (!r.ok) throw new ApiError([401, 402, 429].includes(r.status) ? 503 : 502, [401, 402, 429].includes(r.status) ? 'Ovozli tanish bugun vaqtincha band. Yozib yuboring.' : `Nutqni tanib bo‘lmadi (${r.status})`);
   const j = await r.json() as { text?: string; language_code?: string; words?: { text?: string; end?: number; type?: string; logprob?: number }[] };
   const words = (j.words ?? []).filter((w) => w.type !== 'spacing');
