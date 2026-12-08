@@ -18,7 +18,7 @@ export default defineConfig({
     if (/\/src\/(lang\/|content\/course\/|pages\/Course\.tsx)/.test(id) && !/\.test\.ts$/.test(id)) return 'lang';
     // IELTS kursi kontenti umumiy dars indeksida (content/lessons/index.ts) sinxron ishlatiladi — alohida bo'lak foyda bermaydi
     // Dars/test kontenti (~2 MB) alohida bo'lak: ilova kodi o'zgarganda (har deploy) brauzer kontentni qayta yuklamaydi; ikkalasi parallel keladi
-    if (/\/src\/lib\/(levels|lessons|grammarCheck|adaptive\/(taxonomy|graph))\.ts$/.test(id)) return 'content'; // kontent shularni import qiladi: aylana bog'liqlik bo'lmasin
+    if (/\/src\/lib\/(levels|lessons|typed|grammarCheck|adaptive\/(taxonomy|graph))\.ts$/.test(id)) return 'content'; // kontent shularni import qiladi: aylana bog'liqlik bo'lmasin
     if (/\/src\/content\/.+\.(ts|json)$/.test(id) && !/\/src\/content\/.+\.test\.ts$/.test(id)) return 'content';
     if (id.includes('/src/') || id.includes('node_modules')) return 'app';
     return undefined;
