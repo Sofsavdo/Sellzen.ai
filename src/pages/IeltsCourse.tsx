@@ -6,7 +6,7 @@ import { ieltsUnlocked, nextIeltsLesson } from '../content/lessons';
 import type { Unit } from '../content/lessons/types';
 import { loadProgress } from '../lib/lessons';
 import { useProfile } from '../lib/store';
-import { freeLeft } from '../lib/freeQuota';
+import { FreeLeft } from '../components/DailyLimit';
 import { L } from '../i18n';
 import { T, useGeDict } from '../lang/courseDict';
 
@@ -53,7 +53,7 @@ export default function IeltsCourse() {
       <section className="card page-head">
         <h2 style={{ margin: 0 }}><GraduationCap size={22} />  {L('IELTS kursi')}</h2>
         <p style={{ margin: '6px 0 4px' }}>{L('Savol turlari, usullar va vaqt: bilimingizni ballga aylantiring.')}</p>
-        <p className="muted" style={{ margin: '0 0 12px' }}>{passed}/{all.length}  {L('dars')}{freeLeft('ielts') !== null && <> · <a href="#/pricing">{L('Bugun bepul: {0} ta yangi dars', [freeLeft('ielts') ?? 0])}</a></>}</p>
+        <p className="muted" style={{ margin: '0 0 12px' }}>{passed}/{all.length}  {L('dars')}<FreeLeft course="ielts" /></p>
         {next && <><p className="muted" style={{ margin: '0 0 8px', fontSize: 14 }}>{L('Keyingi dars:')} <b>{T(next.lesson.titleUz)}</b></p><a className="btn primary" href={`#/learn/${next.lesson.id}`}>{passed ? L('Davom ettirish') : L('Boshlash')} <ArrowRight size={16} /></a></>}
       </section>
       <div className="chips" role="tablist" aria-label={L('Ko‘nikma')}>

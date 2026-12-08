@@ -45,7 +45,12 @@ export function activeUnlocks(db: DatabaseSync, playerId: number, now = Date.now
 }
 
 /** Do'st bilan ochishga sarflangan do'stlar. */
-export const spentFriends = (db: DatabaseSync, playerId: number): number => (db.prepare("SELECT COALESCE(SUM(friends), 0) AS n FROM lang_unlocks WHERE player_id = ? AND source = 'invite'").get(playerId) as { n: number }).n;
+export const spentFriends = (db: DatabaseSync, playerId: number): number => {
+  const lang = (db.prepare("SELECT COALESCE(SUM(friends), 0) AS n FROM lang_unlocks WHERE player_id = ? AND source = 'invite'").get(playerId) as { n: number }).n;
+  let free = 0; // bepul dars limitini erta ochishga sarflangan do'stlar (umumiy hamyon)
+  try { free = (db.prepare('SELECT COALESCE(SUM(friends), 0) AS n FROM free_resets WHERE player_id = ?').get(playerId) as { n: number }).n; } catch { /* jadval hali yo'q */ }
+  return lang + free;
+};
 
 export interface UnlockStatus {
   friends: number; spent: number; available: number; invited: number; pending: number;

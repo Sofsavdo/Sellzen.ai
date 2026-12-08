@@ -116,7 +116,7 @@ const routes: Record<string, () => ReactNode> = {
   '#/practice': () => <Practice />,
   '#/homework': () => <Homework />,
   '#/results': () => <Results />,
-  '#/shadow': () => <Gate track="exam"><ShadowHub /></Gate>,
+  '#/shadow': () => <ShadowHub />,
 };
 
 /** #/exam|mocks/reading|listening[/id] yo'nalishi: ro'yxat yoki bitta test, tegishli obuna bilan */
@@ -180,7 +180,7 @@ function MainApp() {
   const wall = !acc ? redirect !== null || hash.startsWith('#/login') : hash.startsWith('#/login');
   // Sellzen (ovozli ustoz) sahifasi ekranga sig'adi: sayt pastki qismi yo'q, skrol yo'q (egasi, 2026-11-25)
   const fit = !wall && hash === '#/coach';
-  const page = /^#\/reset(\?|$)/.test(hash) ? <ResetPassword /> : wall ? <Login /> : langPage ? <Suspense fallback={<Loading />}><Course hash={hash} /></Suspense> : tr ? tr : lessonId ? <LessonPage key={lessonId} id={lessonId} /> : bossUnit ? <Boss key={bossUnit} unitId={bossUnit} /> : shadowId ? <Gate track="exam"><ShadowHub id={shadowId} /></Gate> : duelCode ? <DuelRoom key={duelCode} code={duelCode.toUpperCase()} /> : (routes[hash] ?? routes[hash.split('?')[0]!] ?? routes['#/'])(); // so'rov qismi bilan ham (masalan, #/partners?elchi=kod)
+  const page = /^#\/reset(\?|$)/.test(hash) ? <ResetPassword /> : wall ? <Login /> : langPage ? <Suspense fallback={<Loading />}><Course hash={hash} /></Suspense> : tr ? tr : lessonId ? <LessonPage key={lessonId} id={lessonId} /> : bossUnit ? <Boss key={bossUnit} unitId={bossUnit} /> : shadowId ? <ShadowHub id={shadowId} /> : duelCode ? <DuelRoom key={duelCode} code={duelCode.toUpperCase()} /> : (routes[hash] ?? routes[hash.split('?')[0]!] ?? routes['#/'])(); // so'rov qismi bilan ham (masalan, #/partners?elchi=kod)
   return (
     <>
       <Header hash={hash} />

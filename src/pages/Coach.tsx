@@ -24,6 +24,8 @@ import { logErrors } from '../lib/adaptive/store';
 import { isTaxonomyId, type TaxonomyId } from '../lib/adaptive/taxonomy';
 import { L } from '../i18n';
 import { PassOffer } from '../components/PassOffer';
+import { LockCard } from '../components/Gate';
+import { hasPaidAi } from '../lib/entitlement';
 import { FREE_INFO, SALE_PLANS } from '../config';
 
 type Phase = 'idle' | 'connecting' | 'listening' | 'thinking' | 'speaking' | 'error';
@@ -121,7 +123,7 @@ export default function Coach() {
   const nav = useRef<{ route: string; spoke: boolean; timer: ReturnType<typeof setTimeout> | null } | null>(null); // "darsga o't": ustoz tasdiqlab bo'lgach o'tamiz
   const finePointer = typeof window !== 'undefined' && !!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
   const [serverDown, setServerDown] = useState(false);
-  const [minutes, setMinutes] = useState<{ subscribed: boolean; premium?: boolean; left: number; total: number } | null>(null);
+  const [minutes, setMinutes] = useState<{ subscribed: boolean; open?: boolean; premium?: boolean; left: number; total: number } | null>(null);
   const turns = useRef<Turn[]>([]);
   const liveRef = useRef(false);
   const endRef = useRef<(() => void) | null>(null);
@@ -368,6 +370,8 @@ export default function Coach() {
 
   const orb = <div className={`ai-orb-wrap ${phase}`} aria-hidden="true"><AiAvatar phase={phase === 'connecting' ? 'thinking' : phase} emotion={phase === 'speaking' ? emotion : 'neutral'} level={lvl} size={live ? 'var(--face)' : 'min(46vw, 190px)'} look={personaLevel(p)} /></div>;
 
+  // Sellzen ustoz — faqat tarif bilan (egasi qarori, 2026-12-08). Xodimlar uchun server `open: true` beradi.
+  if (!live && (acc ? minutes?.open === false : !hasPaidAi(p))) return <LockCard track="grammar" reason={L('Sellzen ustoz bilan suhbat tarif bilan ochiladi.')} />;
   // ---- Qo'ng'iroqdan oldin: ustoz va xarakterni tanlash, keyin "Suhbatni boshlash" ----
   if (!live) return (
     <div className="tutor">

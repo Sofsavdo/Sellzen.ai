@@ -11,3 +11,6 @@ export function hasTrack(p: PlanState, t: TrackId, now = Date.now()): boolean {
 export const hasAnyTrack = (p: PlanState, now = Date.now()): boolean => (['exam', 'grammar', 'mocks'] as const).some((t) => hasTrack(p, t, now));
 /** Barcha chet tillari shartsiz: Starter va undan yuqori (grammar bo'limi) yoki eski «Tillar» obunasi. Server ham shu qoidani qo'llaydi (server/entitle.ts hasLangAccess). */
 export const hasLangAccess = (p: PlanState, now = Date.now()): boolean => hasTrack(p, 'lang', now) || hasTrack(p, 'grammar', now);
+
+/** Xarajatli AI (Sellzen ustoz va b.) ochiladigan tarif bormi — serverdagi planOf bilan bir xil (voice/exam/grammar). */
+export const hasPaidAi = (p: PlanState, now = Date.now()): boolean => (['voice', 'exam', 'grammar'] as const).some((t) => hasTrack(p, t, now));

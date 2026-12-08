@@ -5,7 +5,7 @@ import { SAT_TRACKS, type SatSection } from '../content/sat';
 import { nextSatLesson, satUnlocked } from '../content/lessons';
 import type { Unit } from '../content/lessons/types';
 import { loadProgress } from '../lib/lessons';
-import { freeLeft } from '../lib/freeQuota';
+import { FreeLeft } from '../components/DailyLimit';
 import { openExamTab } from '../lib/examTab';
 import { L } from '../i18n';
 import { T, useGeDict } from '../lang/courseDict';
@@ -52,7 +52,7 @@ export default function SatCourse() {
       <section className="card page-head">
         <h2 style={{ margin: 0 }}><GraduationCap size={22} />  {L('SAT kursi')}</h2>
         <p style={{ margin: '6px 0 4px' }}>{L('Digital SAT darsligi: qoidalar, usullar va SAT uslubidagi savollar.')}</p>
-        <p className="muted" style={{ margin: '0 0 12px' }}>{passed}/{all.length}  {L('dars')}{freeLeft('sat') !== null && <> · <a href="#/pricing">{L('Bugun bepul: {0} ta yangi dars', [freeLeft('sat') ?? 0])}</a></>}</p>
+        <p className="muted" style={{ margin: '0 0 12px' }}>{passed}/{all.length}  {L('dars')}<FreeLeft course="sat" /></p>
         {next && <><p className="muted" style={{ margin: '0 0 8px', fontSize: 14 }}>{L('Keyingi dars:')} <b>{T(next.lesson.titleUz)}</b></p><a className="btn primary" href={`#/learn/${next.lesson.id}`}>{passed ? L('Davom etish') : L('Boshlash')} <ArrowRight size={14} /></a></>}
       </section>
       <div className="chips" role="tablist" aria-label={L('Bo‘lim')}>

@@ -39,7 +39,7 @@ import { activeDiscount, createCode, listCodes, redeemCode, setCodeActive } from
 import { addCall, callLeft, planMonthSeconds, premiumDailySeconds, ttsSeconds, voiceLeft } from './callMinutes';
 import { ensureSettings, listSettings, publicLimits, settingValue, updateSettings } from './settings';
 import { addBand, bandStats, deleteBand, listBands, summary as bandSummary } from './bands';
-import { freeLimitsFromEnv, freeStatus, unlockLesson, wallStats } from './freeQuota';
+import { freeLimitsFromEnv, freeStatus, resetWithFriends, unlockLesson, wallStats } from './freeQuota';
 import { listStudioTests, publicStudioTests, publishedStudioTests, saveStudioTest, setStudioTestStatus } from './studioTests';
 import { attachLive, liveConfigFromEnv, recordLive } from './live';
 import { EXAMINER_VOICE, EXAM_VOICE_DAILY, TTS_DAILY_LIMIT, TtsError, VOICE_DAILY_ANSWERS, cleanText, estimateCostUsd, isCached, isEmotion, synthesize, ttsConfigFromEnv } from './tts';
@@ -57,7 +57,7 @@ import { writeFileSync as writeFile, mkdirSync as mkdir } from 'node:fs';
 import { archive, knownContent, contentVersion, createLesson, createUnit, history, publish, publishedUnits, reorder, restore, saveLesson, saveUnit, seedContent, studioTree } from './content';
 import { awardXp, submitXp } from './xp';
 import { leagueView } from './league';
-import { assessmentUsage, hasLangAccess, refundAssessment, useAssessment } from './entitle';
+import { assessmentUsage, hasLangAccess, refundAssessment, requirePaidAi, useAssessment } from './entitle';
 import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, tgApi, tgUpload, verifyInitData, verifyWidget, webhookSecret } from './telegram';
 import { checkMember, CHANNEL, handleBot } from './botFlow';
 import { botProfile } from './botProfile';
@@ -866,6 +866,7 @@ const httpServer = createServer(async (req, res) => {
     }
     // Bepul tarif (B varianti): har kursda kuniga 1 ta yangi dars (birinchi kuni 3 ta); obunachiga cheklov yo'q
     if (req.method === 'GET' && url.pathname === '/api/free') return send(res, 200, freeStatus(db, String(req.headers['x-token'] ?? ''), freeLimitsFromEnv()));
+    if (req.method === 'POST' && url.pathname === '/api/free/reset') { const b = await readJson(req); return send(res, 200, resetWithFriends(db, String(req.headers['x-token'] ?? ''), b.course, freeLimitsFromEnv())); }
     if (req.method === 'POST' && url.pathname === '/api/free/unlock') { const b = await readJson(req); return send(res, 200, unlockLesson(db, String(req.headers['x-token'] ?? ''), b.course, b.lessonId, freeLimitsFromEnv())); }
     if (req.method === 'GET' && url.pathname === '/api/mock/tests') { byToken(db, String(req.headers['x-token'] ?? '')); return send(res, 200, publicStudioTests(db)); } // kabinetda e'lon qilingan testlar (javobsiz), faqat hisob bilan
     if (req.method === 'POST' && url.pathname === '/api/mock/grade') {
@@ -950,11 +951,11 @@ const httpServer = createServer(async (req, res) => {
     }
     if (req.method === 'GET' && url.pathname === '/api/ai/status') return send(res, 200, { enabled: ai.provider !== 'none' && COACH_GLOBAL_DAILY() > 0, coach: ai.provider !== 'none' && COACH_GLOBAL_DAILY() > 0, configured: ai.provider !== 'none', stt: !!stt, live: !!live && COACH_GLOBAL_DAILY() > 0 });
     if (req.method === 'GET' && url.pathname === '/api/coach/minutes') {
-      const tk = String(req.headers['x-token'] ?? ''); const pid = byToken(db, tk).id; const sub = entitlements(db, tk).plan !== null;
+      const tk = String(req.headers['x-token'] ?? ''); const pid = byToken(db, tk).id; const sub = entitlements(db, tk).plan !== null; const mr = roleOf(db, pid); const open = sub || mr === 'admin' || mr === 'methodologist';
       const planNow = sub ? entitlements(db, String(req.headers['x-token'] ?? '')).plan : null;
-      if (planNow === 'premium') return send(res, 200, { subscribed: true, premium: true, total: Math.round(premiumDailySeconds() / 60), left: Math.floor(voiceLeft(db, pid, planNow) / 60) });
-      if (planNow === 'general' && isPassOnly(db, pid, Date.now())) return send(res, 200, { subscribed: true, total: Math.round(passVoice(db, pid, Date.now()).total / 60), left: Math.floor(voiceLeft(db, pid, planNow) / 60) }); // Kun/Hafta pass
-      return send(res, 200, { subscribed: sub, total: Math.round(planMonthSeconds(planNow) / 60), left: Math.floor((sub ? voiceLeft(db, pid, planNow) : callLeft(db, pid, false)) / 60) });
+      if (planNow === 'premium') return send(res, 200, { subscribed: true, open, premium: true, total: Math.round(premiumDailySeconds() / 60), left: Math.floor(voiceLeft(db, pid, planNow) / 60) });
+      if (planNow === 'general' && isPassOnly(db, pid, Date.now())) return send(res, 200, { subscribed: true, open, total: Math.round(passVoice(db, pid, Date.now()).total / 60), left: Math.floor(voiceLeft(db, pid, planNow) / 60) }); // Kun/Hafta pass
+      return send(res, 200, { subscribed: sub, open, total: Math.round(planMonthSeconds(planNow) / 60), left: Math.floor((sub ? voiceLeft(db, pid, planNow) : callLeft(db, pid, false)) / 60) });
     }
     // Nutqni tanish: brauzer yozib olgan bitta navbat (ovoz) → matn. Ovoz saqlanmaydi.
     if (req.method === 'POST' && url.pathname === '/api/ai/stt') {
@@ -978,6 +979,7 @@ const httpServer = createServer(async (req, res) => {
       const b = await readJson(req, 16_384);
       const token = String(b.token ?? '');
       const player = byToken(db, token);
+      const coachRole = roleOf(db, player.id); requirePaidAi(db, player.id, coachRole === 'admin' || coachRole === 'methodologist'); // bepulga yopiq (2026-12-08)
       const turnId = String(b.turnId ?? '').slice(0, 64);
       if (!/^[\w-]{8,64}$/.test(turnId)) throw new ApiError(400, 'turnId kerak');
       const mode = b.mode === 'exam' ? 'exam' : 'practice';
@@ -1003,6 +1005,7 @@ const httpServer = createServer(async (req, res) => {
       const now = Date.now();
       if (url.pathname === '/api/ai/followup') {
         const player = byToken(db, token);
+        const fuRole = roleOf(db, player.id); requirePaidAi(db, player.id, fuRole === 'admin' || fuRole === 'methodologist');
         useGlobalAi(db, COACH_GLOBAL_DAILY(), now);   // platforma kunlik chegarasi (belgilanmagan bo'lsa — yopiq)
         useAi(db, token, now);                      // o'quvchining kunlik limiti
         try {
@@ -1015,6 +1018,7 @@ const httpServer = createServer(async (req, res) => {
       if (url.pathname === '/api/ai/lesson') {
         // Dars ichidagi qisqa yozma topshiriq: bitta qisqa AI so'rovi (tezkor model). Kiritishni pul sarflashdan OLDIN tekshiramiz.
         const player = byToken(db, token);
+        const lfRole = roleOf(db, player.id); requirePaidAi(db, player.id, lfRole === 'admin' || lfRole === 'methodologist');
         const text = String(b.text ?? '').trim().slice(0, 600);
         const target = String(b.target ?? '').trim().slice(0, 300);
         if (text.split(/\s+/).filter(Boolean).length < 2) throw new ApiError(400, 'Fikr olish uchun kamida bitta gap yozing');
@@ -1072,6 +1076,7 @@ const httpServer = createServer(async (req, res) => {
       const isCoach = b.feature === 'coach';
       const contPart = Number.isInteger(b.part) && Number(b.part) >= 1 && Number(b.part) <= 8;
       const staffRole = roleOf(db, player.id);
+      if (isCoach) requirePaidAi(db, player.id, staffRole === 'admin' || staffRole === 'methodologist', now); // Sellzen ovozi bepulga yopiq (2026-12-08)
       const coachCall = isCoach && paid && (staffRole === 'admin' || staffRole === 'methodologist' || voiceLeft(db, player.id, entitlements(db, token, now).plan, now) > 0);
       const bucket = tts.provider === 'elevenlabs' ? (isCoach ? 'coachvoice' : isExam ? 'examvoice' : 'voice') : 'tts';
       if (tts.provider !== 'elevenlabs') useAi(db, token, now, TTS_DAILY_LIMIT, 'tts');

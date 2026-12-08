@@ -74,7 +74,7 @@ export const langPaywallOn = (): boolean => LANG_INFO.paywall === 2;
 
 /** Bepul tarif raqamlari (landing va ogohlantirishlarda ko'rsatiladi). Server qiymati bilan yangilanadi. */
 /** liveMinutesPerWeek — bepul ovozli suhbat haftasiga (egasi, 2026-11-27: kunlik bepul pullik tariflardan ko'p bo'lib qolardi) */
-export const FREE_INFO = { lessonsPerDay: 1, firstDayLessons: 3, writingPerWeek: 1, speakingPerWeek: 1, liveMinutesPerWeek: 5 };
+export const FREE_INFO = { lessonsPerDay: 1, firstDayLessons: 3, writingPerWeek: 0, speakingPerWeek: 0, liveMinutesPerWeek: 0, windowHours: 5, resetFriends: 1 };
 export interface ServerLimits {
   free: typeof FREE_INFO;
   plans: Record<PlanId, { voiceMin: number; writing: number; speaking: number; voiceDaily?: number }>;

@@ -44,8 +44,8 @@ assert.equal(refXp(), 50);
 assert.equal(refPlanDays(), 7);
 assert.equal(monthlyPrice('exam'), 109_000);
 const cfg = liveConfigFromEnv('k')!;
-assert.equal(cfg.freeWeeklySeconds, 8 * 60);
-assert.equal(liveAllowance(cfg, { staff: false, subscriberLeftSec: 0, freeUsedWeekSec: 0 }), 8 * 60);
+assert.equal(cfg.freeWeeklySeconds, 8 * 60, 'sozlama qiymati saqlanadi');
+assert.equal(liveAllowance(cfg, { staff: false, subscriberLeftSec: 0, freeUsedWeekSec: 0 }), 0, 'lekin bepul jonli suhbat yopiq (2026-12-08): sozlama hisobga olinmaydi');
 updateSettings(db, { LIVE_FREE_WEEKLY_MINUTES: 3 }, admin);
 assert.equal(cfg.freeWeeklySeconds, 3 * 60, 'mavjud konfiguratsiya ham yangi qiymatni oladi');
 
@@ -90,7 +90,7 @@ assert.ok(audit.n >= 3);
 // Migratsiya: eski "kunlik bepul ovoz" 0 (o'chirilgan) bo'lsa — yangi haftalik ham o'chiq; boshqa qiymat ko'chirilmaydi (yangi standart 5)
 {
   const { DatabaseSync } = await import('node:sqlite');
-  for (const [old, want] of [[0, 0], [3, 5]] as const) {
+  for (const [old, want] of [[0, 0], [3, 0]] as const) {
     const m = new DatabaseSync(':memory:');
     m.exec('CREATE TABLE app_settings (key TEXT PRIMARY KEY, value REAL NOT NULL, updated_at INTEGER NOT NULL, updated_by INTEGER)');
     m.prepare("INSERT INTO app_settings VALUES ('LIVE_FREE_DAILY_MINUTES', ?, 1, NULL)").run(old);
@@ -98,7 +98,7 @@ assert.ok(audit.n >= 3);
     ensureSettings(m, e);
     assert.equal(settingValue('LIVE_FREE_WEEKLY_MINUTES', e), want, `eski kunlik ${old} → haftalik ${want}`);
     assert.equal((m.prepare("SELECT COUNT(*) AS n FROM app_settings WHERE key = 'LIVE_FREE_DAILY_MINUTES'").get() as { n: number }).n, 0, 'eski qator o‘chirildi — migratsiya bir marta');
-    if (old === 0) { m.prepare("DELETE FROM app_settings WHERE key = 'LIVE_FREE_WEEKLY_MINUTES'").run(); const e3: NodeJS.ProcessEnv = {}; ensureSettings(m, e3); assert.equal(settingValue('LIVE_FREE_WEEKLY_MINUTES', e3), 5, 'admin qayta tiklasa — qayta 0 bo‘lmaydi'); }
+    if (old === 0) { m.prepare("DELETE FROM app_settings WHERE key = 'LIVE_FREE_WEEKLY_MINUTES'").run(); const e3: NodeJS.ProcessEnv = {}; ensureSettings(m, e3); assert.equal(settingValue('LIVE_FREE_WEEKLY_MINUTES', e3), 0, 'standart qiymat endi 0 (bepul jonli suhbat yopiq, 2026-12-08)'); }
   }
   const e2: NodeJS.ProcessEnv = { LIVE_FREE_DAILY_MINUTES: '0' }; const m2 = new DatabaseSync(':memory:'); ensureSettings(m2, e2);
   assert.equal(settingValue('LIVE_FREE_WEEKLY_MINUTES', e2), 0, 'Railway o‘zgaruvchisi 0 — o‘chiq qoladi');

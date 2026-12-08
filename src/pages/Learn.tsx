@@ -6,7 +6,7 @@ import { QuestsCard } from '../components/QuestsCard';
 import { UNITS } from '../content/lessons';
 import { isUnlocked, loadProgress, nextLesson } from '../lib/lessons';
 import { useProfile } from '../lib/store';
-import { freeLeft } from '../lib/freeQuota';
+import { FreeLeft } from '../components/DailyLimit';
 import { L } from '../i18n';
 import { T, useGeDict } from '../lang/courseDict';
 
@@ -26,7 +26,7 @@ export default function Learn() {
       <PromoBar />
       <section className="card page-head">
         <h2 style={{ margin: 0 }}><Accent text={L('General *English*')} /></h2>
-        <p className="muted" style={{ margin: '6px 0 12px' }}>{passed}/{all.length}  {L('dars ·')} {p.level ? L('darajangiz {0}', [p.level]) : <a href="#/placement">{L('darajani aniqlash')}</a>}{freeLeft('ge') !== null && <> · <a href="#/pricing" className="pill">{L('Bugun bepul: {0} ta yangi dars', [freeLeft('ge') ?? 0])}</a></>}</p>
+        <p className="muted" style={{ margin: '6px 0 12px' }}>{passed}/{all.length}  {L('dars ·')} {p.level ? L('darajangiz {0}', [p.level]) : <a href="#/placement">{L('darajani aniqlash')}</a>}<FreeLeft course="ge" /></p>
         {next && nextLessonObj && <a className="btn primary lg lang-today" href={`#/learn/${next.lessonId}`}><span className="lt-txt"><small>{progress[next.lessonId]?.passedAt ? L('Takrorlash') : L('Bugungi dars')}</small><b>{T(nextLessonObj.titleUz)}</b></span> <ArrowRight size={18} aria-hidden="true" /></a>}
         <div className="chips" role="navigation" aria-label={L('Daraja')} style={{ marginTop: 12 }}>
           {levels.map((lv) => <button key={lv} type="button" className={`chip ${p.level === lv ? 'on' : ''}`} onClick={() => jump(lv)}>{lv}{p.level === lv ? L(' · siz') : ''}</button>)}
