@@ -52,12 +52,12 @@ export function coverage(text: string, points: RetellPoint[]): Coverage {
   return { hit, pct: points.length ? Math.round((hit.filter(Boolean).length / points.length) * 100) : 0 };
 }
 
-/** Ovoz f (0..1) qismigacha aytilganda nechta so'z allaqachon aytilgan (harflar soniga mutanosib). */
-export function wordsRead(words: string[], f: number): number {
+/** Ovoz f (0..1) qismigacha aytilganda nechta so'z ochilishi kerak: so'z BOSHLANISHI (harflar soniga mutanosib) f dan biroz oldin bo'lsa ochiladi — matn ovozdan kech qolmasin. */
+export function wordsRead(words: string[], f: number, lead = 0.08): number {
   const total = words.reduce((s, w) => s + w.length + 1, 0);
   if (!total || f <= 0) return 0;
   if (f >= 1) return words.length;
-  let acc = 0, n = 0;
-  for (const w of words) { acc += w.length + 1; if (acc / total <= f + 0.02) n++; else break; }
+  let start = 0, n = 0;
+  for (const w of words) { if (start / total <= f + lead) n++; else break; start += w.length + 1; }
   return n;
 }
