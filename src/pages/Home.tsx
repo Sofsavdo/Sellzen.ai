@@ -2,17 +2,13 @@ import { PromoBar } from '../components/PromoBar';
 import { Accent, Rich } from '../components/Accent';
 import { InstallBanner } from '../components/InstallBanner';
 import { LangCard } from '../components/LangCard';
-import { ArrowRight, BookOpenCheck, Check, Compass, Flame, Megaphone, Plus, Send } from 'lucide-react';
+import { ArrowRight, BookOpenCheck, Check, Compass, Flame, Headphones, Megaphone, Plus, Send } from 'lucide-react';
 import { UserAvatar } from '../components/UserAvatar';
 import { useEffect, useState } from 'react';
 import { authConfig, getAccount } from '../lib/account';
 import { ALL_LESSONS, UNITS } from '../content/lessons';
-import { DailyCards } from '../components/DailyCards';
-import { ProgressCard } from '../components/ProgressCard';
 import { PlanCard } from '../components/PlanCard';
-import { InsightsCard } from '../components/InsightsCard';
 import { ExamHero } from '../components/ExamHero';
-import { QuestsCard } from '../components/QuestsCard';
 import { Illo } from '../components/Illo';
 import { PRing } from '../components/PRing';
 import { WeekBars } from '../components/WeekBars';
@@ -173,8 +169,6 @@ export default function Home({ preview = false }: { preview?: boolean }) {
       </div>
       <PromoBar />
 
-      <LangCard />
-
       <InstallBanner />
 
       {!lvl && (
@@ -186,6 +180,14 @@ export default function Home({ preview = false }: { preview?: boolean }) {
 
       <ExamHero />
       {lvl && <PlanCard />}
+
+      {/* Shadowing — asosiy mashq: bosh sahifada ko'rinib tursin (egasi qarori, 2026-12-08) */}
+      {lvl && <div className="banner">
+        <div><h3><Headphones size={20} style={{ verticalAlign: -4 }} />  {L('Shadowing')}</h3><p>{L('Gapni eshiting va darhol, aynan o‘sha ritm va ohangda takrorlang. Bu talaffuz va ravonlikning eng tez yo‘li.')}</p></div>
+        <a className="btn primary" href="#/shadow">{L('Boshlash')} <ArrowRight size={18} /></a>
+      </div>}
+
+      <LangCard />
 
       {/* Bitta ixcham kartochka: davom ettirish + asosiy ko'rsatkichlar + bugungi maqsad (avval 4 ta katta blok edi) */}
       <section className="card prog">
@@ -205,12 +207,8 @@ export default function Home({ preview = false }: { preview?: boolean }) {
       </section>
 
       <QuickLinks />
-      {lvl && <InsightsCard />}
       {!acc && <p className="notice"><Rich text={L('Progress hozir faqat shu qurilmada. [Hisob oching](#/profile) — boshqa qurilmada ham ochiladi.')} /></p>}
       {!lvl && <PlanCard />}
-      <QuestsCard />
-      <ProgressCard />
-      <DailyCards />
     </div>
   );
 }
