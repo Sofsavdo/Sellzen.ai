@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { COURSES, courseTracks, DEFAULT_LIMITS as LIM, applyReset, applyUnlock, decide, emptyState, leftNow, nextReset, tashkentDay, weekKey, windowOf } from './freeRules';
+import { usesWindow, COURSES, courseTracks, DEFAULT_LIMITS as LIM, applyReset, applyUnlock, decide, emptyState, leftNow, nextReset, tashkentDay, weekKey, windowOf } from './freeRules';
 
 // Toshkent kuni (boshqa hisoblar uchun): UTC 19:00 = Toshkent 00:00 (keyingi kun)
 assert.equal(tashkentDay(Date.UTC(2026, 10, 18, 18, 59)), '2026-11-18');
@@ -43,4 +43,12 @@ assert.ok(COURSES.includes('shadow')); assert.deepEqual(courseTracks('shadow'), 
 assert.ok(decide(emptyState(), 'shadow', 'airport', t0, L).ok);
 // AI baholash bepulga yopiq
 assert.equal(LIM.writingPerWeek, 0); assert.equal(LIM.speakingPerWeek, 0);
+// Qurilmadagi limit oynasi (Mashq): birinchi foydalanishdan 5 soat; to'planmaydi
+{
+  const w0 = usesWindow([], t0, 5, 5); assert.equal(w0.left, 5); assert.equal(w0.resetAt, null);
+  const u = [t0, t0 + 10 * 60_000, t0 + 20 * 60_000, t0 + 30 * 60_000, t0 + 40 * 60_000];
+  const w1 = usesWindow(u, t0 + H, 5, 5); assert.equal(w1.left, 0); assert.equal(w1.resetAt, t0 + 5 * H);
+  const w2 = usesWindow(u, t0 + 5 * H, 5, 5); assert.equal(w2.left, 5, 'oyna tugadi — yangi 5 ta'); assert.deepEqual(w2.fresh, []);
+  assert.equal(usesWindow(u.slice(0, 2), t0 + H, 5, 5).left, 3);
+}
 console.log('freeRules.test: OK');

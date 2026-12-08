@@ -11,7 +11,7 @@ import { PassOffer, usePromo } from './PassOffer';
 
 export const hms = (ms: number): string => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 
-export function DailyLimit({ course, resetAt, back }: { course: Course; resetAt: number; back: string }) {
+export function DailyLimit({ course, resetAt, back, friend = true, title }: { course: Course; resetAt: number; back: string; /** do'st krediti bilan ochish (faqat serverda hisoblanadigan limitlar uchun) */ friend?: boolean; title?: string }) {
   const [now, setNow] = useState(Date.now());
   const [cfg, setCfg] = useState<PayConfig | null>(null);
   const [busy, setBusy] = useState(false);
@@ -24,11 +24,11 @@ export function DailyLimit({ course, resetAt, back }: { course: Course; resetAt:
   const passOn = !!cfg?.enabled && promo.open && ((cfg.limits?.passes?.day?.price ?? 0) > 0 || (cfg.limits?.passes?.week?.price ?? 0) > 0);
   const left = resetAt - now;
   const fr = friendCredit();
-  const canFriend = !!getAccount() && fr.cost > 0 && fr.available >= fr.cost;
+  const canFriend = friend && !!getAccount() && fr.cost > 0 && fr.available >= fr.cost;
   const open = async () => { setBusy(true); setErr(''); const r = await resetWithFriends(course); setBusy(false); if (r.ok) window.location.reload(); else setErr(r.message ?? L('Hozir ochib bo‘lmadi')); };
   return (
     <section className="card daily-limit">
-      <h2 style={{ marginTop: 0 }}>{left > 0 ? L('Bepul darslar vaqtincha tugadi') : L('Bepul darslar yangilandi')}</h2>
+      <h2 style={{ marginTop: 0 }}>{left > 0 ? (title ?? L('Bepul darslar vaqtincha tugadi')) : L('Bepul limit yangilandi')}</h2>
       {left > 0
         ? <div className="dl-timer"><Clock size={18} />  {L('Yangilanishiga:')} <b>{hms(left)}</b></div>
         : <button className="btn primary" onClick={() => window.location.reload()}>{L('Davom etish')}</button>}
@@ -38,7 +38,7 @@ export function DailyLimit({ course, resetAt, back }: { course: Course; resetAt:
           {cfg?.enabled
             ? <button className={passOn || canFriend ? 'btn' : 'btn primary'} onClick={() => startPurchase(plan.id, 30)}><Crown size={16} />  {L('{0} — {1} so‘m/oy', [plan.title, fmtSum(price)])}</button>
             : <a className="btn primary" href="#/pricing"><Crown size={16} />  {L('Obuna bilan davom etish')}</a>}
-          {canFriend
+          {!friend ? null : canFriend
             ? <button className="btn primary" disabled={busy} onClick={() => void open()}><Users size={16} />  {L('Do‘st krediti bilan hozir ochish')}</button>
             : <a className="btn" href="#/profile"><Users size={16} />  {L('Do‘st taklif qilish')}</a>}
           <a className="btn" href={back}>{L('Orqaga')}</a>
