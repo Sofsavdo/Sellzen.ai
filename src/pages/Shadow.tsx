@@ -1,4 +1,3 @@
-import { Rich } from '../components/Accent';
 import { ArrowLeft, CheckCircle2, Circle, Clapperboard, Ear, Headphones, Mic, PenLine, Pause, Play, Repeat, SkipBack, SkipForward, Square, Subtitles, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { scenes, type Scene } from '../content/scenes';
@@ -123,7 +122,7 @@ function Quiz({ sc, onDone }: { sc: Scene; onDone: (pct: number) => void }) {
   const right = sc.quiz.filter((q, i) => ans[i] === q.answer).length;
   const pct = Math.round((right / sc.quiz.length) * 100);
   return (
-    <div className="card">
+    <div className="card sstep">
       <div className="row"><button className="btn primary" onClick={() => void pl.all(sc.lines.map((l) => l.text), 1)}><Play size={16} />  {L('Tinglash (matnsiz)')}</button><button className="btn" onClick={pl.stop}><Square size={14} />  {L('To‘xtatish')}</button></div>
       <p className="evidence">{L('Tinglang va savollarga javob bering.')}</p>
       {sc.quiz.map((q, i) => (
@@ -148,7 +147,7 @@ function Cloze({ sc, onDone }: { sc: Scene; onDone: (pct: number) => void }) {
   const right = all.filter((x) => sameWord(vals[x.key] ?? '', (x.p as { answer: string }).answer)).length;
   const pct = all.length ? Math.round((right / all.length) * 100) : 0;
   return (
-    <div className="card">
+    <div className="card sstep">
       <p className="evidence">{L('Har gapni eshiting va tushib qolgan so‘zlarni yozing.')}</p>
       {items.map((it, ii) => (
         <div key={ii} className="cloze-line">
@@ -196,7 +195,7 @@ function Shadow({ sc, onDone }: { sc: Scene; onDone: (pct: number) => void }) {
   const go = (d: number) => { setI((x) => x + d); setRes(null); rec.setText(''); };
   const finished = i >= lines.length - 1 && res;
   return (
-    <div className="card">
+    <div className="card sstep">
       <div className="row"><span className="pill">{i + 1} / {lines.length}</span><button className="btn sm" onClick={() => rec.setTextMode(!rec.textMode)}>{rec.textMode ? L('Mikrofon bilan') : L('Yozib takrorlash')}</button></div>
       <div className="shadow-line"><b>{cur.sp === 'A' ? sc.names.A : sc.names.B}</b><p className="ptext">{cur.text}</p></div>
       <div className="row">
@@ -223,7 +222,7 @@ function Dictate({ sc, onDone }: { sc: Scene; onDone: (pct: number) => void }) {
   const cur = lines[i];
   const check = () => { const a = accuracy(cur.text, typed); setRes(a); setScores((s) => [...s, a.pct]); };
   return (
-    <div className="card">
+    <div className="card sstep">
       <div className="row"><span className="pill">{i + 1} / {lines.length}</span><span className="pill">{L('Eshitish:')} {plays}/3</span></div>
       <div className="row"><button className="btn primary" disabled={plays >= 3 || !!res} onClick={() => { setPlays((p) => p + 1); void pl.one(cur.text, 1); }}><Play size={15} />  {L('Eshitish')}</button></div>
       <textarea className="answer" rows={3} value={typed} disabled={!!res} placeholder={L('Eshitganingizni to‘liq yozing...')} onChange={(e) => setTyped(e.target.value)} />
@@ -243,7 +242,7 @@ function Retell({ sc, onDone }: { sc: Scene; onDone: (pct: number) => void }) {
   const [res, setRes] = useState<ReturnType<typeof coverage> | null>(null);
   const submit = (t: string) => { const c = coverage(t, sc.retell.points); setRes(c); onDone(c.pct); };
   return (
-    <div className="card">
+    <div className="card sstep">
       <p className="evidence">{L('Endi matnsiz, o‘z so‘zlaringiz bilan 2–3 gapda ayting.')}</p>
       <div className="row"><button className="btn" onClick={() => void pl.all(sc.lines.map((l) => l.text), 1)}><Play size={15} />  {L('Tinglash')}</button><button className="btn" onClick={pl.stop}><Square size={14} />  {L('To‘xtatish')}</button><button className="btn sm" onClick={() => rec.setTextMode(!rec.textMode)}>{rec.textMode ? L('Mikrofon bilan') : L('Yozib aytish')}</button></div>
       {!rec.textMode ? (rec.busy ? <button className="btn primary" onClick={rec.finish}><Square size={14} />  {L('Tugatdim')}</button> : <button className="btn primary" disabled={!!res} onClick={() => { pl.stop(); void rec.listen(60_000, 3500).then((t) => { if (t !== null) submit(t); }); }}><Mic size={15} />  {L('Gapiring')}</button>)
@@ -278,6 +277,8 @@ function SceneView({ sc }: { sc: Scene }) {
     if (s === 'retell' || s === 'shadow' || s === 'dictate') saveResult({ kind: 'practice', title: L('Lavha: {0} ({1})', [sc.title, STEPS.find((x) => x.id === s)!.label]), correct: Math.round(score ?? 0), total: 100 });
   };
   const S = STEPS.find((x) => x.id === step)!;
+  const nextStep = STEPS[STEPS.findIndex((x) => x.id === step) + 1];
+  const goStep = (id: StepId) => { setStep(id); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   if (gate === 'wait') return null;
   if (typeof gate === 'number') return <DailyLimit course="shadow" resetAt={gate} back="#/shadow" />;
   return (
@@ -286,7 +287,7 @@ function SceneView({ sc }: { sc: Scene }) {
       <div className="scene-head">
         <div className="row"><h2>{sc.title}</h2><span className={`lvl-tag ${sc.level}`}>{sc.level}</span></div>
         <div className="steps" role="tablist" aria-label={L('Shadowing bosqichlari')}>
-          {STEPS.map((s, k) => <button key={s.id} role="tab" aria-selected={step === s.id} className={`stp ${step === s.id ? 'on' : ''} ${prog.steps.includes(s.id) ? 'ok' : ''}`} onClick={() => setStep(s.id)}>{prog.steps.includes(s.id) ? <CheckCircle2 size={14} /> : <s.icon size={14} />}<span>{k + 1}. {s.label}</span></button>)}
+          {STEPS.map((s, k) => <button key={s.id} role="tab" aria-selected={step === s.id} className={`stp ${step === s.id ? 'on' : ''} ${prog.steps.includes(s.id) ? 'ok' : ''}`} onClick={() => goStep(s.id)}>{prog.steps.includes(s.id) ? <CheckCircle2 size={14} /> : <s.icon size={14} />}<span>{k + 1}. {s.label}</span></button>)}
         </div>
         <p className="evidence">{S.tip}</p>
       </div>
@@ -296,6 +297,9 @@ function SceneView({ sc }: { sc: Scene }) {
       {step === 'shadow' && <Shadow sc={sc} onDone={(p) => done('shadow', p)} />}
       {step === 'dictate' && <Dictate sc={sc} onDone={(p) => done('dictate', p)} />}
       {step === 'retell' && <Retell sc={sc} onDone={(p) => done('retell', p)} />}
+      {(nextStep
+        ? <button className={`btn next-step${prog.steps.includes(step) ? ' primary' : ''}`} onClick={() => goStep(nextStep.id)}>{L('Keyingi bosqich: {0}', [nextStep.label])} →</button>
+        : <a className={`btn next-step${prog.steps.includes(step) ? ' primary' : ''}`} href="#/shadow">{L('Boshqa sahnani tanlash')}</a>)}
     </div>
   );
 }
@@ -311,11 +315,9 @@ export default function ShadowHub({ id }: { id?: string }) {
       <div className="card">
         <span className="eyebrow"><Clapperboard size={15} />  {L('Eshit va takrorla')}</span>
         <h2 style={{ margin: '4px 0' }}>{L('Senior Examiner studiyasi')}</h2>
-        <p><Rich text={L('Bir joyda: *subtitrli sahnalar, shadowing, diktant, bo‘shliqni to‘ldirish va qayta aytish*.')} /></p>
-        <ol className="pay-steps"><li>{L('Subtitr bilan tinglang, so‘ng subtitrsiz.')}</li><li>{L('Gapni eshitib, aynan shu ritm bilan takrorlang (shadowing).')}</li><li>{L('Eshitganingizni yozing, keyin sahnani o‘z so‘zingiz bilan aytib bering.')}</li></ol>
         <p className="evidence">{L('Darajangizga mos sahnadan boshlang. Ovoz saqlanmaydi.')}<FreeLeft course="shadow" /></p>
       </div>
-      <div className="price-tabs" role="tablist" aria-label={L('Daraja')} style={{ margin: '12px 0' }}>
+      <div className="lvl-tabs" role="tablist" aria-label={L('Daraja')}>
         {['all', ...LEVELS].map((v) => <button key={v} role="tab" aria-selected={lvl === v} className={lvl === v ? 'on' : ''} onClick={() => setLvl(v)}>{v === 'all' ? L('Hammasi') : v}</button>)}
       </div>
       <div className="hw-grid">

@@ -184,7 +184,7 @@ function MainApp() {
   return (
     <>
       {!shadowId && <Header hash={hash} />}
-      <main className={`container${fit ? ' fit' : ''}`}>{hash !== '#/welcome' && (section || /^#\/(skills|groups)/.test(hash)) && <h1 className="sr-only">{section ? t(section.label) : L('Sellzen')}</h1>}{!wall && where && where.section.children.length > 1 && !lessonId && !tr && !bossUnit && !duelCode && <SubNav items={where.section.children} hash={hash} active={where.section.children.some((c) => c.href === where.page.href) ? where.page.href : where.section.item.href} />}<Suspense fallback={<Loading />}>{page}</Suspense></main>
+      <main className={`container${fit ? ' fit' : ''}`}>{hash !== '#/welcome' && (section || /^#\/(skills|groups)/.test(hash)) && <h1 className="sr-only">{section ? t(section.label) : L('Sellzen')}</h1>}{!wall && where && where.section.children.length > 1 && !lessonId && !tr && !bossUnit && !duelCode && !shadowId && <SubNav items={where.section.children} hash={hash} active={where.section.children.some((c) => c.href === where.page.href) ? where.page.href : where.section.item.href} />}<Suspense fallback={<Loading />}>{page}</Suspense></main>
       {!fit && <Footer />}
       <PlanRunBar hash={hash} />
       <TabBar hash={hash} />

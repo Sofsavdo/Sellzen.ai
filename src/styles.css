@@ -750,3 +750,18 @@ ul.plain { margin: 0; padding-left: 18px; } ul.plain li { margin: 4px 0; font-si
 .ci.txt { width: auto; min-width: 46px; padding: 0 10px; border-radius: 999px; font-size: 14px; font-weight: 600; }
 .ci.big { width: 52px; height: 52px; background: var(--brand); color: #fff; }
 .cnt { min-width: 42px; text-align: center; font-size: 13px; color: var(--ink-2); }
+
+/* Shadowing: mashq kartalari va ro'yxat tartibi */
+.sstep { display: grid; gap: 12px; align-content: start; }
+.sstep > * { margin: 0; }
+.sstep .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.sstep .btn { box-shadow: none; }
+.sstep textarea.answer { width: 100%; min-height: 96px; }
+.sstep input[type=text] { height: 44px; }
+.sstep input.blank { height: 34px; min-width: 52px; padding: 0 8px; font-size: 15px; margin: 2px 3px; }
+.sstep .cloze-line p { line-height: 2.1; }
+.next-step { display: flex; align-items: center; justify-content: center; width: 100%; margin: 14px 0 6px; text-align: center; text-decoration: none; }
+.lvl-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 12px 0; padding: 2px 0; }
+.lvl-tabs::-webkit-scrollbar { display: none; }
+.lvl-tabs button { flex: none; height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font: inherit; font-size: 14px; cursor: pointer; }
+.lvl-tabs button.on { background: var(--inv, var(--brand)); color: var(--on-inv, #fff); border-color: transparent; }
