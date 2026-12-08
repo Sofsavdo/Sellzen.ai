@@ -7364,6 +7364,7 @@
  "Promo chegirma: −{0}% (asl narx {1} so‘m)": "Promo discount: −{0}% (list price {1} UZS)",
  "Promo kod": "Promo code",
  "Promo kod faollashdi: {0} kun Starter.": "Promo code activated: {0} days of Starter.",
+ "Promo kod faollashdi: {0} kun {1} tarifi.": "Promo code activated: {0} days of the {1} plan.",
  "Promo kod faollashdi: {0}% chegirma. Istalgan tarifni arzonroq to‘lang — qolgan vaqt: {1}.": "Promo code activated: {0}% off. Pay less for any plan — time left: {1}.",
  "Promo kod limiti tugadi.": "This promo code has reached its limit.",
  "Promo kod topilmadi yoki muddati tugagan.": "Promo code not found or expired.",

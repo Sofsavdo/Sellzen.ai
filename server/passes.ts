@@ -26,6 +26,8 @@ export function ensurePromoDiscount(db: DatabaseSync): void {
   const cols = (t: string) => (db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map((c) => c.name);
   const pc = cols('promo_codes');
   if (!pc.includes('percent')) db.exec('ALTER TABLE promo_codes ADD COLUMN percent INTEGER NOT NULL DEFAULT 0');
+  for (const [col, ddl] of [['plan', 'TEXT'], ['source', 'TEXT'], ['batch_id', 'TEXT']] as const) if (!pc.includes(col)) db.exec(`ALTER TABLE promo_codes ADD COLUMN ${col} ${ddl}`);
+  db.exec('CREATE TABLE IF NOT EXISTS promo_plan_grants (code TEXT NOT NULL, player_id INTEGER NOT NULL, plan TEXT NOT NULL, days INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (code, player_id))');
   if (!pc.includes('claim_hours')) db.exec('ALTER TABLE promo_codes ADD COLUMN claim_hours INTEGER NOT NULL DEFAULT 24');
   db.exec('CREATE TABLE IF NOT EXISTS promo_claims (code TEXT NOT NULL, player_id INTEGER NOT NULL, percent INTEGER NOT NULL, until INTEGER NOT NULL, payment_id TEXT, used_at INTEGER, created_at INTEGER NOT NULL, PRIMARY KEY (code, player_id))');
   const pay = cols('payments');

@@ -7,8 +7,10 @@ import './styles.css';
 import './design3.css'; // Design 3.0 qatlami: pastel ranglar, qora pill tugmalar, yon panel
 import { deepTranslate, getLang, initI18n } from './i18n';
 import { captureRef } from './lib/referral';
+import { capturePendingPromo } from './lib/pendingPromo';
 import { installNetRetry } from './lib/netRetry';
 import { initInstall, redeemHandoffFromUrl } from './lib/install';
+capturePendingPromo(); // ?promo=KOD (hamkor havolasi) — Tariflar sahifasida oldindan to'ldiriladi
 redeemHandoffFromUrl(); // Telegram'dan o'tkazilgan o'quvchi: bir martalik kod → shu brauzerda ham kirgan bo'ladi
 initInstall(); // «O'rnatish» hodisalari React'dan oldin ushlanadi (beforeinstallprompt erta keladi)
 installNetRetry(); // deploy paytidagi qisqa uzilishda o'qish so'rovlari o'zi qayta uriniladi

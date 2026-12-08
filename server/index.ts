@@ -35,6 +35,8 @@ import { activityReport, ensureActivityTables, logBeat } from './activity';
 import { costReport, financeReport } from './finance';
 import { beat as presenceBeat, snapshot as presenceSnapshot } from './presence';
 import { userTimeline } from './adminUsers';
+import { deliverDue, ensurePartnerTables, issueBatch, checkPartnerKey, partnerStats, wirePartnerHooks } from './partnerDavra';
+import { ensurePassTable } from './passes';
 import { activeDiscount, createCode, listCodes, redeemCode, setCodeActive } from './promo';
 import { addCall, callLeft, planMonthSeconds, premiumDailySeconds, ttsSeconds, voiceLeft } from './callMinutes';
 import { ensureSettings, listSettings, publicLimits, settingValue, updateSettings } from './settings';
@@ -114,6 +116,7 @@ const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID ?? '').trim() || null;
 const phoneFails = new AttemptLimiter(5, 15 * 60_000);   // bitta raqamga 15 daqiqada 5 ta xato parol — keyin blok
 const ipFails = new AttemptLimiter(20, 15 * 60_000);     // bitta IP'dan 15 daqiqada 20 ta muvaffaqiyatsiz kirish
 const signupsByIp = new AttemptLimiter(10, 60 * 60_000); // bitta IP'dan soatiga 10 ta yangi hisob (spam hisoblarga qarshi)
+const partnerFails = new AttemptLimiter(5, 15 * 60_000); // noto'g'ri partner kaliti urinishlari (IP bo'yicha)
 const promoFails = new AttemptLimiter(8, 15 * 60_000);   // promo kodni topishga urinishlar (IP bo'yicha)
 const resetFails = new AttemptLimiter(10, 15 * 60_000); // parol tiklash: noto'g'ri/eskirgan kalit bilan urinishlar
 const DB_FILE = process.env.DB_PATH ?? new URL('./data.sqlite', import.meta.url).pathname;
@@ -138,6 +141,8 @@ ensureLeadsTable(db);
 ensureSupportTables(db);
 ensureActivityTables(db);
 ensurePartnersTable(db);
+ensurePassTable(db); ensurePartnerTables(db); wirePartnerHooks(db); // Davra hamkorligi: kodlar partiyasi + «ishlatildi» webhooki
+setInterval(() => { void deliverDue(db, async (url, init) => (await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-davra-signature': init.signature }, body: init.body, signal: AbortSignal.timeout(10_000) })).status).catch((e) => console.warn('[davra-webhook]', (e as Error).message)); }, 60_000).unref();
 ensureElchiTables(db);
 ensureCardPayTables(db);
 ensureResetTable(db);
@@ -612,6 +617,15 @@ const httpServer = createServer(async (req, res) => {
       if (req.method === 'GET') return send(res, 200, { items: listSettings(db) });
       if (req.method === 'PUT') { const b = await readJson(req, 8192); return send(res, 200, { items: updateSettings(db, (b.values ?? {}) as Record<string, unknown>, me.id) }); }
     }
+    // ---- Davra hamkorligi: kodlar partiyasi (mashina-mashina, API kalit) va admin ko'rinishi ----
+    if (req.method === 'POST' && url.pathname === '/api/partner/davra/codes') {
+      partnerFails.check(ip);
+      try { checkPartnerKey(req.headers['x-partner-key']); } catch (e) { if (e instanceof ApiError && e.status === 401) partnerFails.fail(ip); throw e; }
+      const b = await readJson(req, 4096); const r = issueBatch(db, b);
+      if (!r.replay) audit(db, null, 'partner.davra.batch', r.batchId, { prize: r.prize, count: r.codes.length, days: r.days });
+      return send(res, 200, r);
+    }
+    if (req.method === 'GET' && url.pathname === '/api/admin/partner/davra') { requireRole(db, String(req.headers['x-token'] ?? ''), []); return send(res, 200, partnerStats(db)); }
     // ---- O'z karta-to'lov moduli: sozlama, kartalar, holat (faqat admin) ----
     if (req.method === 'POST' && url.pathname === '/api/promo/redeem') {
       const p = byToken(db, String(req.headers['x-token'] ?? ''));
