@@ -101,12 +101,16 @@ export async function transcribeLearner(cfg: SttConfig, audio: Buffer, mime: str
 /** Provayder (ElevenLabs) xatosi — kalit yaroqsiz (401), balans/kredit tugagan (402), limit (429): shundan keyin qisqa muddat tanish «yo'q» deb e'lon qilinadi,
  *  mijoz ovozni yozib, keyin xato olib o'tirmasdan darhol yozma rejimga o'tadi. Muddat o'tgach keyingi so'rov qayta sinaydi. */
 export const STT_FAULT_MS = 5 * 60_000;
+/** 429 — vaqtincha limit (bir vaqtdagi so'rovlar): hammani uzoq to'xtatmaymiz, qisqa pauza yetadi. 401/402 — kalit yoki kredit: uzoqroq. */
+export const STT_RATE_FAULT_MS = 15_000;
 const fault = { until: 0, status: 0 };
 export const sttHealthy = (now = Date.now()): boolean => now >= fault.until;
 export const sttFaultInfo = (): { until: number; status: number } => ({ ...fault });
 export const resetSttHealth = (): void => { fault.until = 0; fault.status = 0; };
 export function markSttUpstream(status: number, now = Date.now()): void {
-  if ([401, 402, 429].includes(status)) { fault.until = now + STT_FAULT_MS; fault.status = status; } else if (status >= 200 && status < 300) resetSttHealth();
+  if (status === 401 || status === 402) { fault.until = now + STT_FAULT_MS; fault.status = status; }
+  else if (status === 429) { fault.until = Math.max(fault.until, now + STT_RATE_FAULT_MS); fault.status = status; }
+  else if (status >= 200 && status < 300) resetSttHealth();
 }
 
 export async function transcribe(cfg: SttConfig, audio: Buffer, mime: string, language?: string, signal?: AbortSignal): Promise<SttResult> {
