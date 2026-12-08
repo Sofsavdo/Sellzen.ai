@@ -2,7 +2,7 @@
 // Boshlash: Sellzen yuziga tegish. Gapirish (push-to-talk): ekranga (yuziga) tegib turish — qo'yib yuborilganda ustoz javob beradi; desktopda Probel.
 // Tugatish: yuqori burchakdagi kichik tugma. Shovqin ustozni bo'lmaydi, ustoz fikrini tugatadi; uni faqat ekranga ataylab tegish to'xtatadi.
 // Nutq serverda (ElevenLabs Scribe) aniq tanadi. Ustoz o'quvchi rejasini biladi, "darsga o't" desa o'tkazadi. Xatolar "Xatolarim"ga jimgina yoziladi.
-import { PhoneOff } from 'lucide-react';
+import { Clock, PhoneOff } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { TutorSetup } from '../components/TutorSetup';
 import { JoinForm } from '../components/JoinForm';
@@ -64,6 +64,22 @@ export function chunkReply(text: string): string[] {
 type VoiceMode = 'neural' | 'browser' | null;
 let callVoice: VoiceMode = null;
 export const resetCallVoice = (): void => { callVoice = null; };
+
+/** Limit tugaganda: tinch, aniq xabar (qizil ogohlantirish emas). Obunachiga «bepul» yoki sotuv matni ko'rsatilmaydi. */
+function LimitNote({ msg, kind, subscribed }: { msg: string; kind: 'session' | 'quota'; subscribed: boolean }) {
+  return (
+    <div className="limit-note" role="status">
+      <span className="ln-ic" aria-hidden="true"><Clock size={20} /></span>
+      <div>
+        <b>{kind === 'session' ? L('Suhbat vaqti tugadi') : L('Bugungi limit tugadi')}</b>
+        <p>{msg}</p>
+        {kind === 'quota' && !subscribed && <a href="#/pricing">{L('Obuna: oyiga {0} daqiqadan', [SALE_PLANS[0]!.voiceMin])}</a>}
+      </div>
+      {kind === 'quota' && !subscribed && <PassOffer compact />}
+    </div>
+  );
+}
+
 /** 'silent' — hech qaysi bo'lak ovozda aytilmadi (provayder xatosi): javob ekranda matn bo'lib ko'rsatiladi. */
 export async function speakLine(text: string, signal: { cancelled: boolean }, emotion: 'happy' | 'angry' | 'laugh' = 'happy'): Promise<'ok' | 'limit' | 'silent'> {
   const parts = chunkReply(text);
@@ -99,7 +115,7 @@ export default function Coach() {
   const setPhase = (ph: Phase) => { phaseRef.current = ph; setPhaseState(ph); };
   const [err, setErr] = useState('');
   const [limitMsg, setLimitMsg] = useState<string | null>(null);
-  const VOICE_LIMIT = L('Bugungi bepul ovozli javoblar tugadi — Sellzen ovozi ertaga qaytadi.');
+  const VOICE_LIMIT = L('Bugungi ovozli javoblar limiti tugadi — Sellzen ovozi ertaga qaytadi.');
   const [lvl, setLvl] = useState(0);
   const [emotion, setEmotionState] = useState<CoachEmotion>('neutral');
   const emoRef = useRef<CoachEmotion>('neutral');
@@ -385,9 +401,8 @@ export default function Coach() {
             {minutes?.subscribed ? <span className="pill">{minutes.premium ? L('Bugun {0} daqiqa qoldi', [minutes.left]) : L('{0} daqiqa qoldi', [minutes.left])}</span> : minutes && FREE_INFO.liveMinutesPerWeek > 0 ? <span className="pill">{L('Bepul: haftasiga {0} daqiqa', [FREE_INFO.liveMinutesPerWeek])}</span> : null}
           </div>
         </div>
-        {limitMsg && <p className="notice voice-limit" role="status">{limitMsg} {limitKind === 'quota' && <a href="#/pricing">{minutes?.subscribed ? L('VIP: kuniga {0} daqiqa', [SALE_PLANS.find((x) => x.id === 'premium')?.voiceDaily ?? 15]) : L('Obuna: oyiga {0} daqiqadan', [SALE_PLANS[0]!.voiceMin])}</a>}</p>}
-        {limitMsg && limitKind === 'quota' && <PassOffer compact />}
-        {status && !status.coach && <p className="notice">{L('Sellzen tez orada ochiladi.')}</p>}
+        {limitMsg && <LimitNote msg={limitMsg} kind={limitKind} subscribed={!!minutes?.subscribed} />}
+                {status && !status.coach && <p className="notice">{L('Sellzen tez orada ochiladi.')}</p>}
         {acc ? <TutorSetup onStart={start} disabled={!status?.coach} /> : <JoinForm onJoined={setAcc} text={L('Suhbat uchun hisobingizga kiring.')} />}
       </section>
     </div>
@@ -420,9 +435,8 @@ export default function Coach() {
           <div className="call-notes">
             {liveFailed && !!status?.live && <p className="notice" role="status">{L('Jonli ovozli suhbat hozir ishlamayapti — oddiy ovozli rejimda davom etamiz: siz gapirasiz, Sellzen matn va ovoz bilan javob beradi.')}</p>}
             {err && <p className="tutor-err">{err}</p>}
-            {limitMsg && <p className="notice voice-limit" role="status">{limitMsg} {limitKind === 'quota' && <a href="#/pricing">{minutes?.subscribed ? L('VIP: kuniga {0} daqiqa', [SALE_PLANS.find((x) => x.id === 'premium')?.voiceDaily ?? 15]) : L('Obuna: oyiga {0} daqiqadan', [SALE_PLANS[0]!.voiceMin])}</a>}</p>}
-        {limitMsg && limitKind === 'quota' && <PassOffer compact />}
-          </div>
+            {limitMsg && <LimitNote msg={limitMsg} kind={limitKind} subscribed={!!minutes?.subscribed} />}
+                  </div>
         )}
       </main>
       <footer className="call-foot">

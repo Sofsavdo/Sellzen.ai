@@ -82,8 +82,8 @@ export function SatPrep() {
   const setSet = (v: 'rw' | 'math') => { setLimitAt(null); void requestUnlock('sat', `sat-${v}`).then((r) => { if (r.ok) setSetState(v); else { setSetState(null); setLimitAt(r.resetAt); } }); };
   return (
     <div>
-      <div className="card">
-        <h3>{L('Digital SAT')}</h3>
+      <details className="card fold">
+        <summary><h3 style={{ display: 'inline', margin: 0 }}>{L('Digital SAT tuzilishi')}</h3></summary>
         <p className="muted" style={{ fontSize: 13 }}>{L('Rasmiy College Board sahifalari {0} sanasida tekshirildi.', [F.verifiedAt])}</p>
         <div className="stack">
           {F.sections.map((s) => (
@@ -100,7 +100,7 @@ export function SatPrep() {
         <ul>{F.domains.map((d) => <li key={d.name}><b>{d.section === 'rw' ? 'R&W' : 'Math'} · {d.name}</b> <span className="muted">— {d.uz}</span></li>)}</ul>
         <ul className="muted" style={{ fontSize: 13 }}>{F.notesUz.map((n) => <li key={n}>{n}</li>)}</ul>
         <p className="muted" style={{ fontSize: 13 }}>{L('Manbalar:')} {F.sources.map((x, i) => <span key={x.url}>{i ? ' · ' : ''}<a href={x.url} target="_blank" rel="noreferrer">{x.title}</a></span>)}</p>
-      </div>
+            </details>
       <div className="card">
         <h3>{L('Mashq')}</h3>
         <p className="row">

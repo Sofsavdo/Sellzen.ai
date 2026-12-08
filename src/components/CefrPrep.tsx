@@ -3,9 +3,7 @@ import { useState } from 'react';
 import { UZ_MULTILEVEL as F } from '../content/examFormats';
 import type { WritingTask } from '../content/lessons/types';
 import { listeningTests, readingTests } from '../content/mockTests';
-import { loadSkills } from '../lib/skillCheck';
 import { loadResults } from '../lib/storage';
-import { useProfile } from '../lib/store';
 import { LessonWrite } from './LessonWrite';
 import { L } from '../i18n';
 
@@ -31,13 +29,11 @@ function CefrSet({ kind, icon, label, meta }: { kind: 'reading' | 'listening'; i
 
 /** CEFR Multilevel (Uzbekistan): verified format + preparation tools. No official materials are reproduced and no Multilevel score is invented. */
 export function CefrPrep() {
-  const p = useProfile();
-  const s = loadSkills();
   const [w, setW] = useState<number | null>(null);
   return (
     <div>
-      <div className="card">
-        <h3>{F.nameUz}</h3>
+      <details className="card fold">
+        <summary><h3 style={{ display: 'inline', margin: 0 }}>{F.nameUz}</h3></summary>
         <div className="stack">
           {F.sections.map((x) => (
             <div key={x.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '8px 0', borderTop: '1px solid var(--line)' }}>
@@ -50,17 +46,7 @@ export function CefrPrep() {
         <ul className="muted" style={{ fontSize: 13 }}>{F.notesUz.map((n) => <li key={n}>{n}</li>)}</ul>
         <p className="muted" style={{ fontSize: 13 }}>{L('Manbalar:')} {F.sources.map((x, i) => <span key={x.url}>{i ? ' · ' : ''}<a href={x.url} target="_blank" rel="noreferrer">{x.title}</a></span>)}</p>
         </details>
-      </div>
-
-      <div className="card">
-        <h3>{L('Sizning holatingiz (yo‘naltiruvchi)')}</h3>
-        <p className="row">
-          <span className="pill">{L('General English: {0}', [p.level ?? '—'])}</span>
-          <span className="pill">{L('Reading: {0}', [s.reading?.level ?? '—'])}</span>
-          <span className="pill">{L('Listening: {0}', [s.listening?.level ?? '—'])}</span>
-        </p>
-        {!s.reading && <a className="btn sm" href="#/skills">{L('Reading / Listening darajasini aniqlash')}</a>}
-      </div>
+      </details>
 
       <div className="card">
         <h3>{L('Tayyorgarlik')}</h3>
