@@ -61,7 +61,7 @@ export const uz = {
   'nav.s.mockSat': 'Mock SAT',
   'nav.s.mocks': 'Mock',
   'nav.s.tools': 'Hisoblash',
-  'nav.s.shadow': 'Takrorlash',
+  'nav.s.shadow': 'Shadowing',
   'nav.s.homework': 'Vazifa',
   'nav.s.certificates': 'Sertifikat',
   'nav.s.pricing': 'Obuna',
