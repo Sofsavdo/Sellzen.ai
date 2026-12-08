@@ -1,6 +1,6 @@
 // Admin kabineti: analitika (Umumiy · O'sish · Natijalar · Tizim), lidlar, foydalanuvchilar, to'lovlar, xodimlar, sertifikatlar.
 // Analitika yuklanmasa ham boshqa tablar ishlaydi (avval xato butun kabinetni to'sardi).
-import { Activity, Award, BarChart3, CreditCard, Megaphone, MessageCircle, Phone, RefreshCw, ShieldCheck, SlidersHorizontal, Users } from 'lucide-react';
+import { Activity, Award, BarChart3, Clock, CreditCard, Wallet, Megaphone, MessageCircle, Phone, RefreshCw, ShieldCheck, SlidersHorizontal, Users } from 'lucide-react';
 import { CohortPanel, type Cohort2 } from '../components/AdminCohort';
 import { useEffect, useState } from 'react';
 import { getAccount } from '../lib/account';
@@ -8,6 +8,7 @@ import { fmtSum } from '../lib/pay';
 import { CertAdmin } from '../components/CertAdmin';
 import { SupportInbox } from '../components/SupportInbox';
 import { CreatorAdmin } from '../components/CreatorAdmin';
+import { ActivityPanel, FinancePanel } from '../components/AdminInsights';
 import { AuditPanel, LeadsPanel, OnlinePanel, PaymentsPanel, StaffPanel, UsersPanel } from '../components/AdminOps';
 import { LimitsPanel } from '../components/AdminLimits';
 import { OwnPayPanel } from '../components/AdminPayOwn';
@@ -32,7 +33,7 @@ interface Data {
   bands?: { learners: number; withBaseline: number; measured: number; avgGain: number | null; medianGain: number | null; shareHalf: number | null; shareOne: number | null; avgDays: number | null; officials: number; officialVsBaseline: number | null };
 }
 
-type Tab = 'stats' | 'online' | 'limits' | 'leads' | 'users' | 'payments' | 'staff' | 'creators' | 'certs' | 'inbox';
+type Tab = 'stats' | 'online' | 'activity' | 'finance' | 'limits' | 'leads' | 'users' | 'payments' | 'staff' | 'creators' | 'certs' | 'inbox';
 type Sub = 'overview' | 'growth' | 'results' | 'system';
 
 const num = (n: number) => n.toLocaleString('ru-RU');
@@ -83,7 +84,7 @@ const FEATURE: Record<string, string> = { coach: L('Sellzen (matn)'), live: L('S
 
 /** Bo'limlar ko'p ishlatilishi bo'yicha tartiblangan; telefonda hammasi ko'rinadi (gorizontal aylantirish yo'q). */
 const TABS = [
-  ['stats', L('Analitika'), BarChart3], ['online', L('Onlayn'), Activity], ['users', L('O‘quvchilar'), Users], ['payments', L('To‘lovlar'), CreditCard], ['leads', L('Lidlar'), Phone],
+  ['stats', L('Analitika'), BarChart3], ['online', L('Onlayn'), Activity], ['activity', L('Faollik'), Clock], ['finance', L('Moliya'), Wallet], ['users', L('O‘quvchilar'), Users], ['payments', L('To‘lovlar'), CreditCard], ['leads', L('Lidlar'), Phone],
   ['limits', L('Limitlar'), SlidersHorizontal], ['certs', L('Sertifikatlar'), Award], ['creators', L('Hamkorlar'), Megaphone], ['staff', L('Xodimlar'), ShieldCheck], ['inbox', L('Yozishmalar'), MessageCircle],
 ] as const;
 
@@ -132,7 +133,7 @@ export default function Admin() {
       {TABS.map(([k, label, Icon]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><Icon size={17} aria-hidden="true" /><span>{label}</span></button>)}
     </nav>
   );
-  if (tab !== 'stats') return <div>{tabs}{tab === 'limits' ? <><LimitsPanel /><PromoCodesPanel /><BroadcastPanel /></> : tab === 'online' ? <OnlinePanel /> : tab === 'leads' ? <LeadsPanel /> : tab === 'users' ? <UsersPanel /> : tab === 'payments' ? <><OwnPayPanel /><PaymentsPanel /></> : tab === 'staff' ? <><StaffPanel /><AuditPanel /></> : tab === 'inbox' ? <SupportInbox /> : tab === 'creators' ? <CreatorAdmin /> : <CertAdmin />}</div>;
+  if (tab !== 'stats') return <div>{tabs}{tab === 'limits' ? <><LimitsPanel /><PromoCodesPanel /><BroadcastPanel /></> : tab === 'online' ? <OnlinePanel /> : tab === 'activity' ? <ActivityPanel /> : tab === 'finance' ? <FinancePanel /> : tab === 'leads' ? <LeadsPanel /> : tab === 'users' ? <UsersPanel /> : tab === 'payments' ? <><OwnPayPanel /><PaymentsPanel /></> : tab === 'staff' ? <><StaffPanel /><AuditPanel /></> : tab === 'inbox' ? <SupportInbox /> : tab === 'creators' ? <CreatorAdmin /> : <CertAdmin />}</div>;
 
   const head = (
     <section className="card page-head t-sky">
