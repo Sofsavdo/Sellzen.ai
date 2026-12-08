@@ -1,6 +1,7 @@
 import { Check, Zap } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { L } from '../i18n';
+import { offerLeft } from '../lib/offerClock';
 import { fmtSum, hasPaidPlan, payConfig, startPurchase, type PayConfig } from '../lib/pay';
 
 type Kind = 'day' | 'week';
@@ -19,11 +20,14 @@ export function usePromo(cfg: PayConfig | null): { open: boolean; endsIn: number
   const skew = useMemo(() => (cfg?.promo ? cfg.promo.now - Date.now() : 0), [cfg]);
   const [tick, setTick] = useState(0);
   const ends = cfg?.promo?.endsAt ?? null;
-  useEffect(() => { if (!ends) return; const t = setInterval(() => setTick((x) => x + 1), 1000); return () => clearInterval(t); }, [ends]);
+  const on = !!cfg?.enabled;
+  useEffect(() => { if (!on) return; const t = setInterval(() => setTick((x) => x + 1), 1000); return () => clearInterval(t); }, [on]);
   void tick;
   const now = Date.now() + skew, w = cfg?.promo;
   const open = !w || ((w.startsAt === null || now >= w.startsAt) && (w.endsAt === null || now < w.endsAt));
-  return { open, endsIn: ends ? ends - now : null };
+  // Admin tugash sanasini qo'ygan bo'lsa — o'sha sana; aks holda 12 soatlik taymer (qurilmada saqlanadi, kuniga bir marta yangilanadi)
+  const endsIn = ends ? ends - now : open && on ? offerLeft() : null;
+  return { open, endsIn };
 }
 
 export function PassOffer({ compact = false }: { compact?: boolean }) {
@@ -38,7 +42,7 @@ export function PassOffer({ compact = false }: { compact?: boolean }) {
     <section className={`pass-offer ${compact ? 'compact' : ''}`} aria-label={L('Qisqa muddatga ochish')}>
       {!compact && <h3><Zap size={18} aria-hidden="true" /> {L('Obunasiz — qisqa muddatga ochish')}</h3>}
       {!compact && <p className="muted pass-sub">{L('Oylik obuna shart emas: kerakli muddatga bir marta to‘laysiz, o‘zi yangilanmaydi.')}</p>}
-      {promo.endsIn !== null && <p className="pass-timer" role="timer">{L('Aksiya tugashiga: {0}', [fmtLeft(promo.endsIn)])}</p>}
+      {promo.endsIn !== null && promo.endsIn > 0 && <p className="pass-timer" role="timer">{L('Aksiya tugashiga: {0}', [fmtLeft(promo.endsIn)])}</p>}
       <div className="pass-grid">
         {items.map((k) => (
           <div className="pass-card" key={k}>
