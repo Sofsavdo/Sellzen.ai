@@ -76,8 +76,8 @@ export function ActivityPanel() {
           <h3 style={{ marginTop: 0 }}>{L('Kunlar va haftalar')}</h3>
           <div className="table-scroll"><table className="data"><thead><tr><th>{L('Kun')}</th><th>{L('O‘quvchi')}</th><th>{L('Mehmon')}</th><th>{L('Sessiya')}</th><th>{L('O‘rtacha sessiya')}</th><th>{L('Daqiqa')}</th></tr></thead>
             <tbody>{[...d.byDay].reverse().map((x) => <tr key={x.day}><td>{x.day}</td><td>{x.users}</td><td>{x.guests}</td><td>{x.sessions}</td><td>{x.sessions ? mmss(x.avgSessionSec) : '—'}</td><td>{x.minutes}</td></tr>)}</tbody></table></div>
-          {d.weekly.length > 0 && <div className="table-scroll" style={{ marginTop: 12 }}><table className="data"><thead><tr><th>{L('Hafta boshi')}</th><th>{L('Odam')}</th><th>{L('Daqiqa')}</th><th>{L('Odamga daqiqa')}</th></tr></thead>
-            <tbody>{d.weekly.map((w) => <tr key={w.weekStart}><td>{w.weekStart}</td><td>{w.users}</td><td>{w.minutes}</td><td>{w.minutesPerUser}</td></tr>)}</tbody></table></div>}
+          {d.weekly.length > 0 && <div style={{ marginTop: 12 }}><div className="table-scroll"><table className="data"><thead><tr><th>{L('Hafta boshi')}</th><th>{L('Odam')}</th><th>{L('Daqiqa')}</th><th>{L('Odamga daqiqa')}</th></tr></thead>
+            <tbody>{d.weekly.map((w) => <tr key={w.weekStart}><td>{w.weekStart}</td><td>{w.users}</td><td>{w.minutes}</td><td>{w.minutesPerUser}</td></tr>)}</tbody></table></div></div>}
         </section>
       </>}
     </>

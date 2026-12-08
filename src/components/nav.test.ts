@@ -14,15 +14,16 @@ for (const [hash, label] of [['#/sat', 'nav.satCourse'], ['#/cefr', 'nav.cefrCou
   const w = sectionOf(hash);
   assert.equal(w?.section.id, 'learn', `${hash} — Ingliz tili bo‘limi (kurslar va darslar)`);
   assert.equal(w?.page.label, label, `${hash} — sarlavha ${label}`);
-  assert.equal(tabActive(hash, '#/learn'), true, `${hash} — pastki panelda Ingliz tili faol`);
+  assert.equal(tabActive(hash, '#/english'), true, `${hash} — pastki panelda Ingliz tili faol`);
   assert.equal(tabActive(hash, '#/exam'), false, `${hash} — pastki panelda Imtihon faol emas`);
 }
 
 // Oddiy General English darsi va xaritasi — o'z bo'limida
 assert.equal(sectionOf(`#/learn/${geLesson}`)?.section.id, 'learn');
 assert.equal(sectionOf('#/learn')?.section.id, 'learn');
-assert.equal(tabActive(`#/learn/${geLesson}`, '#/learn'), true);
+assert.equal(tabActive(`#/learn/${geLesson}`, '#/english'), true);
 assert.equal(tabActive('#/learn', '#/exam'), false);
+assert.equal(tabActive('#/english', '#/english'), true);
 assert.equal(courseContext(`#/learn/${geLesson}`, null), null);
 
 // CEFR kursidan ochilgan General English darsi — CEFR kursi bo'limi (kontekst sessiyada saqlanadi)
@@ -43,9 +44,12 @@ clearCourse();
 assert.equal(sectionOf(`#/learn/${geLesson}`)?.section.id, 'learn');
 
 // Imtihon bo'limining ichki menyusida hamma kurs sahifalari "Imtihon" yorlig'i ostida
-assert.ok(exam.children.some((c) => c.href === '#/exam'));
 const learn = SECTIONS.find((s) => s.id === 'learn')!;
-assert.deepEqual(learn.children.map((c) => c.href), ['#/learn', '#/ielts', '#/cefr', '#/sat', '#/grammar', '#/games'], 'Ingliz tili: GE, IELTS, CEFR, SAT, Grammatika, O‘yinlar');
-assert.deepEqual(exam.children.map((c) => c.href).slice(0, 3), ['#/exam', '#/results', '#/tools'], 'Imtihon: bitta sahifa (IELTS/CEFR/SAT yorliqlari ichida), natijalar, hisoblagich — Mock yorliqlari takror edi');
+assert.equal(learn.item.href, '#/english', 'Ingliz tili: bitta ro‘yxat sahifasi');
+assert.equal(learn.children.length, 0, 'Ingliz tilida yuqori menyu yo‘q');
+for (const h of ['#/learn', '#/ielts', '#/cefr', '#/sat', '#/grammar', '#/games', '#/practice', '#/mistakes', '#/shadow', '#/homework']) assert.equal(sectionOf(h)?.section.id, 'learn', `${h} — Ingliz tili bo‘limida`);
+assert.equal(exam.children.length, 0, 'Mock: yuqori menyu yo‘q');
+for (const h of ['#/results', '#/tools']) assert.equal(sectionOf(h)?.section.id, 'exam', `${h} — Mock bo‘limida`);
+for (const h of ['#/certificates', '#/pricing']) assert.equal(sectionOf(h)?.section.id, 'profile', `${h} — Profil bo‘limida`);
 for (const h of ['#/mocks', '#/mocks/reading', '#/mocks/cefr', '#/mocks/sat', '#/mocks/full']) { assert.equal(sectionOf(h)?.section.id, 'exam', `${h} — Imtihon bo‘limi`); assert.equal(sectionOf(h)?.page.href, '#/exam', `${h} — faol yorliq: Imtihon`); }
 console.log('nav: OK');

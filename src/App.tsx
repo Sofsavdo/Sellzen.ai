@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react';
 import { Suspense, lazy, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { Gate } from './components/Gate';
 import { useHash } from './components/hooks';
@@ -44,6 +45,7 @@ import WordRush from './pages/games/WordRush';
 import Pairs from './pages/games/Pairs';
 import Spell from './pages/games/Spell';
 import Learn from './pages/Learn';
+import English from './pages/English';
 import LessonPage from './pages/Lesson';
 import SkillCheck from './pages/SkillCheck';
 import Coach from './pages/Coach';
@@ -80,6 +82,7 @@ const routes: Record<string, () => ReactNode> = {
   '#/creator': () => <Creator />,
   '#/leads': () => <Leads />,
   '#/groups': () => <Groups />,
+  '#/english': () => <English />,
   '#/learn': () => <Learn />,
   '#/skills': () => <SkillCheck />,
   '#/coach': () => <Coach />,
@@ -135,6 +138,9 @@ function testRoute(hash: string): ReactNode | null {
 }
 
 /** Ommaviy sertifikat tekshirish: /certificate/<ID> (QR-kod) — hash yo'llaridan oldin, hisobsiz. */
+/** Bo'lim ichidagi ro'yxat sahifalari: tepada «orqaga» havolasi (yuqori menyu o'rniga) */
+const INNER = /^#\/(learn|ielts|cefr|sat|grammar|games|practice|mistakes|shadow|homework|results|tools|mocks|mocks\/cefr|mocks\/sat|certificates|pricing)$/;
+
 export default function App() {
   const certId = typeof location !== 'undefined' ? location.pathname.match(/^\/certificate\/([A-Za-z0-9-]{6,40})\/?$/)?.[1] : undefined;
   return certId ? <Suspense fallback={<Loading />}><CertificateVerify id={certId.toUpperCase()} /></Suspense> : <MainApp />;
@@ -184,7 +190,7 @@ function MainApp() {
   return (
     <>
       {!shadowId && <Header hash={hash} />}
-      <main className={`container${fit ? ' fit' : ''}`}>{hash !== '#/welcome' && (section || /^#\/(skills|groups)/.test(hash)) && <h1 className="sr-only">{section ? t(section.label) : L('Sellzen')}</h1>}{!wall && where && where.section.children.length > 1 && !lessonId && !tr && !bossUnit && !duelCode && !shadowId && <SubNav items={where.section.children} hash={hash} active={where.section.children.some((c) => c.href === where.page.href) ? where.page.href : where.section.item.href} />}<Suspense fallback={<Loading />}>{page}</Suspense></main>
+      <main className={`container${fit ? ' fit' : ''}`}>{hash !== '#/welcome' && (section || /^#\/(skills|groups)/.test(hash)) && <h1 className="sr-only">{section ? t(section.label) : L('Sellzen')}</h1>}{!wall && where && where.section.children.length > 1 && !lessonId && !tr && !bossUnit && !duelCode && !shadowId && <SubNav items={where.section.children} hash={hash} active={where.section.children.some((c) => c.href === where.page.href) ? where.page.href : where.section.item.href} />}{!wall && where && where.section.children.length <= 1 && hash !== where.section.item.href && INNER.test(hash) && <a className="back-link" href={where.section.item.href}><ArrowLeft size={15} />  {t(where.section.item.label)}</a>}<Suspense fallback={<Loading />}>{page}</Suspense></main>
       {!fit && <Footer />}
       <PlanRunBar hash={hash} />
       <TabBar hash={hash} />

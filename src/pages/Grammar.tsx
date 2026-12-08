@@ -91,7 +91,7 @@ export default function Grammar() {
             </select>
           </label>
         </div>
-        {!unlocked && <p className="evidence"><FreeLeft course="grammar" unit="topic" /></p>}
+        {!unlocked && <p className="evidence"><FreeLeft course="grammar" unit="topic" sep={false} /></p>}
       </div>
 
       {gate === 'wait' ? null : typeof gate === 'number' ? <DailyLimit course="grammar" resetAt={gate} back="#/grammar" title={L('Bepul mavzular vaqtincha tugadi')} /> : locked ? <LockCard track="grammar" /> : (
