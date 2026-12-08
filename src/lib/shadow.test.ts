@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { scenes } from '../content/scenes';
 import { vocab } from '../content/vocab';
-import { accuracy, cloze, coverage, sameWord, verdict } from './shadow';
+import { accuracy, cloze, coverage, sameWord, verdict, wordsRead } from './shadow';
 
 // ---- Sahna kontenti yaxlitligi ----
 assert.equal(scenes.length, 17);
@@ -52,4 +52,10 @@ assert.equal(sameWord('Flight!', 'flight'), true); assert.equal(sameWord('flight
 const pts = scenes[0].retell.points;
 assert.equal(coverage('He flies to London and asks for a window seat.', pts).pct, 40);
 assert.equal(coverage('I like football', pts).pct, 0);
+// So'zlar ovoz bilan birga ochiladi
+const W = ['Good', 'morning.', 'Where', 'are', 'you', 'flying', 'today?'];
+assert.equal(wordsRead(W, 0), 0);
+assert.equal(wordsRead(W, 1), 7);
+assert.ok(wordsRead(W, 0.5) > 0 && wordsRead(W, 0.5) < 7);
+assert.ok(wordsRead(W, 0.3) <= wordsRead(W, 0.6));
 console.log('shadow.test: OK');

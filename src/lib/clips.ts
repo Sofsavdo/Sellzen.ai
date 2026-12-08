@@ -1,4 +1,4 @@
-import { clipKey } from './clipHash';
+import { clipKey, lineKey } from './clipHash';
 import { L } from '../i18n';
 
 // Oldindan yaratilgan neyron ovoz fayllari (public/audio). Fayl bo'lmasa chaqiruvchi brauzer ovoziga o'tadi.
@@ -37,8 +37,8 @@ export const stopClip = (): void => { if (current) { current.pause(); current = 
 /** Matn uchun tayyor audio bor bo'lsa chaladi (tugaguncha kutadi) va true qaytaradi; yo'q bo'lsa false.
  *  MUHIM: `play()` bosish (user gesture) chaqiruvi ichida SINXRON boshlanadi — manifestni kutmaymiz. Manifest hali yuklanmagan bo'lsa fayl to'g'ridan-to'g'ri
  *  so'raladi (404 bo'lsa `error` → false, chaqiruvchi gaplarga bo'lib qayta urinadi). */
-export function playClip(text: string, signal: { cancelled: boolean }, rate = 1): Promise<boolean> {
-  const key = clipKey(text);
+export function playClip(text: string, signal: { cancelled: boolean }, rate = 1, opts?: { sp?: 'A' | 'B'; onProgress?: (f: number) => void }): Promise<boolean> {
+  const key = opts?.sp ? lineKey(text, opts.sp) : clipKey(text);
   if (signal.cancelled || (loaded && !loaded.clips.has(key))) return Promise.resolve(false);
   void loadManifest();
   (window as unknown as { __clipLog?: string[] }).__clipLog?.push(text);
@@ -47,7 +47,11 @@ export function playClip(text: string, signal: { cancelled: boolean }, rate = 1)
     if (rate !== 1) { a.playbackRate = rate; (a as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = true; }
     current = a;
     let done = false;
-    const finish = (ok: boolean) => { if (done) return; done = true; clearInterval(poll); if (current === a) current = null; resolve(ok); };
+    // Ovoz bilan sinxron: audio qancha o'qilgani (0..1) — ekrandagi so'zlar shunga qarab ochiladi
+    let raf = 0;
+    const tick = () => { if (a.duration > 0) opts?.onProgress?.(Math.min(1, a.currentTime / a.duration)); raf = requestAnimationFrame(tick); };
+    if (opts?.onProgress) raf = requestAnimationFrame(tick);
+    const finish = (ok: boolean) => { if (done) return; done = true; cancelAnimationFrame(raf); if (ok) opts?.onProgress?.(1); clearInterval(poll); if (current === a) current = null; resolve(ok); };
     const poll = setInterval(() => { if (signal.cancelled) { a.pause(); finish(true); } }, 120);
     a.onended = () => finish(true);
     a.onerror = () => finish(false);

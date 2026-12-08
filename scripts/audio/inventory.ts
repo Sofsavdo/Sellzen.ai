@@ -1,6 +1,7 @@
 // Ilovadagi barcha ovozlanadigan inglizcha matnlar ro'yxati (ElevenLabs bilan oldindan yaratish uchun).
 // Har bir yozuv: kalit (clipKey yoki listening test id), matn, toifa. Bir xil matn bir marta ovozlanadi.
-import { clipKey } from '../../src/lib/clipHash';
+import { clipKey, lineKey } from '../../src/lib/clipHash';
+import { castSlots, type Slot } from './voices';
 import { ALL_LESSONS, IELTS_LESSONS } from '../../src/content/lessons';
 import { vocab } from '../../src/content/vocab';
 import { part1Topics, part2Cards } from '../../src/content/speaking';
@@ -29,7 +30,7 @@ const EXAMINER_LINES = [
 ];
 
 export type Category = 'listening' | 'lesson' | 'lesson-listen' | 'lesson-feedback' | 'listening-skill' | 'word' | 'speaking' | 'shadow';
-export interface Clip { key: string; text: string; category: Category }
+export interface Clip { key: string; text: string; category: Category; /** Sahna gapi: shu ovozda aytiladi (bo'lmasa — umumiy diktor) */ slot?: Slot }
 export interface ListeningJob { id: string; lines: { speaker: string; text: string }[]; chars: number }
 
 const clean = (s: string): string => s.replace(/\s+/g, ' ').trim();
@@ -61,7 +62,14 @@ export function clipInventory(): Clip[] {
   speak('Ha, ha, ha, ha!');
   for (const t of TOPICS) speak(t.en);
   for (const set of SKILL_SETS) add(set.listening.script, 'listening-skill' as Category);
-  for (const s of scenes as unknown as { lines?: { en?: string; text?: string }[] }[]) for (const l of s.lines ?? []) add(l.en ?? l.text ?? '', 'shadow');
+  // Sahna gaplari: har bir so'zlovchi o'z ovozida (ismga qarab ayol/erkak), kalit — gap + so'zlovchi
+  for (const sc of scenes) {
+    const cast = castSlots(sc.names as Record<string, string>, sc.lines.map((l) => l.sp));
+    for (const l of sc.lines) {
+      const text = clean(l.text), key = lineKey(text, l.sp);
+      if (text && !out.has(key)) out.set(key, { key, text, category: 'shadow', slot: cast[l.sp] });
+    }
+  }
   return [...out.values()];
 }
 

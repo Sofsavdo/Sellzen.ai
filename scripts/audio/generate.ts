@@ -28,19 +28,12 @@ export const VOICES = {
   maleA: 'onwK4e9ZLuTAKqWW03F9',    // Daniel — British male, broadcaster
   maleB: 'JBFqnCBsd6RMkjVDRZzb',    // George — British male
 } as const;
-const FEMALE = new Set(['Madina', 'Anna', 'Maria', 'Aziza', 'Leila', 'Emma', 'Sarah', 'Hope', 'Helen / Lecturer', 'Rachel / Lecturer', 'Kate', 'Jane / Lecturer', 'Nadia', 'Mia', 'Olivia', 'Lucy / Lecturer', 'Sophie', 'Clare / Lecturer', 'Grace', 'Customer', 'Agent', 'Receptionist', 'Librarian', 'Coordinator', 'Adviser', 'Professor']);
-
 /** Test ichida har bir so'zlovchiga alohida ovoz: ayollar Lily/Alice, erkaklar Daniel/George navbat bilan. */
 export function castFor(names: Record<string, string>, order: string[]): Record<string, string> {
-  const out: Record<string, string> = {}; let f = 0, m = 0;
-  for (const sp of order) {
-    if (out[sp]) continue;
-    const female = FEMALE.has(names[sp] ?? '');
-    out[sp] = female ? (f++ % 2 ? VOICES.femaleB : VOICES.femaleA) : (m++ % 2 ? VOICES.maleB : VOICES.maleA);
-  }
-  return out;
+  return Object.fromEntries(Object.entries(castSlots(names, order)).map(([sp, slot]) => [sp, VOICES[slot]]));
 }
 
+import { castSlots } from './voices';
 const manifestPath = join(PUB, 'manifest.json');
 type Manifest = { clips: string[]; listening: Record<string, { file: string; seconds: number; gen?: boolean }>; voiced?: string[] };
 const manifest: Manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
@@ -111,7 +104,7 @@ async function doListening(id: string): Promise<boolean> {
 
 async function doClip(c: Clip): Promise<void> {
   if (elDone.has(c.key)) return;
-  const f = await tts(c.text, VOICES.narrator);
+  const f = await tts(c.text, c.slot ? VOICES[c.slot] : VOICES.narrator);
   mkdirSync(join(PUB, 'clips'), { recursive: true });
   copyFileSync(f, join(PUB, 'clips', `${c.key}.mp3`));
   manifest.clips.push(c.key); elDone.add(c.key);

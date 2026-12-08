@@ -13,3 +13,6 @@ export function clipKey(text: string): string {
 export type Voice = 'a' | 'b';
 /** Ovoz bo'yicha kalit: 'a' (asosiy) ovoz — matn kaliti; 'b' (suhbatdagi ikkinchi rol) — alohida fayl, shuning uchun bir xil matn ikki rolda ham o'z ovozida eshitiladi. */
 export const voiceKey = (text: string, voice: Voice = 'a'): string => (voice === 'b' ? clipKey(`${text}\u2063b`) : clipKey(text));
+
+/** Sahna gapining kaliti: gap + so'zlovchi (A/B). Har bir so'zlovchi o'z ovozida, shuning uchun matn kaliti bilan (yagona diktor) aralashmaydi. */
+export const lineKey = (text: string, sp: 'A' | 'B'): string => clipKey(`${text}\u2063${sp}`);
