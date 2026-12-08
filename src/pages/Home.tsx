@@ -100,6 +100,7 @@ export default function Home({ preview = false }: { preview?: boolean }) {
         <a className="course c-mint" href="#/exam" onClick={() => openExamTab('cefr')}><h3>{L('CEFR')}</h3><p>{L('Multilevel')}</p><span className="go"><ArrowRight size={17} /></span><Illo kind="cap" /></a>
         <a className="course c-sky" href="#/exam" onClick={() => openExamTab('sat')}><h3>{L('SAT')}</h3><p>{L('Reading & Writing')}</p><span className="go"><ArrowRight size={17} /></span><Illo kind="pencil" /></a>
         <a className="course c-pink" href="#/coach"><h3>{L('Sellzen')}</h3><p>{L('Ovozli suhbat')}</p><span className="go"><ArrowRight size={17} /></span><Illo kind="chat" /></a>
+        <a className="course c-sky wide" href="#/shadow"><h3>{L('Shadowing')}</h3><p>{L('Eshit va takrorla: sahnalar, ovoz va subtitr')}</p><span className="go"><ArrowRight size={17} /></span><Illo kind="headphones" /></a>
         <a className="course c-lilac wide" href="#/exam" onClick={() => openExamTab('ielts')}><h3>{L('Mock Arena')}</h3><p>{tests}  {L('ta test, taymer va izohlar')}</p><span className="go"><ArrowRight size={17} /></span><span className="tag">{L('Bepul')}</span><Illo kind="clock" /></a>
       </div>
 
