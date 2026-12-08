@@ -86,16 +86,26 @@ export default function Speaking() {
     setMic('starting');
     try {
       if (!textModeRef.current) {
-        try {
-          const r = await serverTurn({
-            silenceMs: mono ? 6000 : 2300, maxMs: mono ? 125_000 : 60_000, noSpeechMs: 12_000,
-            onInterim: (t) => { setInterim(t); if (personaLevel() >= 1 && !flashed.current && detectSlip(t)) { flashed.current = true; setFlash(true); } },
-            onStatus: setMic, signal: sig.current, endRef,
-          });
-          if (!forceText.current) return r;
-        } catch (e) {
-          const msg = e instanceof SpeechError ? e.message : L('Nutqni tanishda xato');
-          setErr(L('{0}. Yozma rejimga o‘tildi, suhbat davom etadi.', [msg]));
+        // Vaqtincha xato (tarmoq, server band, juda qisqa ovoz) yoki mikrofon butunlay jim: bir marta qayta tinglaymiz —
+        // bitta uzilish tufayli butun suhbat yozma rejimga o'tib ketmasin. Ruxsat yo'q / mikrofon yo'q — darhol yozma rejim.
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const r = await serverTurn({
+              silenceMs: mono ? 6000 : 2300, maxMs: mono ? 125_000 : 60_000, noSpeechMs: 12_000,
+              onInterim: (t) => { setInterim(t); if (personaLevel() >= 1 && !flashed.current && detectSlip(t)) { flashed.current = true; setFlash(true); } },
+              onStatus: setMic, signal: sig.current, endRef,
+            });
+            if (sig.current.cancelled || forceText.current) { if (!forceText.current) return r; break; }
+            if (!r.text.trim() && r.heard === false && attempt === 0) { setErr(L('Mikrofon ovoz olmadi. Mikrofon yoqilganini va ovoz balandligini tekshirib, qayta gapiring.')); continue; }
+            setErr('');
+            return r;
+          } catch (e) {
+            if (sig.current.cancelled) break;
+            if (e instanceof SpeechError && e.retryable && attempt === 0) { setErr(L('Aloqa uzildi — qayta tinglayapman…')); continue; }
+            const msg = e instanceof SpeechError ? e.message : L('Nutqni tanishda xato');
+            setErr(L('{0}. Yozma rejimga o‘tildi, suhbat davom etadi.', [msg]));
+            break;
+          }
         }
         setTextOnly(true); textModeRef.current = true; setTimed(false); forceText.current = false;
       }
