@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { ApiError, byToken, createDb, join } from './db';
 import { entitlements } from './payments';
 import { redeemCode } from './promo';
-import { checkPartnerKey, deliverDue, ensurePartnerTables, issueBatch, partnerStats, signCode, wirePartnerHooks } from './partnerDavra';
+import { checkPartnerKey, deliverDue, ensurePartnerTables, issueBatch, partnerReconcile, partnerStats, signCode, wirePartnerHooks } from './partnerDavra';
 
 const DAY = 86_400_000;
 const T0 = Date.UTC(2026, 11, 8);
@@ -81,4 +81,11 @@ assert.equal((db.prepare('SELECT COUNT(*) AS n FROM partner_events').get() as { 
 const st = partnerStats(db);
 assert.equal(st.pendingWebhooks, 0);
 assert.ok((st.batches as { redeemed: number }[]).some((x) => x.redeemed === 1));
+
+// ---- Davra tekshiruvi: chiqarilgan / ishlatilgan / to'lagan ----
+const before = (partnerReconcile(db).batches as { batchId: string; issued: number; redeemed: number; converted: number }[]).find((x) => x.batchId === 'batch-0001')!;
+assert.deepEqual([before.issued, before.redeemed, before.converted], [3, 1, 0], 'to‘lovsiz — konversiya 0');
+db.prepare("INSERT INTO payments (id, player_id, track, days, amount, status, created_at, paid_at) VALUES ('pay1', ?, 'voice', 30, 100000, 'paid', ?, ?)").run(A.id, T0 + 20_000, T0 + 20_000);
+const after = (partnerReconcile(db).batches as { batchId: string; converted: number }[]).find((x) => x.batchId === 'batch-0001')!;
+assert.equal(after.converted, 1, 'kod ishlatgandan keyin to‘lagan — konversiya');
 console.log('partnerDavra.test.ts OK');

@@ -35,7 +35,7 @@ import { activityReport, ensureActivityTables, logBeat } from './activity';
 import { costReport, financeReport } from './finance';
 import { beat as presenceBeat, snapshot as presenceSnapshot } from './presence';
 import { userTimeline } from './adminUsers';
-import { deliverDue, ensurePartnerTables, issueBatch, checkPartnerKey, partnerStats, wirePartnerHooks } from './partnerDavra';
+import { deliverDue, ensurePartnerTables, issueBatch, checkPartnerKey, partnerStats, partnerReconcile, wirePartnerHooks } from './partnerDavra';
 import { ensurePassTable } from './passes';
 import { activeDiscount, createCode, listCodes, redeemCode, setCodeActive } from './promo';
 import { addCall, callLeft, planMonthSeconds, premiumDailySeconds, ttsSeconds, voiceLeft } from './callMinutes';
@@ -624,6 +624,11 @@ const httpServer = createServer(async (req, res) => {
       const b = await readJson(req, 4096); const r = issueBatch(db, b);
       if (!r.replay) audit(db, null, 'partner.davra.batch', r.batchId, { prize: r.prize, count: r.codes.length, days: r.days });
       return send(res, 200, r);
+    }
+    if (req.method === 'GET' && url.pathname === '/api/partner/davra/reconcile') {
+      partnerFails.check(ip);
+      try { checkPartnerKey(req.headers['x-partner-key']); } catch (e) { if (e instanceof ApiError && e.status === 401) partnerFails.fail(ip); throw e; }
+      return send(res, 200, partnerReconcile(db));
     }
     if (req.method === 'GET' && url.pathname === '/api/admin/partner/davra') { requireRole(db, String(req.headers['x-token'] ?? ''), []); return send(res, 200, partnerStats(db)); }
     // ---- O'z karta-to'lov moduli: sozlama, kartalar, holat (faqat admin) ----

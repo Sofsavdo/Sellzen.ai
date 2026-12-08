@@ -105,4 +105,18 @@ export function partnerStats(db: DatabaseSync) {
     failedWebhooks: db.prepare('SELECT code, attempts, last_error AS lastError FROM partner_events WHERE delivered_at IS NULL AND attempts >= ? LIMIT 50').all(BACKOFF_MIN.length),
   };
 }
+/** Davra tekshiruvi (API kalit): har partiya bo'yicha chiqarilgan, ishlatilgan va keyin pul to'lagan (konversiya) kodlar soni. */
+export function partnerReconcile(db: DatabaseSync) {
+  return {
+    batches: db.prepare(
+      `SELECT b.batch_id AS batchId,
+              (SELECT COUNT(*) FROM promo_codes c WHERE c.batch_id = b.batch_id) AS issued,
+              (SELECT COUNT(*) FROM promo_codes c WHERE c.batch_id = b.batch_id AND c.used > 0) AS redeemed,
+              (SELECT COUNT(DISTINCT r.player_id) FROM promo_redeems r JOIN promo_codes c ON c.code = r.code
+                 WHERE c.batch_id = b.batch_id
+                   AND EXISTS (SELECT 1 FROM payments p WHERE p.player_id = r.player_id AND p.paid_at IS NOT NULL AND p.paid_at >= r.at)) AS converted
+       FROM partner_batches b WHERE b.source = ? ORDER BY b.created_at DESC LIMIT 200`,
+    ).all(PARTNER),
+  };
+}
 export const newSecret = (): string => randomBytes(24).toString('hex');
