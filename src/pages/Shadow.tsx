@@ -289,7 +289,7 @@ function SceneView({ sc }: { sc: Scene }) {
   );
 }
 
-const LEVELS = ['A2', 'B1', 'B2', 'C1'] as const;
+const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1'] as const;
 export default function ShadowHub({ id }: { id?: string }) {
   const sc = scenes.find((s) => s.id === id);
   const [lvl, setLvl] = useState<string>('all');

@@ -4,7 +4,7 @@ import { vocab } from '../content/vocab';
 import { accuracy, cloze, coverage, sameWord, verdict } from './shadow';
 
 // ---- Sahna kontenti yaxlitligi ----
-assert.equal(scenes.length, 10);
+assert.equal(scenes.length, 17);
 const allLines = scenes.flatMap((s) => s.lines.map((l) => l.text));
 assert.equal(new Set(allLines).size, allLines.length, 'gaplar noyob (audio kaliti matn bo‘yicha)');
 for (const s of scenes) {
@@ -22,10 +22,10 @@ for (const s of scenes) {
   assert.ok(s.retell.model.split(/\s+/).length < wc, `${s.id}: retell qisqa bo‘lishi kerak`);
 }
 // Har daraja kamida bitta sahna, janrlar xilma-xil
-for (const lv of ['A2', 'B1', 'B2', 'C1']) assert.ok(scenes.some((s) => s.level === lv), lv);
+for (const lv of ['A1', 'A2', 'B1', 'B2', 'C1']) assert.ok(scenes.some((s) => s.level === lv), lv);
 assert.ok(new Set(scenes.map((s) => s.genre)).size >= 4);
 // Lavha iboralari lug'atga qo'shilgan va noyob
-assert.equal(vocab.filter((w) => w.topic === 'Lavha iboralari').length, 30);
+assert.equal(vocab.filter((w) => w.topic === 'Lavha iboralari').length, 51);
 assert.equal(new Set(vocab.map((w) => w.id)).size, vocab.length);
 
 // ---- Aniqlik ----
