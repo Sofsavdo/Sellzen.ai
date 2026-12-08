@@ -18,7 +18,7 @@ export function LockCard({ track, reason }: { track: TrackId; reason?: string })
   return (
     <div className="card lock">
       <span className="blob ink" style={{ margin: '0 auto 10px' }}><Lock /></span>
-      <h2>{L('{0} — tarif bilan ochiladi', [TRACK_NAME[track]])}</h2>
+      <h2>{L('{0} — tarif bilan ochiladi', [track === 'grammar' ? plan.title : TRACK_NAME[track]])}</h2>{/* «Grammar» nomli tarif yo'q: Starter tarifi ko'rsatiladi */}
       <p>{reason ?? L('Bu bo‘lim {0} va undan yuqori tariflarda bor.', [plan.title])}</p>
       <div className="row" style={{ justifyContent: 'center' }}>
         <a className="btn" href="#/pricing">{L('Barcha tariflar')}</a>

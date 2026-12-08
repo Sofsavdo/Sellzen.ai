@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { ApiError, byToken, createDb, join } from './db';
-import { WEAK_LOGPROB, recordStt, sttAllowed, sttConfigFromEnv, transcribe, weakWords, type SttConfig } from './stt';
+import { WEAK_LOGPROB, markSttUpstream, resetSttHealth, STT_FAULT_MS, STT_RATE_FAULT_MS, sttHealthy, recordStt, sttAllowed, sttConfigFromEnv, transcribe, weakWords, type SttConfig } from './stt';
 
 assert.equal(sttConfigFromEnv({}), null, 'kalitsiz — o‘chiq');
 assert.ok(sttConfigFromEnv({ ELEVENLABS_API_KEY: 'k' }));
@@ -106,4 +106,17 @@ console.log('stt: OK');
   const r12 = await transcribeLearner({ ...base, fetchImpl: slow({ uzb: { text: 'yesterday ay go', lp: -0.6, ms: 300 }, eng: { text: 'Yesterday I go', lp: -0.05, ms: 300 } }, c12, []) }, audio, 'audio/wav', 'uzb', 'any', 40);
   assert.equal(r12.text, 'Yesterday I go'); assert.ok(Date.now() - t12 < 550, `parallel: ${Date.now() - t12} ms (ketma-ket bo‘lsa ~600)`);
   console.log('stt (til): OK');
+}
+
+// Provayder xatosi (kalit/balans/limit): tanish qisqa muddat «yo'q» deb e'lon qilinadi, keyin qayta sinaladi; muvaffaqiyat uni darhol tiklaydi
+{
+  const t = Date.now();
+  assert.equal(sttHealthy(t), true);
+  markSttUpstream(502, t); assert.equal(sttHealthy(t), true, '502 — vaqtincha tarmoq xatosi, e’lon qilinmaydi');
+  markSttUpstream(429, t); assert.equal(sttHealthy(t + 1000), false, '429 — qisqa pauza'); assert.equal(sttHealthy(t + STT_RATE_FAULT_MS + 1), true, '429 pauzasi qisqa — hamma uzoq to‘xtab qolmaydi');
+  markSttUpstream(402, t); assert.equal(sttHealthy(t + 1000), false, 'balans tugagan — tanish yo‘q');
+  assert.equal(sttHealthy(t + STT_FAULT_MS + 1), true, 'muddat o‘tgach qayta sinaladi');
+  markSttUpstream(401, t); markSttUpstream(200, t + 10); assert.equal(sttHealthy(t + 20), true, 'muvaffaqiyat darhol tiklaydi');
+  resetSttHealth();
+  console.log('stt health: OK');
 }

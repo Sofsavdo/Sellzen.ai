@@ -5,7 +5,7 @@ import { UNITS } from '../content/lessons';
 import type { Unit } from '../content/lessons/types';
 import { CEFR_HREF, rememberCourse } from '../lib/courseFrom';
 import { openExamTab } from '../lib/examTab';
-import { freeLeft } from '../lib/freeQuota';
+import { FreeLeft } from '../components/DailyLimit';
 import { isUnlocked, loadProgress, type ProgressMap } from '../lib/lessons';
 import { CEFR, type Cefr } from '../lib/levels';
 import { useProfile } from '../lib/store';
@@ -34,13 +34,12 @@ export default function CefrCourse() {
   let next: { unit: Unit; id: string; title: string } | undefined;
   for (const u of units) { const i = u.lessons.findIndex((l, k) => isUnlocked(u, k, progress, ctx) && !progress[l.id]?.passedAt); if (i >= 0) { next = { unit: u, id: u.lessons[i]!.id, title: u.lessons[i]!.titleUz }; break; } }
   const open = () => rememberCourse(CEFR_HREF);
-  const left = freeLeft('ge');
   return (
     <div>
       <section className="card page-head">
         <h2 style={{ margin: 0 }}><GraduationCap size={22} />  {L('CEFR kursi')}</h2>
         <p style={{ margin: '6px 0 4px' }}>{L('Multilevel imtihoniga tayyorgarlik: daraja darslari, strategiyalar va mashq testlari.')}</p>
-        <p className="muted" style={{ margin: '0 0 12px' }}>{lv}: {passed}/{total}  {L('dars')}{left !== null && <> · <a href="#/pricing">{L('Bugun bepul: {0} ta yangi dars', [left])}</a></>}</p>
+        <p className="muted" style={{ margin: '0 0 12px' }}>{lv}: {passed}/{total}  {L('dars')}<FreeLeft course="ge" /></p>
         {!p.level && <p className="muted" style={{ margin: '0 0 10px', fontSize: 14 }}><a href="#/placement">{L('3 daqiqalik test — yo‘l shu natijaga qarab tuziladi.')}</a></p>}
         {next && <><p className="muted" style={{ margin: '0 0 8px', fontSize: 14 }}>{L('Keyingi dars:')} <b>{next.title}</b></p><a className="btn primary" href={`#/learn/${next.id}`} onClick={open}>{passed ? L('Davom ettirish') : L('Boshlash')} <ArrowRight size={16} /></a></>}
       </section>
