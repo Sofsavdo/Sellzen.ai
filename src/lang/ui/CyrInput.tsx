@@ -1,5 +1,6 @@
 import { Delete, Keyboard as KbIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { focusField } from '../../lib/keyboard';
 import { L } from '../../i18n';
 
 /** Rus klaviaturasi (ЙЦУКЕН) qatorlari: telefonda rus klaviaturasi o'rnatilmagan bo'lsa ham yozish mumkin. */
@@ -30,7 +31,7 @@ export function CyrInput({ value, onChange, disabled, onEnter }: { value: string
           <div className="jamo-row"><button type="button" className="jamo-key wide cyr-space" disabled={disabled} onClick={() => add(' ')} aria-label={L('Bo‘sh joy')}>␣</button></div>
         </div>
       )}
-      <button type="button" className="link-btn cyr-toggle" onClick={() => { setOwn(!own); requestAnimationFrame(() => ref.current?.focus()); }}><KbIcon size={16} aria-hidden="true" /> {own ? L('Ekrandagi rus klaviaturasi') : L('Telefon klaviaturasi')}</button>
+      <button type="button" className="link-btn cyr-toggle" onClick={() => { const el = ref.current; setOwn(!own); if (el) { el.inputMode = own ? 'none' : 'text'; if (!own) { el.blur(); el.focus({ preventScroll: true }); } } /* bosish ichida, inputMode yangilangach: telefon klaviaturasi darhol ochiladi */ }}><KbIcon size={16} aria-hidden="true" /> {own ? L('Ekrandagi rus klaviaturasi') : L('Telefon klaviaturasi')}</button>
     </div>
   );
 }

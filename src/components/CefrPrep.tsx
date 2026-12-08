@@ -5,6 +5,7 @@ import type { WritingTask } from '../content/lessons/types';
 import { listeningTests, readingTests } from '../content/mockTests';
 import { loadResults } from '../lib/storage';
 import { LessonWrite } from './LessonWrite';
+import { primeKeyboard } from '../lib/keyboard';
 import { L } from '../i18n';
 
 // Sellzen's own practice prompts in the official word ranges (task TYPES of the real exam are not verified, so prompts are generic).
@@ -56,7 +57,7 @@ export function CefrPrep() {
           <a className="path-step" href="#/coach"><b><Mic size={16} />  {L('Gapirish')}</b><span>{L('Sellzen bilan suhbat va “Jim qolma!” — ravon gapirish mashqi')}</span></a>
         </div>
         <h3 style={{ marginTop: 14 }}><PenLine size={16} />  {L('Yozma ish mashqi')}</h3>
-        <p className="row">{TASKS.map((t, i) => <button key={t.title} type="button" className={`chipbtn ${w === i ? 'on' : ''}`} onClick={() => setW(i)}>{t.title}</button>)}</p>
+        <p className="row">{TASKS.map((t, i) => <button key={t.title} type="button" className={`chipbtn ${w === i ? 'on' : ''}`} onClick={() => { primeKeyboard(); setW(i); }}>{t.title}</button>)}</p>
         {w !== null && <LessonWrite key={w} task={TASKS[w]!.task} />}
       </div>
     </div>

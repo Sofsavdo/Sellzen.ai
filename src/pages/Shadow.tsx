@@ -11,6 +11,7 @@ import { addXp, markDone, recordReview, useProfile } from '../lib/store';
 import { saveResult } from '../lib/storage';
 import { DailyLimit, FreeLeft } from '../components/DailyLimit';
 import { requestUnlock } from '../lib/freeQuota';
+import { focusField, primeKeyboard } from '../lib/keyboard';
 import { L } from '../i18n';
 
 const STEPS: { id: StepId; label: string; icon: LucideIcon; tip: string }[] = [
@@ -191,8 +192,10 @@ function Shadow({ sc, onDone }: { sc: Scene; onDone: (pct: number) => void }) {
   const lines = sc.lines.filter((l) => l.text.split(/\s+/).length >= 4);
   const [i, setI] = useState(0); const [res, setRes] = useState<Accuracy | null>(null); const [scores, setScores] = useState<number[]>([]);
   const cur = lines[i];
+  const inp = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (rec.textMode && !res) focusField(inp.current); }, [i, rec.textMode, res]);
   const judge = (said: string) => { const a = accuracy(cur.text, said); setRes(a); setScores((s) => { const n = [...s]; n[i] = Math.max(n[i] ?? 0, a.pct); return n; }); };
-  const go = (d: number) => { setI((x) => x + d); setRes(null); rec.setText(''); };
+  const go = (d: number) => { if (rec.textMode) primeKeyboard(); setI((x) => x + d); setRes(null); rec.setText(''); };
   const finished = i >= lines.length - 1 && res;
   return (
     <div className="card sstep">
@@ -203,7 +206,7 @@ function Shadow({ sc, onDone }: { sc: Scene; onDone: (pct: number) => void }) {
         <button className="btn" onClick={() => void pl.one(cur.text, 0.7)}>{L('Sekin (0.7x)')}</button>
         {!rec.textMode && (rec.busy ? <button className="btn primary" onClick={rec.finish}><Square size={14} />  {L('Tugatdim')}</button> : <button className="btn primary" onClick={() => { pl.stop(); void rec.listen().then((t) => { if (t !== null) judge(t); }); }}><Mic size={15} />  {L('Takrorlang')}</button>)}
       </div>
-      {rec.textMode && <div className="row" style={{ marginTop: 8 }}><input type="text" style={{ flex: 1, minWidth: 220 }} value={rec.text} placeholder={L('Eshitganingizni yozing...')} onChange={(e) => rec.setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && rec.text.trim()) judge(rec.text); }} /><button className="btn" disabled={!rec.text.trim()} onClick={() => judge(rec.text)}>{L('Tekshirish')}</button></div>}
+      {rec.textMode && <div className="row" style={{ marginTop: 8 }}><input ref={inp} type="text" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done" style={{ flex: 1, minWidth: 220 }} value={rec.text} placeholder={L('Eshitganingizni yozing...')} onChange={(e) => rec.setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && rec.text.trim()) judge(rec.text); }} /><button className="btn" disabled={!rec.text.trim()} onClick={() => judge(rec.text)}>{L('Tekshirish')}</button></div>}
       {rec.busy && <p className="evidence">{L('Eshityapman… {0}', [rec.live])}</p>}
       {rec.err && <p className="notice">{rec.err}</p>}
       {res && (<><Result pct={res.pct} extra={res.missing.length ? L('Tushib qolgan/xato: {0}', [res.missing.join(', ')]) : L('Hamma so‘z to‘g‘ri!')} /><div className="fb-block"><small>{L('Siz aytdingiz')}</small><DiffView a={res} /></div></>)}
@@ -220,17 +223,19 @@ function Dictate({ sc, onDone }: { sc: Scene; onDone: (pct: number) => void }) {
   const lines = useMemo(() => sc.lines.filter((l) => l.text.split(/\s+/).length >= 6).slice(0, 4), [sc]);
   const [i, setI] = useState(0); const [typed, setTyped] = useState(''); const [res, setRes] = useState<Accuracy | null>(null); const [plays, setPlays] = useState(0); const [scores, setScores] = useState<number[]>([]);
   const cur = lines[i];
+  const ta = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { if (!res) focusField(ta.current); }, [i, res]);
   const check = () => { const a = accuracy(cur.text, typed); setRes(a); setScores((s) => [...s, a.pct]); };
   return (
     <div className="card sstep">
       <div className="row"><span className="pill">{i + 1} / {lines.length}</span><span className="pill">{L('Eshitish:')} {plays}/3</span></div>
-      <div className="row"><button className="btn primary" disabled={plays >= 3 || !!res} onClick={() => { setPlays((p) => p + 1); void pl.one(cur.text, 1); }}><Play size={15} />  {L('Eshitish')}</button></div>
-      <textarea className="answer" rows={3} value={typed} disabled={!!res} placeholder={L('Eshitganingizni to‘liq yozing...')} onChange={(e) => setTyped(e.target.value)} />
+      <div className="row"><button className="btn primary" disabled={plays >= 3 || !!res} onClick={() => { focusField(ta.current); setPlays((p) => p + 1); void pl.one(cur.text, 1); }}><Play size={15} />  {L('Eshitish')}</button></div>
+      <textarea ref={ta} className="answer" rows={3} autoCapitalize="sentences" autoCorrect="off" spellCheck={false} value={typed} disabled={!!res} placeholder={L('Eshitganingizni to‘liq yozing...')} onChange={(e) => setTyped(e.target.value)} />
       {!res ? <button className="btn primary" disabled={!typed.trim()} onClick={check}>{L('Tekshirish')}</button> : (
         <>
           <Result pct={res.pct} extra={res.missing.length ? L('Xato/tushib qolgan: {0}', [res.missing.join(', ')]) : 'Mukammal!'} />
           <div className="fb-block good"><small>{L('To‘g‘ri matn')}</small><p>{cur.text}</p></div>
-          {i < lines.length - 1 ? <button className="btn primary" onClick={() => { setI(i + 1); setTyped(''); setRes(null); setPlays(0); }}>{L('Keyingisi')}</button> : <button className="btn primary" onClick={() => onDone(Math.round([...scores].reduce((a, b) => a + b, 0) / lines.length))}>{L('Yakunlash')}</button>}
+          {i < lines.length - 1 ? <button className="btn primary" onClick={() => { primeKeyboard(); setI(i + 1); setTyped(''); setRes(null); setPlays(0); }}>{L('Keyingisi')}</button> : <button className="btn primary" onClick={() => onDone(Math.round([...scores].reduce((a, b) => a + b, 0) / lines.length))}>{L('Yakunlash')}</button>}
         </>
       )}
     </div>
@@ -246,7 +251,7 @@ function Retell({ sc, onDone }: { sc: Scene; onDone: (pct: number) => void }) {
       <p className="evidence">{L('Endi matnsiz, o‘z so‘zlaringiz bilan 2–3 gapda ayting.')}</p>
       <div className="row"><button className="btn" onClick={() => void pl.all(sc.lines.map((l) => l.text), 1)}><Play size={15} />  {L('Tinglash')}</button><button className="btn" onClick={pl.stop}><Square size={14} />  {L('To‘xtatish')}</button><button className="btn sm" onClick={() => rec.setTextMode(!rec.textMode)}>{rec.textMode ? L('Mikrofon bilan') : L('Yozib aytish')}</button></div>
       {!rec.textMode ? (rec.busy ? <button className="btn primary" onClick={rec.finish}><Square size={14} />  {L('Tugatdim')}</button> : <button className="btn primary" disabled={!!res} onClick={() => { pl.stop(); void rec.listen(60_000, 3500).then((t) => { if (t !== null) submit(t); }); }}><Mic size={15} />  {L('Gapiring')}</button>)
-        : <><textarea className="answer" rows={4} value={rec.text} disabled={!!res} placeholder={L('Sahnani o‘z so‘zlaringiz bilan qayta aytib bering (inglizcha)...')} onChange={(e) => rec.setText(e.target.value)} />{!res && <button className="btn primary" disabled={rec.text.trim().split(/\s+/).length < 5} onClick={() => submit(rec.text)}>{L('Tekshirish')}</button>}</>}
+        : <><textarea ref={(el) => { if (el && !el.dataset.f) { el.dataset.f = '1'; focusField(el); } }} className="answer" rows={4} value={rec.text} disabled={!!res} placeholder={L('Sahnani o‘z so‘zlaringiz bilan qayta aytib bering (inglizcha)...')} onChange={(e) => rec.setText(e.target.value)} />{!res && <button className="btn primary" disabled={rec.text.trim().split(/\s+/).length < 5} onClick={() => submit(rec.text)}>{L('Tekshirish')}</button>}</>}
       {rec.busy && <p className="evidence">{L('Eshityapman… {0}', [rec.live])}</p>}
       {rec.err && <p className="notice">{rec.err}</p>}
       {res && (

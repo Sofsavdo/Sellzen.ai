@@ -21,6 +21,7 @@ import { AudioStatus } from './AudioStatus';
 import { LangCtx, useLang } from './langCtx';
 import { ArtText } from './ArtText';
 import { LatinInput } from './LatinInput';
+import { primeKeyboard, releaseKeyboard, focusField } from '../../lib/keyboard';
 import { isSilent } from '../silent';
 import { CyrInput } from './CyrInput';
 import { LANG_TEXT } from './langText';
@@ -184,7 +185,7 @@ function SpeakView({ ex, onDone, onSkip }: { ex: Extract<Exercise, { kind: 'spea
         : canMic && <button type="button" className={`btn lg${phase === 'res' ? '' : ' primary'}`} onClick={() => void start()}><Mic size={18} aria-hidden="true" /> {phase === 'res' ? L('Qayta aytish') : L('Aytish')}</button>}
       {typing && phase !== 'rec' && phase !== 'proc' && (
         <form className="sp-type" onSubmit={(e) => { e.preventDefault(); checkTyped(); }}>
-          <input lang={LANG} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={L('Gapni yozing')} aria-label={L('Gapni yozing')} autoCapitalize="off" autoComplete="off" spellCheck={false} />
+          <input ref={(el) => { if (el && !el.dataset.f) { el.dataset.f = '1'; focusField(el); } }} lang={LANG} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={L('Gapni yozing')} aria-label={L('Gapni yozing')} autoCapitalize="off" autoComplete="off" spellCheck={false} />
           <button type="submit" className="btn sm primary" disabled={!typed.trim()}>{L('Tekshirish')}</button>
         </form>
       )}
@@ -347,6 +348,9 @@ export function Player({ course, lesson, build, passPct = PASS_PCT, quiet = fals
 
   const next = () => {
     setFb(null);
+    // Keyingi mashqda telefon klaviaturasi kerak bo'lsa (nemis/turk), tugma bosilishi ichida ochamiz; rus (ekrandagi) va koreys (jamo) klaviaturasida OS klaviaturasi kerak emas
+    const nx = queue[i + 1];
+    if (nx && (nx.kind === 'type' || nx.kind === 'write') && (LANG === 'de' || LANG === 'tr')) primeKeyboard(); else releaseKeyboard();
     if (i + 1 < queue.length) { setI(i + 1); return; }
     // yakun
     const { ok, total: nTot } = scored.current;
