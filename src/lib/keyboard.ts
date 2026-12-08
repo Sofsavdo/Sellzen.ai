@@ -18,7 +18,7 @@ function getProxy(): HTMLInputElement {
   el.type = 'text'; el.setAttribute('inputmode', 'text'); el.setAttribute('aria-hidden', 'true'); el.tabIndex = -1;
   el.autocomplete = 'off'; el.setAttribute('autocapitalize', 'none'); el.setAttribute('autocorrect', 'off'); el.spellcheck = false;
   // 16px — iOS maydonga fokus berganda ekranni kattalashtirmasin; ko'rinmas va bosilmaydi
-  el.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;border:0;padding:0;margin:0;font-size:16px;pointer-events:none;caret-color:transparent';
+  Object.assign(el.style, { position: 'fixed', top: '0', left: '0', width: '1px', height: '1px', opacity: '0', border: '0', padding: '0', margin: '0', fontSize: '16px', pointerEvents: 'none', caretColor: 'transparent' });
   document.body.appendChild(el);
   proxy = el;
   return el;
