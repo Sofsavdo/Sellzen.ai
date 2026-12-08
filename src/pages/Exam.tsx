@@ -1,5 +1,5 @@
 import { Accent } from '../components/Accent';
-import { BookOpen, Headphones, Mic, PenLine } from 'lucide-react';
+import { ArrowRight, BookOpen, Calculator, Headphones, History, Mic, PenLine } from 'lucide-react';
 import { hasTrack } from '../lib/entitlement';
 import { useState } from 'react';
 import { Tile } from '../components/Tile';
@@ -12,7 +12,6 @@ import { Illo } from '../components/Illo';
 import { takeExamTab, type ExamTab } from '../lib/examTab';
 import { L } from '../i18n';
 import { ExamPath } from '../components/ExamPath';
-import { FREE_INFO } from '../config';
 import { GuestMockResume } from '../components/GuestMockResume';
 
 const skills = [
@@ -28,8 +27,8 @@ export default function Exam() {
   return (
     <div>
       <div className="card page-head with-illo t-butter">
-        <h2><Accent text={L('Imtihon *muhiti*')} /> {hasTrack(p, 'exam') && <span className="badge on">{p.planUntil.exam ? L('Obuna faol') : L('Demo')}</span>}</h2>
-        <p style={{ margin: '4px 0 6px' }}>{L('Mock testlar bepul. AI baho: haftasiga {0} ta Writing va {1} ta Speaking bepul.', [FREE_INFO.writingPerWeek, FREE_INFO.speakingPerWeek])}</p>
+        <h2><Accent text={L('*Mock* testlar')} /> {hasTrack(p, 'exam') && <span className="badge on">{p.planUntil.exam ? L('Obuna faol') : L('Demo')}</span>}</h2>
+        <p style={{ margin: '4px 0 6px' }}>{L('Reading va Listening bepul. Writing va Speaking AI baho bilan — tarifda.')}</p>
         <div className="seg seg-dark" role="tablist" aria-label={L('Imtihon')}>
           {(['ielts', 'cefr', 'sat'] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{k.toUpperCase()}</button>)}
         </div>
@@ -44,9 +43,14 @@ export default function Exam() {
       {tab === 'ielts' && <ReadinessCard />}
       {tab === 'ielts' && (
         <div className="grid grid-2x2">
-          {skills.map((s) => <Tile key={s.href} href={s.href} icon={s.icon} tone={s.tone} title={s.title} text={s.text} badge={s.free ? <span className="badge on">{L('Bepul')}</span> : !hasTrack(p, 'exam') && <span className="badge">{L('Haftasiga 1 bepul')}</span>} />)}
+          {skills.map((s) => <Tile key={s.href} href={s.href} icon={s.icon} tone={s.tone} title={s.title} text={s.text} badge={s.free ? <span className="badge on">{L('Bepul')}</span> : !hasTrack(p, 'exam') && <span className="badge">{L('Tarifda')}</span>} />)}
         </div>
       )}
+      {/* Natijalar tarixi va hisoblagich — kerak bo'lsa ochiladi (pastda, yopiq qatorlar) */}
+      <div className="card more-opts" style={{ marginTop: 14 }}>
+        <a className="more-link" href="#/results"><History size={16} />  <span>{L('Natijalar tarixi')}</span><ArrowRight size={16} /></a>
+        <a className="more-link" href="#/tools"><Calculator size={16} />  <span>{L('Band kalkulyatori')}</span><ArrowRight size={16} /></a>
+      </div>
     </div>
   );
 }

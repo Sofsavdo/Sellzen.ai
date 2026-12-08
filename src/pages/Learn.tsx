@@ -2,7 +2,6 @@ import { PromoBar } from '../components/PromoBar';
 import { Accent } from '../components/Accent';
 import { ArrowRight, CheckCircle2, Lock, Sparkles } from 'lucide-react';
 import { Fragment } from 'react';
-import { QuestsCard } from '../components/QuestsCard';
 import { UNITS } from '../content/lessons';
 import { isUnlocked, loadProgress, nextLesson } from '../lib/lessons';
 import { useProfile } from '../lib/store';
@@ -32,7 +31,6 @@ export default function Learn() {
           {levels.map((lv) => <button key={lv} type="button" className={`chip ${p.level === lv ? 'on' : ''}`} onClick={() => jump(lv)}>{lv}{p.level === lv ? L(' · siz') : ''}</button>)}
         </div>
       </section>
-      {p.level && <QuestsCard />}
       {UNITS.map((u, ui) => {
         const done = u.lessons.filter((l) => progress[l.id]?.passedAt).length;
         return (

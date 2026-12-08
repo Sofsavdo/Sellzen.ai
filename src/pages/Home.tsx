@@ -178,8 +178,8 @@ export default function Home({ preview = false }: { preview?: boolean }) {
         </div>
       )}
 
-      <ExamHero />
-      {lvl && <PlanCard />}
+      {/* Ketma-ketlik (egasi, 2026-12-08): ism → Tillar → Shadowing → Bugungi reja */}
+      <LangCard />
 
       {/* Shadowing — asosiy mashq: bosh sahifada ko'rinib tursin (egasi qarori, 2026-12-08) */}
       {lvl && <div className="banner">
@@ -187,7 +187,8 @@ export default function Home({ preview = false }: { preview?: boolean }) {
         <a className="btn primary" href="#/shadow">{L('Boshlash')} <ArrowRight size={18} /></a>
       </div>}
 
-      <LangCard />
+      {lvl && <PlanCard />}
+      <ExamHero />
 
       {/* Bitta ixcham kartochka: davom ettirish + asosiy ko'rsatkichlar + bugungi maqsad (avval 4 ta katta blok edi) */}
       <section className="card prog">

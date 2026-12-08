@@ -3,13 +3,13 @@ import { L, LANGS, LANG_NAMES, __setForTest, deepTranslate, detectLang, t } from
 
 // O'zbekcha — manba: tarjima talab qilinmaydi
 __setForTest('uz', {});
-assert.equal(t('nav.exam'), 'Imtihon');
+assert.equal(t('nav.exam'), 'Mock');
 assert.equal(t('greet.progress', { n: 3 }), '3 ta qoldi');
 assert.equal(L('{0} ta dars', [5]), '5 ta dars');
 
 // Tarjima topilsa — tarjima, topilmasa — o'zbekcha
 __setForTest('ru', { 'Imtihon': 'Экзамен', '{0} ta dars': '{0} уроков', 'Darslar': 'Уроки' });
-assert.equal(t('nav.exam'), 'Экзамен');
+assert.equal(t('nav.exam'), 'Mock');
 assert.equal(L('{0} ta dars', [7]), '7 уроков');
 assert.equal(L('Yo‘q matn'), 'Yo‘q matn');
 

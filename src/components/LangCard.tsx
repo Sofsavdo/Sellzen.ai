@@ -33,8 +33,8 @@ export function LangCard() {
           )))}
         </div>
       </div>
-      <div className="ls-exams" role="group" aria-label={L('Imtihon')}>
-        <span>{L('Imtihon')}</span>
+      <div className="ls-exams" role="group" aria-label={L('Mock')}>
+        <span>{L('Mock')}</span>
         {EXAMS.map((e) => <a key={e.label} href={e.href} onClick={() => { if (e.tab) openExamTab(e.tab); }}>{L(e.label)}</a>)}
       </div>
     </section>

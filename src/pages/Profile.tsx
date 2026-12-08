@@ -4,7 +4,7 @@
 //   5) Sozlamalar: til, kunlik maqsad, ovozli effektlar, daraja; bolalar rejimi (PIN) alohida (ustoz/xarakter tanlovi — Sellzen sahifasida);
 //   6) Ko'proq imkoniyatlar: do'st taklifi, guruh, bepul maslahat, hamkorlik — ixcham qatorlar, bosilganda ochiladi;  7) hisobni o'chirish — eng pastda.
 // Sertifikat ma'lumoti "Sertifikat" tabida (takror emas).
-import { ArrowRight, BarChart3, Baby, Gift, Lock, LogOut, Megaphone, MessageCircle, Phone, ShieldAlert, Trophy, Users } from 'lucide-react';
+import { ArrowRight, Award, BarChart3, Baby, Gift, Lock, LogOut, Megaphone, MessageCircle, Phone, ShieldAlert, Trophy, Users } from 'lucide-react';
 import { UserAvatar } from '../components/UserAvatar';
 import { useEffect, useState } from 'react';
 import { eraseAccount, getAccount, onAccountChange } from '../lib/account';
@@ -120,10 +120,6 @@ export default function Profile() {
         </details>
         {earned.length > 0 && <p className="row" style={{ marginTop: 8 }}>{earned.slice(-4).map((a) => <span key={a.id} className="pill"><Trophy size={13} /> {a.title}</span>)}</p>}
       </div>
-      {results.length > 0 && <div className="card">
-        <h3>{L('Natijalar tarixi')}</h3>
-        <ResultList results={results} limit={10} moreHref="#/results" />
-      </div>}
 
       {/* 2. Obuna — bitta qator (batafsil — «Obuna» tabida) */}
       <section className="card prof-plan">
@@ -146,9 +142,16 @@ export default function Profile() {
         <details className="fold set-fold"><summary><Baby size={16} />  {L('Bolalar rejimi (PIN bilan)')}</summary><PersonaPicker only="kids" /></details>
       </div>
 
+      {/* Natijalar tarixi — yopiq, kerak bo'lsa ochib ko'riladi (egasi, 2026-12-08) */}
+      {results.length > 0 && <details className="card fold">
+        <summary><h3 style={{ display: 'inline', margin: 0 }}>{L('Natijalar tarixi')}</h3></summary>
+        <ResultList results={results} limit={10} moreHref="#/results" />
+      </details>}
+
       {/* 4. Ko'proq imkoniyatlar — ixcham qatorlar */}
       <div className="section-title"><h2>{L('Ko‘proq imkoniyatlar')}</h2></div>
       <div className="card more-opts">
+        <a className="more-link" href="#/certificates"><Award size={16} />  <span>{L('Sertifikatlarim')}</span><ArrowRight size={16} /></a>
         {acc && <details className="fold"><summary><Gift size={16} />  {L('Do‘stlarni taklif qiling')}</summary><InviteCard /></details>}
         <details className="fold"><summary><Users size={16} />  {L('O‘qituvchi guruhiga qo‘shilish')}</summary><JoinGroupCard /></details>
         <details className="fold"><summary><Phone size={16} />  {L('Bepul maslahat')}</summary><LeadCard level={p.level ?? undefined} /></details>

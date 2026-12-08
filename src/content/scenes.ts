@@ -491,7 +491,7 @@ export const scenes: Scene[] = [
     phrases: [
       ph('Excuse me', 'phr', 'kechirasiz (e’tibor jalb qilish)', 'a polite way to get someone’s attention', 'Excuse me, can you help me?'),
       ph('turn left', 'phr', 'chapga buriling', 'go to the left side at a corner', 'Turn left at the second street.'),
-      ph('next to', 'prep', 'yonida', 'very near, at the side of something', 'The shop is next to the bank.'),
+      ph('next to', 'prep', 'yaqinida, yonida', 'very near, at the side of something', 'The shop is next to the bank.'),
     ],
     retell: {
       points: [
@@ -604,7 +604,7 @@ export const scenes: Scene[] = [
       { q: 'When does Jack get the deposit back?', options: ['When he moves out, if there is no damage', 'After one month', 'He never gets it back'], answer: 0, line: 6 },
     ],
     phrases: [
-      ph('the rent', 'n', 'ijara haqi', 'the money you pay every month to live in a flat', 'The rent is due on the first of the month.'),
+      ph('the rent', 'n', 'oylik ijara haqi', 'the money you pay every month to live in a flat', 'The rent is due on the first of the month.'),
       ph('negotiable', 'adj', 'kelishsa bo‘ladigan', 'possible to change after a discussion', 'The price is negotiable if you pay early.'),
       ph('move out', 'phrasal verb', 'ko‘chib chiqmoq', 'to leave the place where you live', 'We must move out by Friday.'),
     ],
