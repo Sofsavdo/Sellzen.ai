@@ -1,17 +1,14 @@
 import { Accent } from '../components/Accent';
-import { ArrowRight, BookOpen, Calculator, Headphones, History, Mic, PenLine } from 'lucide-react';
+import { ArrowRight, BookOpen, Calculator, ClipboardCheck, Headphones, History, Mic, PenLine } from 'lucide-react';
 import { hasTrack } from '../lib/entitlement';
 import { useState } from 'react';
 import { Tile } from '../components/Tile';
 import { useProfile } from '../lib/store';
-import { ReadinessCard } from '../components/ReadinessCard';
-import { BandProgress } from '../components/BandProgress';
 import { CefrPrep } from '../components/CefrPrep';
 import { SatPrep } from '../components/SatPrep';
 import { Illo } from '../components/Illo';
 import { takeExamTab, type ExamTab } from '../lib/examTab';
 import { L } from '../i18n';
-import { ExamPath } from '../components/ExamPath';
 import { GuestMockResume } from '../components/GuestMockResume';
 
 const skills = [
@@ -35,17 +32,14 @@ export default function Exam() {
         <Illo kind="target" size={128} />
       </div>
       <GuestMockResume />
-      {tab === 'cefr' && <ExamPath exam="cefr" />}
-      {tab === 'cefr' && <CefrPrep />}
-      {tab === 'sat' && <ExamPath exam="sat" />}
-      {tab === 'sat' && <SatPrep />}
-      {tab === 'ielts' && <BandProgress compact />}
-      {tab === 'ielts' && <ReadinessCard />}
       {tab === 'ielts' && (
         <div className="grid grid-2x2">
+          <Tile href="#/mocks/full" icon={ClipboardCheck} tone="ink" title={L('To‘liq imtihon')} text={L('Listening, Reading, Writing va Speaking — bir o‘tirishda')} />
           {skills.map((s) => <Tile key={s.href} href={s.href} icon={s.icon} tone={s.tone} title={s.title} text={s.text} badge={s.free ? <span className="badge on">{L('Bepul')}</span> : !hasTrack(p, 'exam') && <span className="badge">{L('Tarifda')}</span>} />)}
         </div>
       )}
+      {tab === 'cefr' && <CefrPrep />}
+      {tab === 'sat' && <SatPrep />}
       {/* Natijalar tarixi va hisoblagich — kerak bo'lsa ochiladi (pastda, yopiq qatorlar) */}
       <div className="card more-opts" style={{ marginTop: 14 }}>
         <a className="more-link" href="#/results"><History size={16} />  <span>{L('Natijalar tarixi')}</span><ArrowRight size={16} /></a>

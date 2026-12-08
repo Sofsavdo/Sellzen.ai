@@ -304,37 +304,42 @@ function SceneView({ sc }: { sc: Scene }) {
   );
 }
 
+const GENRE: Record<Scene['genre'], string> = { 'Film lavhasi': L('Film lavhasi'), 'Podkast': L('Podkast'), 'Akademik ma‘ruza': L('Akademik ma‘ruza'), 'Hujjatli film': L('Hujjatli film') };
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1'] as const;
 export default function ShadowHub({ id }: { id?: string }) {
   const sc = scenes.find((s) => s.id === id);
-  const [lvl, setLvl] = useState<string>('all');
   if (sc) return <SceneView key={sc.id} sc={sc} />;
-  const shown = scenes.filter((s) => lvl === 'all' || s.level === lvl);
   return (
     <div>
       <div className="card">
         <span className="eyebrow"><Clapperboard size={15} />  {L('Eshit va takrorla')}</span>
-        <h2 style={{ margin: '4px 0' }}>{L('Senior Examiner studiyasi')}</h2>
+        <h2 style={{ margin: '4px 0' }}>{L('Shadowing')}</h2>
         <p className="evidence">{L('Darajangizga mos sahnadan boshlang. Ovoz saqlanmaydi.')}<FreeLeft course="shadow" /></p>
       </div>
-      <div className="lvl-tabs" role="tablist" aria-label={L('Daraja')}>
-        {['all', ...LEVELS].map((v) => <button key={v} role="tab" aria-selected={lvl === v} className={lvl === v ? 'on' : ''} onClick={() => setLvl(v)}>{v === 'all' ? L('Hammasi') : v}</button>)}
-      </div>
-      <div className="hw-grid">
-        {shown.map((s) => {
-          const p = progressOf(s.id);
-          return (
-            <a key={s.id} className="hw-card" href={`#/shadow/${s.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
-              <div className="hw-top"><span className="hw-ico"><Clapperboard size={22} /></span><span className={`lvl-tag ${s.level}`}>{s.level}</span></div>
-              <small className="hw-kind">{s.genre}</small>
-              <h3>{s.title}</h3>
-              <p className="evidence">{LEVEL_INFO[s.level].name} · {s.lines.length}  {L('gap')}</p>
-              <div className="bar"><i style={{ width: `${(p.steps.length / STEPS.length) * 100}%` }} /></div>
-              <span className="evidence">{p.steps.length}/{STEPS.length}  {L('bosqich')}</span>
-            </a>
-          );
-        })}
-      </div>
+      {/* Darajalar bo'yicha ketma-ket: A1 → C1 (egasi, 2026-12-08) */}
+      {LEVELS.map((lv) => {
+        const list = scenes.filter((s) => s.level === lv);
+        if (!list.length) return null;
+        return (
+          <section key={lv} className="shadow-level">
+            <div className="section-title"><h2><span className={`lvl-tag ${lv}`}>{lv}</span>  {LEVEL_INFO[lv].name}</h2></div>
+            <div className="hw-grid">
+              {list.map((s) => {
+                const p = progressOf(s.id);
+                return (
+                  <a key={s.id} className="hw-card" href={`#/shadow/${s.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
+                    <div className="hw-top"><span className="hw-ico"><Clapperboard size={22} /></span><span className="evidence">{p.steps.length}/{STEPS.length}  {L('bosqich')}</span></div>
+                    <small className="hw-kind">{GENRE[s.genre]}</small>
+                    <h3>{s.title}</h3>
+                    <p className="evidence">{s.lines.length}  {L('gap')}</p>
+                    <div className="bar"><i style={{ width: `${(p.steps.length / STEPS.length) * 100}%` }} /></div>
+                  </a>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
     </div>
   );
 }

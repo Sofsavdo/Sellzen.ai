@@ -57,8 +57,12 @@ export default function Profile() {
     const on = (t: 'exam' | 'grammar' | 'voice') => !!u[t] && u[t]! > now;
     const id = on('voice') && on('exam') && on('grammar') ? 'premium' : on('exam') && on('grammar') ? 'all' : on('exam') ? 'exam' : on('grammar') ? 'general' : null;
     const pl = SALE_PLANS.find((x) => x.id === id);
-    if (pl) { const until = Math.min(...pl.tracks.filter((t) => t !== 'mocks').map((t) => u[t]!)); return <span><b className="ok">{pl.title}</b> · {L('{0} gacha', [fmtDate(until)])}</span>; }
-    if (hasTrack(p, 'lang', now)) return <span><b className="ok">{LANG_PLAN.title}</b> · {L('{0} gacha', [fmtDate(u.lang!)])}</span>;
+    if (pl) {
+      // Faqat haqiqiy (kelajakdagi) muddatlar: bo'sh (null) yozuv 0 bo'lib «01.01.1970» chiqmasin
+      const ends = pl.tracks.filter((t) => t !== 'mocks').map((t) => u[t]).filter((x): x is number => typeof x === 'number' && x > now);
+      return <span><b className="ok">{pl.title}</b>{ends.length > 0 && <> · {L('{0} gacha', [fmtDate(Math.min(...ends))])}</>}</span>;
+    }
+    if (hasTrack(p, 'lang', now)) return <span><b className="ok">{LANG_PLAN.title}</b>{u.lang ? <> · {L('{0} gacha', [fmtDate(u.lang)])}</> : null}</span>;
     const demo = (['exam', 'grammar'] as const).filter((t) => p.plan[t]);
     return demo.length ? <span>{L('Demo: {0}', [demo.map((t) => TRACK_NAME[t]).join(', ')])} <small className="muted">{L('(faqat shu qurilmada)')}</small></span> : <span>{L('Bepul tarif')}</span>;
   })();
