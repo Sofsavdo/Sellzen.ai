@@ -87,21 +87,37 @@ export interface CompleteOpts { maxTokens?: number; timeoutMs?: number; fetchImp
 // keyingi modelda odatda javob bo'ladi, shuning uchun ham vaqtinchalik hisoblanadi.
 export const EMPTY_ANSWER = 520;
 const TRANSIENT = new Set([429, 500, 503, 504, 529, EMPTY_ANSWER]);
-export async function complete(cfg: AiConfig, system: string, user: string, opts: CompleteOpts = {}): Promise<string> {
-  const plan: AiConfig[] = [cfg, ...(cfg.fallbackModels ?? []).map((m) => ({ ...cfg, model: m })), ...(cfg.backup ? [cfg.backup] : [])];
+/** Kvotasi tugagan (429) model bir necha daqiqa oxirga suriladi: har so'rov avval ishlamaydigan modelga urilib vaqt yo'qotmasin. */
+const COOL_MS = 5 * 60_000;
+const cool = new Map<string, number>();
+const coolKey = (c: AiConfig): string => `${c.provider}|${c.model}|${c.key.slice(-6)}`;
+export const __resetAiCooldown = (): void => cool.clear();
+/** Hamma model «band» (503/529 — Google'da talab oshgan payt) bo'lsa — qisqa tanaffusdan keyin yana bir marta urinadi (zaxira modellari bor sozlamada; muvaffaqiyatsiz so'rov pullik emas). */
+const BUSY = new Set([503, 529]);
+export async function complete(cfg: AiConfig, system: string, user: string, opts: CompleteOpts & { retryBusyMs?: number } = {}): Promise<string> {
+  const now = Date.now();
+  const head = [cfg, ...(cfg.fallbackModels ?? []).map((m) => ({ ...cfg, model: m }))];
+  const isCold = (c: AiConfig): boolean => (cool.get(coolKey(c)) ?? 0) > now;
+  const plan: AiConfig[] = [...head.filter((c) => !isCold(c)), ...head.filter(isCold), ...(cfg.backup ? [cfg.backup] : [])];
   const perTry = plan.length > 1 ? Math.min(opts.timeoutMs ?? 20_000, opts.attemptTimeoutMs ?? 9_000) : opts.timeoutMs;
   let last: unknown;
-  for (let i = 0; i < plan.length; i++) {
-    try {
-      const text = await completeOnce(plan[i]!, system, user, { ...opts, timeoutMs: perTry });
-      if (i > 0) console.log(`[ai] zaxira ${plan[i]!.provider} ${plan[i]!.model} javob berdi (${i}-urinish) — o'quvchi xato ko'rmadi`);
-      return text;
-    } catch (e) {
-      last = e;
-      const toBackup = !!cfg.backup && i < plan.length - 1 && plan[plan.length - 1] === cfg.backup && e instanceof AiError && !!e.upstream;
-      if (!toBackup && (!(e instanceof AiError) || !e.upstream || !TRANSIENT.has(e.upstream))) throw e;
-      if (toBackup && !TRANSIENT.has((e as AiError).upstream!)) i = plan.length - 2; // asosiy provayderda kalit/mablag' xatosi — qolgan modellarini o'tkazib, zaxiraga
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < plan.length; i++) {
+      try {
+        const text = await completeOnce(plan[i]!, system, user, { ...opts, timeoutMs: perTry });
+        if (i > 0 || pass > 0) console.log(`[ai] zaxira ${plan[i]!.provider} ${plan[i]!.model} javob berdi (${pass ? 'retry, ' : ''}${i}-urinish) — o'quvchi xato ko'rmadi`);
+        return text;
+      } catch (e) {
+        last = e;
+        if (e instanceof AiError && e.upstream === 429) cool.set(coolKey(plan[i]!), Date.now() + COOL_MS);
+        const toBackup = !!cfg.backup && i < plan.length - 1 && plan[plan.length - 1] === cfg.backup && e instanceof AiError && !!e.upstream;
+        if (!toBackup && (!(e instanceof AiError) || !e.upstream || !TRANSIENT.has(e.upstream))) throw e;
+        if (toBackup && !TRANSIENT.has((e as AiError).upstream!)) i = plan.length - 2; // asosiy provayderda kalit/mablag' xatosi — qolgan modellarini o'tkazib, zaxiraga
+      }
     }
+    const wait = opts.retryBusyMs ?? 1500;
+    if (pass > 0 || wait <= 0 || plan.length < 2 || !(last instanceof AiError) || !BUSY.has(last.upstream ?? 0)) break;
+    await new Promise((res) => setTimeout(res, wait));
   }
   const e = last as AiError;
   if (e.upstream === EMPTY_ANSWER) throw e; // hamma model bo'sh/yaroqsiz javob berdi — 'band' emas, aniq sabab
