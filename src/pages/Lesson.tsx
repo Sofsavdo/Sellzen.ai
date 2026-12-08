@@ -25,6 +25,7 @@ import { PRing } from '../components/PRing';
 import { DailyLimit } from '../components/DailyLimit';
 import { requestUnlock } from '../lib/freeQuota';
 import { CEFR_HREF, currentCourse, rememberCourse } from '../lib/courseFrom';
+import { primeKeyboard, releaseKeyboard } from '../lib/keyboard';
 import { L } from '../i18n';
 import { T, useGeDict } from '../lang/courseDict';
 
@@ -96,7 +97,12 @@ export default function LessonPage({ id }: { id: string }) {
 
   const ORDER: Step[] = ['learn', 'practice', ...(lesson.skipSpeak ? [] : ['speak' as const]), ...(lesson.writing ? ['write' as const] : []), 'check', 'result'];
   /** Qadamga o'tish: faqat ochilgan qadamlar yoki navbatdagisi. */
-  const setStep = (s: Step) => { const i = ORDER.indexOf(s); setReached((r) => Math.max(r, i)); setStepState(s); };
+  // Klaviatura: keyingi ekranda yozish bo'lsa, tugma bosilishi ichida (sinxron) ochiladi — telefonda keyin chaqirilgan focus() klaviaturani ochmaydi (lib/keyboard.ts)
+  const kb = (it: { kind: string } | undefined | null): void => { if (it && it.kind === 'gap') primeKeyboard(); else releaseKeyboard(); };
+  const setStep = (s: Step) => {
+    const i = ORDER.indexOf(s); setReached((r) => Math.max(r, i)); setStepState(s);
+    if (s === 'write') primeKeyboard(); else if (s === 'check') kb(lesson.check[s === 'check' && step === 'result' ? 0 : cCur]); else if (s === 'practice') kb(lesson.practice[pQueue[0] ?? -1]); else releaseKeyboard();
+  };
   const submitCheck = () => {
     const r = scoreCheck(lesson.check, cAns);
     const now = Date.now();
@@ -134,6 +140,7 @@ export default function LessonPage({ id }: { id: string }) {
   };
   const nextPractice = () => {
     const r = advanceQueue(pQueue, !!pFb?.ok, pRetried);
+    kb(lesson.practice[r.queue[0] ?? -1]);
     setPQueue(r.queue); setPRetried(r.retried); setPVal(undefined); setPFb(null); setPTurn((t) => t + 1);
   };
   const revealCheck = (i: number) => {
@@ -255,7 +262,7 @@ export default function LessonPage({ id }: { id: string }) {
               <div key={cCur}>
                 <ItemView item={it} value={cAns[cCur]} revealed={!!cShown[cCur]} quiet onChange={(v) => setCAns((a) => { const n = [...a]; n[cCur] = v; return n; })} />
                 {!cShown[cCur] && <button className="btn primary block" disabled={relearn !== null || cAns[cCur] === undefined || (Array.isArray(cAns[cCur]) && !(cAns[cCur] as string[]).length) || (typeof cAns[cCur] === 'string' && !(cAns[cCur] as string).trim())} onClick={() => revealCheck(cCur)}>{L('Zarba berish')}</button>}
-                {cShown[cCur] && cFb !== null && relearn === null && <FeedbackSheet ok={cFb} n={cCur + 3} answer={correctAnswerText(it)} sentence={fullSentence(it)} explain={T(it.explainUz)} onNext={() => { setCFb(null); if (cCur + 1 >= lesson.check.length) submitCheck(); else setCCur(cCur + 1); }} />}
+                {cShown[cCur] && cFb !== null && relearn === null && <FeedbackSheet ok={cFb} n={cCur + 3} answer={correctAnswerText(it)} sentence={fullSentence(it)} explain={T(it.explainUz)} onNext={() => { setCFb(null); if (cCur + 1 >= lesson.check.length) { releaseKeyboard(); submitCheck(); } else { kb(lesson.check[cCur + 1]); setCCur(cCur + 1); } }} />}
               </div>
             );
           })()}

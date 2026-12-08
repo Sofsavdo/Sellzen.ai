@@ -9,6 +9,7 @@ import { checkFix, dueMistakes, load, openMistakes, recordReview, RESOLVE_AFTER,
 import { recordAnswer, logErrors } from '../lib/adaptive/store';
 import { addXp } from '../lib/store';
 import { Illo } from '../components/Illo';
+import { focusField } from '../lib/keyboard';
 import { L } from '../i18n';
 
 const SOURCE_UZ: Record<Mistake['source'], string> = { lesson: L('Dars'), grammar: 'Grammar', writing: L('Yozish'), coach: L('Sellzen') };
@@ -26,7 +27,7 @@ function Card({ m, onDone }: { m: Mistake; onDone: (correct: boolean) => void })
       <div>
         <p>{L('Bu gapni to‘g‘rilab yozing:')}</p>
         <p><span className="bad" style={{ fontSize: 18 }}>«{r.wrong}»</span></p>
-        <input type="text" value={text} disabled={shown !== null} placeholder={L('To‘g‘ri variantni yozing')} onChange={(e) => setText(e.target.value)} style={{ width: '100%' }} />
+        <input ref={(el) => { if (el && !el.dataset.f) { el.dataset.f = '1'; focusField(el); } }} type="text" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done" value={text} disabled={shown !== null} placeholder={L('To‘g‘ri variantni yozing')} onChange={(e) => setText(e.target.value)} style={{ width: '100%' }} />
         {shown === null && <button className="btn primary" style={{ marginTop: 8 }} disabled={!text.trim()} onClick={() => finish(checkFix(r, text))}>{L('Tekshirish')}</button>}
         {shown !== null && <p style={{ marginTop: 8 }}>{shown ? <span className="ok"><CheckCircle2 size={16} />  {L('To‘g‘ri!')}</span> : <span className="bad"><XCircle size={16} />  {L('Hali emas.')}</span>}  {L('To‘g‘risi:')} <b>«{r.right}»</b>. <span className="muted">{r.whyUz}</span></p>}
       </div>

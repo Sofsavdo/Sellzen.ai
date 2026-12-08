@@ -1,3 +1,4 @@
+import { focusField } from '../lib/keyboard';
 import { CheckCircle2, RotateCcw, Volume2, XCircle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Item } from '../content/lessons/types';
@@ -60,7 +61,7 @@ export function ItemView({ item, value, onChange, revealed, quiet = false }: { i
 /** Bo'sh joyni to'ldirish: savol chiqishi bilan klaviatura o'zi ochiladi (telefonda «klaviatura chiqmayapti» shikoyati), avtotuzatish va bosh harf o'chiq. */
 export function GapInput({ value, revealed, onChange }: { value: string; revealed: boolean; onChange: (v: string) => void }) {
   const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (!revealed) { try { ref.current?.focus({ preventScroll: true }); } catch { /* fokus bo'lmasa — o'quvchi maydonni bosadi */ } } }, [revealed]);
+  useEffect(() => { if (!revealed) focusField(ref.current); }, [revealed]);
   return <input ref={ref} type="text" className="gap-input" inputMode="text" enterKeyHint="done" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} disabled={revealed} value={value} placeholder={L('Javobni yozing')} aria-label={L('Javobni yozing')} onChange={(e) => onChange(e.target.value)} />;
 }
 

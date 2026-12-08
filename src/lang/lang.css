@@ -85,14 +85,14 @@
 .jamo-key:disabled { opacity: .4; }
 
 /* Fikr paneli */
-.fb { position: fixed; left: 0; right: 0; bottom: 0; z-index: 70; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); display: grid; gap: 8px; justify-items: center; text-align: center; box-shadow: 0 -14px 34px -18px rgba(20,22,43,.35); }
-.fb.ok { background: var(--green-50); } .fb.bad { background: var(--coral-50); }
-.fb-head { display: flex; gap: 6px; align-items: center; font: 700 18px var(--body); }
-.fb-ans { font: 700 30px var(--display); }
-.fb-card { color: var(--ink-2); }
-.fb-ko { font: 700 20px var(--display); color: var(--ink); }
-.fb .btn { min-width: 220px; margin-top: 8px; }
-.fb-card { line-height: 1.5; }
+.player .fb { position: fixed; left: 0; right: 0; bottom: 0; z-index: 70; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); display: grid; gap: 8px; justify-items: center; text-align: center; box-shadow: 0 -14px 34px -18px rgba(20,22,43,.35); }
+.player .fb.ok { background: var(--green-50); } .player .fb.bad { background: var(--coral-50); }
+.player .fb-head { display: flex; gap: 6px; align-items: center; font: 700 18px var(--body); }
+.player .fb-ans { font: 700 30px var(--display); }
+.player .fb-card { color: var(--ink-2); }
+.player .fb-ko { font: 700 20px var(--display); color: var(--ink); }
+.player .fb .btn { min-width: 220px; margin-top: 8px; }
+.player .fb-card { line-height: 1.5; }
 
 .lang-done, .lang-between { text-align: center; display: grid; gap: 12px; justify-items: center; max-width: 560px; margin: 16px auto 0; }
 .done-ring { width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; font: 800 30px var(--display); border: 8px solid var(--line); }
@@ -206,7 +206,7 @@
 .ann-say { all: unset; cursor: pointer; border-bottom: 1.5px dotted var(--brand); }
 .ann-say:hover, .ann-say:focus-visible { background: var(--brand-50); }
 .d-ko .speak-btn.ref-play { margin-left: 8px; vertical-align: middle; }
-.fb-card .speak-btn.ref-play { margin-left: 6px; vertical-align: middle; }
+.player .fb-card .speak-btn.ref-play { margin-left: 6px; vertical-align: middle; }
 .lang-part .small { font-size: 13px; }
 
 /* Lotin yozuvi kiritish (nemis) */

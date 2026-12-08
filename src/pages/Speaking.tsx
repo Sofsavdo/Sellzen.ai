@@ -19,6 +19,7 @@ import type { Reaction } from '../content/roasts';
 import { detectSlip } from '../lib/roast';
 import { saveResult } from '../lib/storage';
 import { addXp, personaLevel, useProfile } from '../lib/store';
+import { focusField } from '../lib/keyboard';
 import { L } from '../i18n';
 
 type Stage = 'intro' | 'live' | 'report';
@@ -329,7 +330,7 @@ export default function Speaking() {
 
           {status === 'listening' && textMode && (
             <div style={{ width: '100%', maxWidth: 720 }}>
-              <textarea className="essay" style={{ minHeight: 110 }} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={L('Javobingizni inglizcha yozing…')} />
+              <textarea ref={(el) => { if (el && !el.dataset.f) { el.dataset.f = '1'; focusField(el); } }} className="essay" style={{ minHeight: 110 }} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={L('Javobingizni inglizcha yozing…')} />
               <div className="row" style={{ marginTop: 10, justifyContent: 'center' }}><button className="btn primary" disabled={!typed.trim()} onClick={submitText}>{L('Yuborish')}</button></div>
             </div>
           )}

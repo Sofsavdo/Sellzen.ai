@@ -1,7 +1,8 @@
 import type { Mood } from '../components/Mascot';
 import { hasTrack } from '../lib/entitlement';
 import { ArrowRight, CheckCircle2, CircleAlert, Lightbulb, Sparkles, Target } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { focusField, primeKeyboard, releaseKeyboard } from '../lib/keyboard';
 import { DailyLimit } from '../components/DailyLimit';
 import { FREE_INFO } from '../config';
 import { usesWindow } from '../lib/freeRules';
@@ -67,6 +68,7 @@ function Feedback({ e, r, answer }: { e: Exercise; r: Result; answer: string }) 
 export default function Practice() {
   const p = useProfile();
   const unlocked = hasTrack(p, 'grammar');
+  const area = useRef<HTMLTextAreaElement>(null);
   const [level, setLevel] = useState<Cefr>(p.level ?? 'B1');
   const [kind, setKind] = useState<Kind | 'mix'>('mix');
   const [queue, setQueue] = useState<Exercise[] | null>(null);
@@ -80,6 +82,8 @@ export default function Practice() {
   useEffect(() => { if (lockedNow) window.scrollTo({ top: 0, behavior: 'smooth' }); }, [lockedNow]); // limit kartasi ko'rinib qolsin
 
   const cur = queue?.[i];
+  // Yangi topshiriq chiqqanda (yoki javob tozalanganda) yozish maydoniga fokus — klaviatura o'zi ochiladi
+  useEffect(() => { if (cur && cur.kind !== 'build' && !res) focusField(area.current); }, [cur, res]);
   const bank = useMemo(() => (cur?.kind === 'build' ? shuffle([...cur.model.replace(/[.?!]$/, '').split(' '), ...(cur.extra ?? [])].map((w, k) => ({ w, k }))) : []), [cur]);
 
   const start = () => {
@@ -91,7 +95,9 @@ export default function Practice() {
     const fresh = shuffle(pool.filter((x) => !srs[`p${x.id}`]));
     const rest = shuffle(pool.filter((x) => srs[`p${x.id}`] && srs[`p${x.id}`].box > 0));
     const picked2 = [...due, ...fresh, ...rest].slice(0, SIZE);
-    setQueue(kind === 'mix' ? shuffle(picked2) : picked2);
+    const q0 = kind === 'mix' ? shuffle(picked2) : picked2;
+    setQueue(q0);
+    if (q0[0]?.kind === 'build') releaseKeyboard(); else primeKeyboard();
     setI(0); setText(''); setPicked([]); setRes(null); setLog([]); setXp(0); setLockedNow(false);
   };
 
@@ -118,6 +124,7 @@ export default function Practice() {
       setI(queue.length); return;
     }
     if (!unlocked && freeUsed() >= FREE_PER_WINDOW) { setQueue(null); setLockedNow(true); return; }
+    if (queue[i + 1]!.kind === 'build') releaseKeyboard(); else primeKeyboard();
     setI(i + 1); setText(''); setPicked([]); setRes(null);
   };
 
@@ -197,7 +204,7 @@ export default function Practice() {
           </>
         )}
         {showText && (
-          <textarea className="answer" rows={cur!.kind === 'use' || cur!.kind === 'upgrade' ? 3 : 2} value={text} disabled={!!res} placeholder={L('Javobingizni inglizcha yozing...')} onChange={(e) => setText(e.target.value)}
+          <textarea ref={area} className="answer" rows={cur!.kind === 'use' || cur!.kind === 'upgrade' ? 3 : 2} value={text} disabled={!!res} placeholder={L('Javobingizni inglizcha yozing...')} onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!res) submit(); } }} />
         )}
         {!res ? <button className="btn primary" disabled={cur!.kind === 'build' ? picked.length === 0 : !text.trim()} onClick={submit}>{L('Tekshirish')}</button> : <button className="btn primary" onClick={next}>{i + 1 >= queue.length ? L('Natijani ko‘rish') : 'Keyingisi'} <ArrowRight size={16} /></button>}
