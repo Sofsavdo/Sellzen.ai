@@ -76,3 +76,14 @@ export function applyUnlock(state: FreeState, course: Course, lessonId: string, 
 }
 /** Do'st krediti bilan joriy oynani erta tugatish (keyingi dars yangi oyna ochadi). */
 export const applyReset = (state: FreeState, course: Course, now: number): FreeState => ({ ...state, resets: { ...state.resets, [course]: [...(state.resets?.[course] ?? []), now] } });
+
+/** Oddiy foydalanish oynasi (qurilmadagi limitlar: mashq va h.k.): `uses` — foydalanish paytlari. Oyna birinchi foydalanishdan boshlanadi va hours soat davom etadi;
+ *  oyna tugagach eski foydalanishlar hisobga olinmaydi (limit to'planmaydi). */
+export function usesWindow(uses: number[], now: number, limit: number, hours: number): { used: number; left: number; resetAt: number | null; fresh: number[] } {
+  const W = Math.max(1, hours) * 3600_000;
+  const sorted = [...uses].sort((a, b) => a - b);
+  const start = sorted[0];
+  if (start === undefined || now >= start + W) return { used: 0, left: limit, resetAt: null, fresh: [] };
+  const left = Math.max(0, limit - sorted.length);
+  return { used: sorted.length, left, resetAt: left === 0 ? start + W : null, fresh: sorted };
+}

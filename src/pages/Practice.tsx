@@ -2,7 +2,9 @@ import type { Mood } from '../components/Mascot';
 import { hasTrack } from '../lib/entitlement';
 import { ArrowRight, CheckCircle2, CircleAlert, Lightbulb, Sparkles, Target } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { LockCard } from '../components/Gate';
+import { DailyLimit } from '../components/DailyLimit';
+import { FREE_INFO } from '../config';
+import { usesWindow } from '../lib/freeRules';
 import { exercises, type Exercise, type Kind } from '../content/practice';
 import { CEFR, LEVEL_INFO, fits, type Cefr } from '../lib/levels';
 import { check, xpFor, type DiffOp, type Result } from '../lib/practice';
@@ -23,11 +25,13 @@ const KINDS: { id: Kind | 'mix'; label: string; hint: string }[] = [
 ];
 const KIND_NAME: Record<Kind, string> = { translate: L('Tarjima'), fix: L('Xatoni toping'), use: L('O‘z gapingiz'), upgrade: L('Kuchaytiring'), build: L('So‘z tartibi') };
 const SIZE = 8;
-const FREE_PER_DAY = 5;
+const FREE_PER_WINDOW = 5; // har bepul oynada (standart 5 soat) mashqlar soni
 
-const dayKey = () => new Date().toISOString().slice(0, 10);
-function freeUsed(): number { try { const j = JSON.parse(localStorage.getItem('bandly.practice.free') ?? '{}') as { d?: string; n?: number }; return j.d === dayKey() ? j.n ?? 0 : 0; } catch { return 0; } }
-function useFree(): void { try { localStorage.setItem('bandly.practice.free', JSON.stringify({ d: dayKey(), n: freeUsed() + 1 })); } catch { /* saqlash yo'q */ } }
+const FREE_KEY = 'bandly.practice.free.v2';
+const readUses = (): number[] => { try { const a = JSON.parse(localStorage.getItem(FREE_KEY) ?? '[]') as unknown; return Array.isArray(a) ? a.filter((x): x is number => typeof x === 'number') : []; } catch { return []; } };
+const freeWin = () => usesWindow(readUses(), Date.now(), FREE_PER_WINDOW, FREE_INFO.windowHours);
+function freeUsed(): number { return freeWin().used; }
+function useFree(): void { try { localStorage.setItem(FREE_KEY, JSON.stringify([...freeWin().fresh, Date.now()])); } catch { /* saqlash yo'q */ } }
 
 function Diff({ ops }: { ops: DiffOp[] }) {
   return (
@@ -78,7 +82,7 @@ export default function Practice() {
   const bank = useMemo(() => (cur?.kind === 'build' ? shuffle([...cur.model.replace(/[.?!]$/, '').split(' '), ...(cur.extra ?? [])].map((w, k) => ({ w, k }))) : []), [cur]);
 
   const start = () => {
-    if (!unlocked && freeUsed() >= FREE_PER_DAY) { setLockedNow(true); return; }
+    if (!unlocked && freeUsed() >= FREE_PER_WINDOW) { setLockedNow(true); return; }
     const pool = exercises.filter((x) => (kind === 'mix' || x.kind === kind) && fits(x.level, level, 0, 0));
     // Avval xato qilinganlar, keyin yangilari, keyin o'zlashtirilganlar
     const srs = getProfile().srs;
@@ -112,7 +116,7 @@ export default function Practice() {
       if (good === queue.length) addXp(15);
       setI(queue.length); return;
     }
-    if (!unlocked && freeUsed() >= FREE_PER_DAY) { setQueue(null); setLockedNow(true); return; }
+    if (!unlocked && freeUsed() >= FREE_PER_WINDOW) { setQueue(null); setLockedNow(true); return; }
     setI(i + 1); setText(''); setPicked([]); setRes(null);
   };
 
@@ -133,10 +137,10 @@ export default function Practice() {
           </div>
           <div className="row" style={{ marginTop: 16 }}>
             <button className="btn primary lg" onClick={start}>{L('Boshlash ({0} ta)', [SIZE])} <ArrowRight size={18} /></button>
-            {!unlocked && <span className="evidence">{L('Bugun bepul: {0} ta mashq. Starter tarifida cheksiz.', [Math.max(0, FREE_PER_DAY - freeUsed())])}</span>}
+            {!unlocked && <span className="evidence">{L('Bepul: {0} ta mashq', [Math.max(0, FREE_PER_WINDOW - freeUsed())])}</span>}
           </div>
         </div>
-        {lockedNow && <LockCard track="grammar" reason={L('Bugungi bepul mashqlar tugadi. Starter tarifida cheklovsiz davom eting.')} />}
+        {lockedNow && <DailyLimit course="ge" resetAt={freeWin().resetAt ?? Date.now() + FREE_INFO.windowHours * 3600_000} back="#/practice" friend={false} title={L('Bepul mashqlar vaqtincha tugadi')} />}
       </div>
     );
   }
