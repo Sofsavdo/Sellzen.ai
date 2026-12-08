@@ -1,16 +1,15 @@
 import { Rich } from '../components/Accent';
-import { ArrowLeft, CheckCircle2, Circle, Clapperboard, Ear, Headphones, Mic, PenLine, Play, Repeat, RotateCcw, SkipBack, SkipForward, Square, Subtitles, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Circle, Clapperboard, Ear, Headphones, Mic, PenLine, Pause, Play, Repeat, SkipBack, SkipForward, Square, Subtitles, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { scenes, type Scene } from '../content/scenes';
 import { vocab } from '../content/vocab';
 import { LEVEL_INFO } from '../lib/levels';
 import { playClip, stopClip } from '../lib/clips';
 import { SpeechError, listenTurn, say, sttSupported, type Signal } from '../lib/speech';
-import { accuracy, cloze, coverage, sameWord, verdict, type Accuracy } from '../lib/shadow';
+import { accuracy, cloze, coverage, sameWord, verdict, wordsRead, type Accuracy } from '../lib/shadow';
 import { markStep, progressOf, type StepId } from '../lib/shadowStore';
 import { addXp, markDone, recordReview, useProfile } from '../lib/store';
 import { saveResult } from '../lib/storage';
-import { Mascot } from '../components/Mascot';
 import { DailyLimit, FreeLeft } from '../components/DailyLimit';
 import { requestUnlock } from '../lib/freeQuota';
 import { L } from '../i18n';
@@ -24,14 +23,20 @@ const STEPS: { id: StepId; label: string; icon: LucideIcon; tip: string }[] = [
   { id: 'retell', label: L('Qayta aytish'), icon: Mic, tip: L('Sahnani o‘z so‘zlaringiz bilan 2–3 gapda gapirib bering. Matnni ko‘rmasdan, asosiy g‘oyalarni eslang.') },
 ];
 
+/** Sahna gapi → so'zlovchi (gap matnlari sahnalar bo'yicha takrorlanmaydi) */
+const SPEAKER = new Map(scenes.flatMap((sc) => sc.lines.map((l) => [l.text, l.sp] as const)));
+
 /** Gap audiosini chaladi (tayyor neyron ovoz; bo'lmasa brauzer ovozi). */
 function usePlayer() {
   const sig = useRef<Signal>({ cancelled: false });
   const [active, setActive] = useState<number | null>(null);
-  const stop = () => { sig.current.cancelled = true; stopClip(); setActive(null); };
+  const [progress, setProgress] = useState(0);
+  const stop = () => { sig.current.cancelled = true; stopClip(); setActive(null); setProgress(0); };
   useEffect(() => () => { sig.current.cancelled = true; stopClip(); }, []);
   const line = async (text: string, rate = 1) => {
-    if (!(await playClip(text, sig.current, rate))) await say(text, sig.current);
+    setProgress(0);
+    // Sahna gapi o'z so'zlovchisining ovozida (A / B); iboralar — umumiy diktor
+    if (!(await playClip(text, sig.current, rate, { sp: SPEAKER.get(text), onProgress: setProgress }))) await say(text, sig.current);
   };
   const all = async (texts: string[], rate: number, pause = 450, from = 0) => {
     stop(); sig.current = { cancelled: false };
@@ -44,7 +49,7 @@ function usePlayer() {
     setActive(null);
   };
   const one = async (text: string, rate = 1, idx?: number) => { stop(); sig.current = { cancelled: false }; if (idx !== undefined) setActive(idx); await line(text, rate); setActive(null); };
-  return { active, all, one, stop, signal: sig };
+  return { active, progress, all, one, stop, signal: sig };
 }
 
 function DiffView({ a }: { a: Accuracy }) {
@@ -57,6 +62,7 @@ function Result({ pct, extra }: { pct: number; extra?: string }) {
 }
 
 // ------------------ Bosqichlar ------------------
+const RATES = [0.6, 0.75, 1, 1.25, 1.5];
 function Watch({ sc, onDone }: { sc: Scene; onDone: () => void }) {
   const pl = usePlayer();
   const [rate, setRate] = useState(1);
@@ -68,36 +74,44 @@ function Watch({ sc, onDone }: { sc: Scene; onDone: () => void }) {
   const playing = pl.active !== null;
   useEffect(() => { if (pl.active !== null) setCur(pl.active); }, [pl.active]);
   // Ovoz bilan birga joriy gap ko'rinishda qoladi (uzun sahnalarda ham)
-  useEffect(() => { box.current?.querySelector('.subline.now')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [pl.active]);
+  useEffect(() => { box.current?.querySelector('.bub.now')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [pl.active]);
   const playFrom = (from: number) => { void (async () => { do { await pl.all(texts, rate, 450, from); from = 0; } while (loop && !pl.signal.current.cancelled); onDone(); })(); };
   const go = (d: number) => { const n = Math.min(texts.length - 1, Math.max(0, cur + d)); setCur(n); void pl.one(texts[n]!, rate, n); };
+  const nextRate = () => setRate(RATES[(RATES.indexOf(rate) + 1) % RATES.length]!);
   return (
-    <div className="card">
-      <div className="row">
+    <div className="card watch">
+      <div className="convo" ref={box}>
+        {sc.lines.map((l, i) => {
+          const now = pl.active === i;
+          const words = l.text.split(' ');
+          const read = now ? wordsRead(words, pl.progress) : 0;
+          return (
+            <button key={i} className={`bub ${l.sp === 'A' ? 'a' : 'b'} ${now ? 'now' : ''} ${!now && cur === i ? 'sel' : ''}`} onClick={() => { setCur(i); void pl.one(l.text, rate, i); }}>
+              <small>{l.sp === 'A' ? sc.names.A : sc.names.B}</small>
+              {sub
+                ? <span className="bt">{now ? words.map((w, k) => <span key={k} className={k < read ? 'w on' : 'w'}>{w} </span>) : l.text}</span>
+                : <span className="bt hid">• • •</span>}
+            </button>
+          );
+        })}
+      </div>
+      <div className="phrases">
+        <h4>{L('Muhim iboralar')}</h4>
+        <div className="row">{sc.phrases.map((p) => (
+          <button key={p.phrase} className="chip-up" title={`${p.uz}: ${p.example}`} onClick={() => { const w = vocab.find((x) => x.word === p.phrase); if (w) recordReview(w.id, false); void pl.one(p.phrase); }}>{p.phrase} <small>· {p.uz}</small></button>
+        ))}</div>
+      </div>
+      <div className="ctrl" role="group" aria-label={L('Tinglash')}>
+        <button className="ci" onClick={() => go(-1)} disabled={cur === 0} aria-label={L('Oldingi gap')}><SkipBack size={18} /></button>
         {playing
-          ? <button className="btn primary" onClick={pl.stop}><Square size={14} />  {L('To‘xtatish')}</button>
-          : <button className="btn primary" onClick={() => playFrom(cur)}><Play size={16} />  {cur > 0 ? L('Davom ettirish') : L('Hammasini tinglash')}</button>}
-        <button className="btn" onClick={() => go(-1)} disabled={cur === 0} aria-label={L('Oldingi gap')}><SkipBack size={14} /></button>
-        <button className="btn" onClick={() => go(0)} aria-label={L('Shu gapni qayta')}><RotateCcw size={14} /></button>
-        <button className="btn" onClick={() => go(1)} disabled={cur >= texts.length - 1} aria-label={L('Keyingi gap')}><SkipForward size={14} /></button>
-        <button className={`btn ${loop ? 'primary' : ''}`} onClick={() => setLoop(!loop)} aria-pressed={loop}><Repeat size={14} />  {L('Takrorlash')}</button>
-        <span className="price-tabs">{[0.6, 0.75, 1, 1.25, 1.5].map((r) => <button key={r} className={rate === r ? 'on' : ''} onClick={() => setRate(r)}>{r}x</button>)}</span>
-        <label className="evidence"><input type="checkbox" checked={sub} onChange={(e) => setSub(e.target.checked)} />  {L('Subtitr')}</label>
+          ? <button className="ci big" onClick={pl.stop} aria-label={L('Pauza')}><Pause size={22} /></button>
+          : <button className="ci big" onClick={() => playFrom(cur)} aria-label={cur > 0 ? L('Davom ettirish') : L('Hammasini tinglash')}><Play size={22} /></button>}
+        <button className="ci" onClick={() => go(1)} disabled={cur >= texts.length - 1} aria-label={L('Keyingi gap')}><SkipForward size={18} /></button>
+        <span className="cnt">{cur + 1}/{texts.length}</span>
+        <button className="ci txt" onClick={nextRate} aria-label={L('Tezlik')}>{rate}x</button>
+        <button className={`ci ${loop ? 'on' : ''}`} onClick={() => setLoop(!loop)} aria-pressed={loop} aria-label={L('Takrorlash')}><Repeat size={18} /></button>
+        <button className={`ci ${sub ? 'on' : ''}`} onClick={() => setSub(!sub)} aria-pressed={sub} aria-label={L('Subtitr')}><Subtitles size={18} /></button>
       </div>
-      <p className="evidence">{L('{0}/{1} gap', [cur + 1, texts.length])}</p>
-      <div className="subs" ref={box}>
-        {sc.lines.map((l, i) => (
-          <button key={i} className={`subline ${pl.active === i ? 'now' : ''}`} onClick={() => { setCur(i); void pl.one(l.text, rate, i); }}>
-            <b>{l.sp === 'A' ? sc.names.A : sc.names.B}</b>
-            <span>{sub ? l.text : '• • •'}</span>
-          </button>
-        ))}
-      </div>
-      <h4>{L('Muhim iboralar')}</h4>
-      <div className="row">{sc.phrases.map((p) => (
-        <button key={p.phrase} className="chip-up" title={`${p.uz}: ${p.example}`} onClick={() => { const w = vocab.find((x) => x.word === p.phrase); if (w) recordReview(w.id, false); void pl.one(p.phrase); }}>{p.phrase} <small>· {p.uz}</small></button>
-      ))}</div>
-      <p className="evidence">{L('Gapni bosing — qayta eshittiriladi.')}</p>
     </div>
   );
 }
@@ -269,15 +283,12 @@ function SceneView({ sc }: { sc: Scene }) {
   return (
     <div>
       <a className="evidence" href="#/shadow"><ArrowLeft size={14} style={{ verticalAlign: -2 }} />  {L('Barcha sahnalar')}</a>
-      <div className="card">
-        <div className="row"><span className="pill">{sc.genre}</span><span className={`lvl-tag ${sc.level}`}>{sc.level}</span></div>
-        <h2 style={{ margin: '6px 0' }}>{sc.title}</h2>
-        <p className="evidence">{sc.about}</p>
-        <div className="exam-brief"><Mascot mood="think" size={64} /><div><b>{L('Senior Examiner:')}</b> <span>{sc.brief}</span></div></div>
-        <div className="tabs" role="tablist" aria-label={L('Shadowing bosqichlari')} style={{ marginTop: 12 }}>
-          {STEPS.map((s, k) => <button key={s.id} role="tab" aria-selected={step === s.id} className={`btn ${step === s.id ? 'primary' : ''}`} onClick={() => setStep(s.id)}>{prog.steps.includes(s.id) ? <CheckCircle2 size={14} /> : <s.icon size={14} />}{k + 1}. {s.label}{prog.best[s.id as 'quiz'] !== undefined ? ` · ${prog.best[s.id as 'quiz']}%` : ''}</button>)}
+      <div className="scene-head">
+        <div className="row"><h2>{sc.title}</h2><span className={`lvl-tag ${sc.level}`}>{sc.level}</span></div>
+        <div className="steps" role="tablist" aria-label={L('Shadowing bosqichlari')}>
+          {STEPS.map((s, k) => <button key={s.id} role="tab" aria-selected={step === s.id} className={`stp ${step === s.id ? 'on' : ''} ${prog.steps.includes(s.id) ? 'ok' : ''}`} onClick={() => setStep(s.id)}>{prog.steps.includes(s.id) ? <CheckCircle2 size={14} /> : <s.icon size={14} />}<span>{k + 1}. {s.label}</span></button>)}
         </div>
-        <p className="evidence"><b>{S.label}.</b> {S.tip}</p>
+        <p className="evidence">{S.tip}</p>
       </div>
       {step === 'watch' && <Watch sc={sc} onDone={() => done('watch')} />}
       {step === 'quiz' && <Quiz sc={sc} onDone={(p) => done('quiz', p)} />}
@@ -289,7 +300,7 @@ function SceneView({ sc }: { sc: Scene }) {
   );
 }
 
-const LEVELS = ['A2', 'B1', 'B2', 'C1'] as const;
+const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1'] as const;
 export default function ShadowHub({ id }: { id?: string }) {
   const sc = scenes.find((s) => s.id === id);
   const [lvl, setLvl] = useState<string>('all');

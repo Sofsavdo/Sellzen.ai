@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { scenes } from '../content/scenes';
 import { vocab } from '../content/vocab';
-import { accuracy, cloze, coverage, sameWord, verdict } from './shadow';
+import { accuracy, cloze, coverage, sameWord, verdict, wordsRead } from './shadow';
 
 // ---- Sahna kontenti yaxlitligi ----
-assert.equal(scenes.length, 10);
+assert.equal(scenes.length, 17);
 const allLines = scenes.flatMap((s) => s.lines.map((l) => l.text));
 assert.equal(new Set(allLines).size, allLines.length, 'gaplar noyob (audio kaliti matn bo‘yicha)');
 for (const s of scenes) {
@@ -22,10 +22,10 @@ for (const s of scenes) {
   assert.ok(s.retell.model.split(/\s+/).length < wc, `${s.id}: retell qisqa bo‘lishi kerak`);
 }
 // Har daraja kamida bitta sahna, janrlar xilma-xil
-for (const lv of ['A2', 'B1', 'B2', 'C1']) assert.ok(scenes.some((s) => s.level === lv), lv);
+for (const lv of ['A1', 'A2', 'B1', 'B2', 'C1']) assert.ok(scenes.some((s) => s.level === lv), lv);
 assert.ok(new Set(scenes.map((s) => s.genre)).size >= 4);
 // Lavha iboralari lug'atga qo'shilgan va noyob
-assert.equal(vocab.filter((w) => w.topic === 'Lavha iboralari').length, 30);
+assert.equal(vocab.filter((w) => w.topic === 'Lavha iboralari').length, 51);
 assert.equal(new Set(vocab.map((w) => w.id)).size, vocab.length);
 
 // ---- Aniqlik ----
@@ -52,4 +52,10 @@ assert.equal(sameWord('Flight!', 'flight'), true); assert.equal(sameWord('flight
 const pts = scenes[0].retell.points;
 assert.equal(coverage('He flies to London and asks for a window seat.', pts).pct, 40);
 assert.equal(coverage('I like football', pts).pct, 0);
+// So'zlar ovoz bilan birga ochiladi
+const W = ['Good', 'morning.', 'Where', 'are', 'you', 'flying', 'today?'];
+assert.equal(wordsRead(W, 0), 0);
+assert.equal(wordsRead(W, 1), 7);
+assert.ok(wordsRead(W, 0.5) > 0 && wordsRead(W, 0.5) < 7);
+assert.ok(wordsRead(W, 0.3) <= wordsRead(W, 0.6));
 console.log('shadow.test: OK');
