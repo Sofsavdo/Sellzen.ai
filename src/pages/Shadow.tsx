@@ -1,5 +1,5 @@
 import { Rich } from '../components/Accent';
-import { ArrowLeft, CheckCircle2, Circle, Clapperboard, Ear, Headphones, Mic, PenLine, Play, Repeat, Square, Subtitles, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Circle, Clapperboard, Ear, Headphones, Mic, PenLine, Play, Repeat, RotateCcw, SkipBack, SkipForward, Square, Subtitles, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { scenes, type Scene } from '../content/scenes';
 import { vocab } from '../content/vocab';
@@ -33,9 +33,9 @@ function usePlayer() {
   const line = async (text: string, rate = 1) => {
     if (!(await playClip(text, sig.current, rate))) await say(text, sig.current);
   };
-  const all = async (texts: string[], rate: number, pause = 450) => {
+  const all = async (texts: string[], rate: number, pause = 450, from = 0) => {
     stop(); sig.current = { cancelled: false };
-    for (let i = 0; i < texts.length; i++) {
+    for (let i = from; i < texts.length; i++) {
       if (sig.current.cancelled) return;
       setActive(i); await line(texts[i], rate);
       if (sig.current.cancelled) return;
@@ -61,18 +61,33 @@ function Watch({ sc, onDone }: { sc: Scene; onDone: () => void }) {
   const pl = usePlayer();
   const [rate, setRate] = useState(1);
   const [sub, setSub] = useState(true);
+  const [loop, setLoop] = useState(false);
+  const [cur, setCur] = useState(0);
   const texts = sc.lines.map((l) => l.text);
+  const box = useRef<HTMLDivElement>(null);
+  const playing = pl.active !== null;
+  useEffect(() => { if (pl.active !== null) setCur(pl.active); }, [pl.active]);
+  // Ovoz bilan birga joriy gap ko'rinishda qoladi (uzun sahnalarda ham)
+  useEffect(() => { box.current?.querySelector('.subline.now')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [pl.active]);
+  const playFrom = (from: number) => { void (async () => { do { await pl.all(texts, rate, 450, from); from = 0; } while (loop && !pl.signal.current.cancelled); onDone(); })(); };
+  const go = (d: number) => { const n = Math.min(texts.length - 1, Math.max(0, cur + d)); setCur(n); void pl.one(texts[n]!, rate, n); };
   return (
     <div className="card">
       <div className="row">
-        <button className="btn primary" onClick={() => { void pl.all(texts, rate).then(onDone); }}><Play size={16} />  {L('Hammasini tinglash')}</button>
-        <button className="btn" onClick={pl.stop}><Square size={14} />  {L('To‘xtatish')}</button>
-        <span className="price-tabs">{[1, 0.75, 0.6].map((r) => <button key={r} className={rate === r ? 'on' : ''} onClick={() => setRate(r)}>{r}x</button>)}</span>
+        {playing
+          ? <button className="btn primary" onClick={pl.stop}><Square size={14} />  {L('To‘xtatish')}</button>
+          : <button className="btn primary" onClick={() => playFrom(cur)}><Play size={16} />  {cur > 0 ? L('Davom ettirish') : L('Hammasini tinglash')}</button>}
+        <button className="btn" onClick={() => go(-1)} disabled={cur === 0} aria-label={L('Oldingi gap')}><SkipBack size={14} /></button>
+        <button className="btn" onClick={() => go(0)} aria-label={L('Shu gapni qayta')}><RotateCcw size={14} /></button>
+        <button className="btn" onClick={() => go(1)} disabled={cur >= texts.length - 1} aria-label={L('Keyingi gap')}><SkipForward size={14} /></button>
+        <button className={`btn ${loop ? 'primary' : ''}`} onClick={() => setLoop(!loop)} aria-pressed={loop}><Repeat size={14} />  {L('Takrorlash')}</button>
+        <span className="price-tabs">{[0.6, 0.75, 1, 1.25, 1.5].map((r) => <button key={r} className={rate === r ? 'on' : ''} onClick={() => setRate(r)}>{r}x</button>)}</span>
         <label className="evidence"><input type="checkbox" checked={sub} onChange={(e) => setSub(e.target.checked)} />  {L('Subtitr')}</label>
       </div>
-      <div className="subs">
+      <p className="evidence">{L('{0}/{1} gap', [cur + 1, texts.length])}</p>
+      <div className="subs" ref={box}>
         {sc.lines.map((l, i) => (
-          <button key={i} className={`subline ${pl.active === i ? 'now' : ''}`} onClick={() => void pl.one(l.text, rate, i)}>
+          <button key={i} className={`subline ${pl.active === i ? 'now' : ''}`} onClick={() => { setCur(i); void pl.one(l.text, rate, i); }}>
             <b>{l.sp === 'A' ? sc.names.A : sc.names.B}</b>
             <span>{sub ? l.text : '• • •'}</span>
           </button>
@@ -274,9 +289,12 @@ function SceneView({ sc }: { sc: Scene }) {
   );
 }
 
+const LEVELS = ['A2', 'B1', 'B2', 'C1'] as const;
 export default function ShadowHub({ id }: { id?: string }) {
   const sc = scenes.find((s) => s.id === id);
+  const [lvl, setLvl] = useState<string>('all');
   if (sc) return <SceneView key={sc.id} sc={sc} />;
+  const shown = scenes.filter((s) => lvl === 'all' || s.level === lvl);
   return (
     <div>
       <div className="card">
@@ -286,8 +304,11 @@ export default function ShadowHub({ id }: { id?: string }) {
         <ol className="pay-steps"><li>{L('Subtitr bilan tinglang, so‘ng subtitrsiz.')}</li><li>{L('Gapni eshitib, aynan shu ritm bilan takrorlang (shadowing).')}</li><li>{L('Eshitganingizni yozing, keyin sahnani o‘z so‘zingiz bilan aytib bering.')}</li></ol>
         <p className="evidence">{L('Darajangizga mos sahnadan boshlang. Ovoz saqlanmaydi.')}<FreeLeft course="shadow" /></p>
       </div>
+      <div className="price-tabs" role="tablist" aria-label={L('Daraja')} style={{ margin: '12px 0' }}>
+        {['all', ...LEVELS].map((v) => <button key={v} role="tab" aria-selected={lvl === v} className={lvl === v ? 'on' : ''} onClick={() => setLvl(v)}>{v === 'all' ? L('Hammasi') : v}</button>)}
+      </div>
       <div className="hw-grid">
-        {scenes.map((s) => {
+        {shown.map((s) => {
           const p = progressOf(s.id);
           return (
             <a key={s.id} className="hw-card" href={`#/shadow/${s.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
