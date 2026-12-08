@@ -30,7 +30,9 @@ import { unlockStatus, unlockWithFriends } from './langUnlock';
 import { approveManually, cancelPayment, createPayment, entitlements, findByCallback, grant, markPrepared, applyResult, callbackOutcome, reconcile, recent, statusFor, markClaimed, claimedUnpaid } from './payments';
 import { demoMode, PERIODS, PLAN_IDS, priceFor } from './pricing';
 import { getPromo, isPassOnly, passVoice, setPromo } from './passes';
-import { cleanVid } from './presence';
+import { cleanRoute, cleanVid } from './presence';
+import { activityReport, ensureActivityTables, logBeat } from './activity';
+import { costReport, financeReport } from './finance';
 import { beat as presenceBeat, snapshot as presenceSnapshot } from './presence';
 import { userTimeline } from './adminUsers';
 import { activeDiscount, createCode, listCodes, redeemCode, setCodeActive } from './promo';
@@ -134,6 +136,7 @@ ensureUserEventsTable(db);
 ensureMemoryTable(db);
 ensureLeadsTable(db);
 ensureSupportTables(db);
+ensureActivityTables(db);
 ensurePartnersTable(db);
 ensureElchiTables(db);
 ensureCardPayTables(db);
@@ -282,6 +285,7 @@ const httpServer = createServer(async (req, res) => {
       try { pid = tok ? byToken(db, tok).id || null : null; } catch { /* token eskirgan — mehmon sifatida sanaladi */ }
       const nick = pid ? (db.prepare('SELECT nickname FROM players WHERE id = ?').get(pid) as { nickname: string } | undefined)?.nickname ?? null : null;
       presenceBeat({ pid, nickname: nick, vid: cleanVid(b.vid), route: b.route });
+      try { logBeat(db, { pid, vid: cleanVid(b.vid), route: cleanRoute(b.route) }); } catch (e) { console.warn('[activity]', (e as Error).message); }
       res.writeHead(204); return void res.end();
     }
     // Kirgan o'quvchining hodisasi (Analytics 2.0): token majburiy, bir kunda bir hodisa bir marta sanaladi
@@ -592,6 +596,10 @@ const httpServer = createServer(async (req, res) => {
     // ---- Hozir onlayn va foydalanuvchi tarixi (admin) ----
     if (req.method === 'GET' && url.pathname === '/api/admin/online') { requireRole(db, String(req.headers['x-token'] ?? ''), []); res.setHeader('cache-control', 'no-store'); return send(res, 200, presenceSnapshot()); }
     { const tm = url.pathname.match(/^\/api\/admin\/users\/(\d{1,12})\/timeline$/); if (req.method === 'GET' && tm) { requireRole(db, String(req.headers['x-token'] ?? ''), []); return send(res, 200, userTimeline(db, Number(tm[1]))); } }
+    // ---- Faollik, AI xarajat va moliya (admin) ----
+    if (req.method === 'GET' && url.pathname === '/api/admin/activity') { requireRole(db, String(req.headers['x-token'] ?? ''), []); return send(res, 200, activityReport(db, Number(url.searchParams.get('days')))); }
+    if (req.method === 'GET' && url.pathname === '/api/admin/costs') { requireRole(db, String(req.headers['x-token'] ?? ''), []); const p = url.searchParams; return send(res, 200, costReport(db, { days: Number(p.get('days')), feature: p.get('feature') ?? '', plan: (p.get('plan') as 'all' | 'free' | 'paid') ?? 'all', q: p.get('q') ?? '' })); }
+    if (req.method === 'GET' && url.pathname === '/api/admin/finance') { requireRole(db, String(req.headers['x-token'] ?? ''), []); const p = url.searchParams; return send(res, 200, financeReport(db, { days: Number(p.get('days')), usdRate: Number(p.get('rate')), fixedMonthlyUzs: Number(p.get('fixed')) })); }
     // ---- Admin analitikasi ----
     if (req.method === 'GET' && url.pathname === '/api/admin/analytics') {
       requireRole(db, String(req.headers['x-token'] ?? ''), []); // faqat admin
