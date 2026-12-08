@@ -1,4 +1,5 @@
 import { diffTokens, normalize, type DiffOp } from './practice';
+import { cleanTyped } from './typed';
 import type { RetellPoint } from '../content/scenes';
 import { L } from '../i18n';
 
@@ -42,7 +43,7 @@ export function cloze(line: string, n: number): ClozePart[] {
   }).flat();
 }
 
-export const sameWord = (a: string, b: string): boolean => a.trim().toLowerCase().replace(/[^a-z0-9']/g, '') === b.trim().toLowerCase().replace(/[^a-z0-9']/g, '');
+export const sameWord = (a: string, b: string): boolean => cleanTyped(a).trim().toLowerCase().replace(/[^a-z0-9']/g, '') === cleanTyped(b).trim().toLowerCase().replace(/[^a-z0-9']/g, '');
 
 export interface Coverage { hit: boolean[]; pct: number }
 /** Qayta aytish: asosiy g'oyalarning qaysilari tilga olingan (kalit so'zlar bo'yicha). */
