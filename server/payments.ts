@@ -58,7 +58,7 @@ export async function createPayment(db: DatabaseSync, api: HamyonApi, token: str
     if (unlock.level === 'a1' && db.prepare('SELECT 1 FROM lang_unlocks WHERE player_id = ? AND lang = ? AND level = ? AND until IS NULL').get(p.id, unlock.lang, 'a1')) throw new ApiError(409, 'Bu til allaqachon ochiq.');
     days = unlockDays(unlock.level);
   } else if (passKind) {
-    if (passInfo(passKind, env).price <= 0 || !promoOpen(db, now)) throw new ApiError(400, 'Noma’lum tarif');
+    if (passInfo(passKind, env).price <= 0 || !promoOpen(db, now, env)) throw new ApiError(400, 'Noma’lum tarif');
     days = PASS_DAYS[passKind];
     if (hasMonthlySub(db, p.id, now) || hasActivePass(db, p.id, now) || (db.prepare('SELECT 1 FROM subscriptions WHERE player_id = ? AND until > ? LIMIT 1').get(p.id, now))) throw new ApiError(409, 'Sizda faol obuna yoki pass bor.');
   } else {

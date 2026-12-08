@@ -88,6 +88,10 @@ export function getPromo(db: DatabaseSync): PromoWindow {
   const r = db.prepare('SELECT starts_at AS s, ends_at AS e FROM pass_promo WHERE id = 1').get() as { s: number | null; e: number | null } | undefined;
   return { startsAt: r?.s ?? null, endsAt: r?.e ?? null };
 }
+/** Mijozga ko'rsatiladigan oyna: «doim yoqiq» rejimida sana yo'q (taymerni mijoz o'zi, har kuni bir marta yuritadi). */
+export function publicPromo(db: DatabaseSync, env: NodeJS.ProcessEnv = process.env): PromoWindow {
+  return settingValue('PASS_ALWAYS_ON', env) === 1 ? { startsAt: null, endsAt: null } : getPromo(db);
+}
 export function setPromo(db: DatabaseSync, startsAt: unknown, endsAt: unknown): PromoWindow {
   const num = (v: unknown): number | null => (v === null || v === undefined || v === '' ? null : Number.isFinite(Number(v)) && Number(v) > 0 ? Math.floor(Number(v)) : NaN);
   const s = num(startsAt), e = num(endsAt);
@@ -97,7 +101,8 @@ export function setPromo(db: DatabaseSync, startsAt: unknown, endsAt: unknown): 
   return getPromo(db);
 }
 /** Aksiya hozir yoqiqmi (oyna sozlanmagan bo'lsa — har doim). */
-export function promoOpen(db: DatabaseSync, now: number): boolean {
+export function promoOpen(db: DatabaseSync, now: number, env: NodeJS.ProcessEnv = process.env): boolean {
+  if (settingValue('PASS_ALWAYS_ON', env) === 1) return true; // egasi, 2026-12-08: kun/hafta ruxsat doim sotuvda
   const w = getPromo(db);
   return (w.startsAt === null || now >= w.startsAt) && (w.endsAt === null || now < w.endsAt);
 }

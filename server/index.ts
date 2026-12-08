@@ -29,7 +29,7 @@ import { liveCost, livePrice, setUsageSink, textCost, textPrice, withAiCtx } fro
 import { unlockStatus, unlockWithFriends } from './langUnlock';
 import { approveManually, cancelPayment, createPayment, entitlements, findByCallback, grant, markPrepared, applyResult, callbackOutcome, reconcile, recent, statusFor, markClaimed, claimedUnpaid } from './payments';
 import { demoMode, PERIODS, PLAN_IDS, priceFor } from './pricing';
-import { getPromo, isPassOnly, passVoice, setPromo } from './passes';
+import { getPromo, isPassOnly, passVoice, publicPromo, setPromo } from './passes';
 import { cleanRoute, cleanVid } from './presence';
 import { activityReport, ensureActivityTables, logBeat } from './activity';
 import { costReport, financeReport } from './finance';
@@ -1097,7 +1097,7 @@ const httpServer = createServer(async (req, res) => {
     }
     // ---------------- To'lov (Hamyon) ----------------
     if (req.method === 'GET' && url.pathname === '/api/pay/config') {
-      return send(res, 200, { enabled: payReady(), demo: DEMO, limits: publicLimits(), promo: { ...getPromo(db), now: Date.now() }, periods: PERIODS.map((p) => ({ days: p.days, label: p.label, note: p.note ?? null, prices: Object.fromEntries(PLAN_IDS.map((t) => [t, priceFor(t, p.days)])) })) });
+      return send(res, 200, { enabled: payReady(), demo: DEMO, limits: publicLimits(), promo: { ...publicPromo(db), now: Date.now() }, periods: PERIODS.map((p) => ({ days: p.days, label: p.label, note: p.note ?? null, prices: Object.fromEntries(PLAN_IDS.map((t) => [t, priceFor(t, p.days)])) })) });
     }
     if (req.method === 'GET' && url.pathname === '/api/me') { const tk = String(req.headers['x-token'] ?? ''); const e = entitlements(db, tk); const pid = byToken(db, tk).id; const xl = reqLang(req); if (/^(uz|en|ru|kk|ky|tg)$/.test(xl)) db.prepare('UPDATE players SET lang = ? WHERE id = ?').run(xl, pid); return send(res, 200, { ...e, ai: assessmentUsage(db, pid), role: roleOf(db, pid), photo: (db.prepare('SELECT photo_url FROM players WHERE id = ?').get(pid) as { photo_url: string | null } | undefined)?.photo_url ?? null }); }
     if (req.method === 'POST' && url.pathname === '/api/pay/create') {

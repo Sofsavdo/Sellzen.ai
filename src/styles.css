@@ -780,3 +780,4 @@ ul.plain { margin: 0; padding-left: 18px; } ul.plain li { margin: 4px 0; font-si
 .limit-note > div { flex: 1; min-width: 200px; }
 .limit-note p { margin: 2px 0 6px; color: var(--ink-2); }
 .limit-note a { font-weight: 600; }
+@media (max-width: 360px) { .ctrl { gap: 2px; padding: 6px 8px; } .ci { width: 36px; height: 36px; } .ci.big { width: 46px; height: 46px; } .ci.txt { min-width: 40px; padding: 0 6px; } .cnt { min-width: 34px; font-size: 12px; } }

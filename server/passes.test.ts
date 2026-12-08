@@ -3,7 +3,7 @@ import { ApiError, byToken, createDb, join } from './db';
 import type { Created, HamyonApi } from './hamyon';
 import { applyResult, createPayment, entitlements } from './payments';
 import { addCall, voiceLeft } from './callMinutes';
-import { activePasses, getPromo, isPassOnly, passVoice, promoOpen, setPromo } from './passes';
+import { activePasses, getPromo, isPassOnly, passVoice, promoOpen, publicPromo, setPromo } from './passes';
 
 const DAY = 86_400_000;
 const T0 = Date.UTC(2026, 0, 1);
@@ -65,11 +65,17 @@ const dbp = createDb(':memory:'); const pu = join(dbp, 'Promo User', T0);
 assert.deepEqual(getPromo(dbp), { startsAt: null, endsAt: null });
 assert.equal(promoOpen(dbp, T0), true, 'oyna yo‘q — doim yoqiq');
 setPromo(dbp, T0 + DAY, T0 + 3 * DAY);
-assert.equal(promoOpen(dbp, T0), false, 'hali boshlanmagan');
-assert.equal(promoOpen(dbp, T0 + 2 * DAY), true);
-assert.equal(promoOpen(dbp, T0 + 3 * DAY), false, 'tugagan');
-await assert.rejects(createPayment(dbp, api, pu.token, 'pass_day', 1, T0, {}), (e: ApiError) => e.status === 400, 'oynadan oldin sotilmaydi');
-const okp = await createPayment(dbp, api, pu.token, 'pass_day', 1, T0 + 2 * DAY, {});
+// Standart (PASS_ALWAYS_ON=1): oyna e'tiborga olinmaydi — kun/hafta ruxsat doim sotuvda; mijozga sana ham yuborilmaydi
+assert.equal(promoOpen(dbp, T0 + 9 * DAY), true, 'doim yoqiq');
+assert.deepEqual(publicPromo(dbp), { startsAt: null, endsAt: null });
+// PASS_ALWAYS_ON=0: faqat aksiya oynasida
+const win = { PASS_ALWAYS_ON: '0' } as NodeJS.ProcessEnv;
+assert.equal(promoOpen(dbp, T0, win), false, 'hali boshlanmagan');
+assert.equal(promoOpen(dbp, T0 + 2 * DAY, win), true);
+assert.equal(promoOpen(dbp, T0 + 3 * DAY, win), false, 'tugagan');
+assert.deepEqual(publicPromo(dbp, win), getPromo(dbp));
+await assert.rejects(createPayment(dbp, api, pu.token, 'pass_day', 1, T0, win), (e: ApiError) => e.status === 400, 'oynadan oldin sotilmaydi');
+const okp = await createPayment(dbp, api, pu.token, 'pass_day', 1, T0 + 2 * DAY, win);
 assert.equal(okp.amount, 9900, 'oyna ichida sotiladi');
 assert.throws(() => setPromo(dbp, T0 + 5 * DAY, T0 + DAY), (e: ApiError) => e.status === 400, 'tugash boshlanishdan keyin');
 assert.throws(() => setPromo(dbp, 'abc', null), (e: ApiError) => e.status === 400);

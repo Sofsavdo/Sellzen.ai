@@ -1,4 +1,3 @@
-import { PromoBar } from '../components/PromoBar';
 import { Accent } from '../components/Accent';
 import { ArrowRight, CheckCircle2, Lock, Sparkles } from 'lucide-react';
 import { Fragment } from 'react';
@@ -22,7 +21,6 @@ export default function Learn() {
   const jump = (lv: string) => document.getElementById(`ge-lv-${lv}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   return (
     <div className="lang-map ge-map">
-      <PromoBar />
       <section className="card page-head">
         <h2 style={{ margin: 0 }}><Accent text={L('General *English*')} /></h2>
         <p className="muted" style={{ margin: '6px 0 12px' }}>{passed}/{all.length}  {L('dars ·')} {p.level ? L('darajangiz {0}', [p.level]) : <a href="#/placement">{L('darajani aniqlash')}</a>}<FreeLeft course="ge" /></p>

@@ -58,6 +58,7 @@ export const SETTINGS: SettingDef[] = [
   { key: 'LANG_A2_FRIENDS', group: 'prices', label: 'Tillar: A2+ ni ochish uchun faol do‘stlar', hint: 'Har til alohida; do‘st bilan ochilgani doimiy', def: 5, min: 1, max: 100 },
   { key: 'LANG_A2_PRICE', group: 'prices', label: 'Tillar: A2+ narxi (oyiga, bitta til)', hint: '0 — to‘lov bilan ochish o‘chiq', def: 49_000, min: 0, max: 10_000_000, unit: 'uzs' },
   // Aksiya: Kun pass / Hafta pass (narx 0 — o'chiq). Ovoz daqiqasi cheklangan, shu bilan xarajat nazorat qilinadi.
+  { key: 'PASS_ALWAYS_ON', group: 'prices', label: 'Kun/Hafta ruxsat: doim yoqiq', hint: '1 — aksiya sanasiga qaramaydi (har doim sotuvda); 0 — faqat quyidagi aksiya oynasida', def: 1, min: 0, max: 1 },
   { key: 'PASS_DAY_PRICE', group: 'prices', label: '1 kunlik ruxsat narxi', hint: '0 — o‘chiq', def: 9_900, min: 0, max: 1_000_000, unit: 'uzs' },
   { key: 'PASS_DAY_VOICE_MIN', group: 'prices', label: '1 kunlik ruxsat: ovozli suhbat', def: 6, min: 0, max: 600, unit: 'min' },
   { key: 'PASS_WEEK_PRICE', group: 'prices', label: '7 kunlik ruxsat narxi', hint: '0 — o‘chiq', def: 29_900, min: 0, max: 5_000_000, unit: 'uzs' },
