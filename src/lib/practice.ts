@@ -1,4 +1,5 @@
 import type { Exercise } from '../content/practice';
+import { cleanTyped } from './typed';
 import { findIssues, styleIssues, type Issue } from './grammarCheck';
 import { L } from '../i18n';
 
@@ -13,7 +14,7 @@ const CONTRACTIONS: [RegExp, string][] = [
 
 /** Taqqoslash uchun matn: kichik harf, apostrof turlari, qisqartmalar ochiladi, tinish belgilari olib tashlanadi. */
 export function normalize(s: string): string {
-  let t = s.toLowerCase().replace(/[’‘`]/g, "'").replace(/\bdoesn't\b/g, 'does not').replace(/\bdon't\b/g, 'do not').replace(/\bdidn't\b/g, 'did not');
+  let t = cleanTyped(s).toLowerCase().replace(/[’‘`]/g, "'").replace(/\bdoesn't\b/g, 'does not').replace(/\bdon't\b/g, 'do not').replace(/\bdidn't\b/g, 'did not');
   for (const [re, to] of CONTRACTIONS) t = t.replace(re, to);
   return t.replace(/[.,!?;:"“”()]/g, ' ').replace(/\s+/g, ' ').trim();
 }

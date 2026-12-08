@@ -1,6 +1,7 @@
 import type { Question } from '../content/types';
+import { cleanTyped } from './typed';
 
-export const norm = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+export const norm = (s: string): string => cleanTyped(s).toLowerCase().replace(/[^a-z0-9]/g, '');
 
 export type Answer = string | number | undefined;
 

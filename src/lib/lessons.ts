@@ -5,9 +5,12 @@ import { L } from '../i18n';
 
 export const PASS_RATE = 0.8; // mastery check pass mark (hypothesis; reviewed with the curriculum)
 
+import { cleanTyped } from './typed';
+export { cleanTyped };
+
 /** Lower-case, unify apostrophes, collapse spaces, drop final punctuation. "I'm  Ali." == "i’m ali" */
 export const normalize = (s: string): string =>
-  s.toLowerCase().replace(/[’‘`´]/g, "'").replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '').trim();
+  cleanTyped(s).toLowerCase().replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '').trim();
 
 export type ItemAnswer = number | string | string[] | number[] | undefined;
 
@@ -103,7 +106,8 @@ export function validateLesson(l: Lesson): string[] {
 
 // ---------- writing (rule-based, not AI) ----------
 export interface WritingCheck { words: number; tooLong: boolean; enoughWords: boolean; reqs: { labelUz: string; ok: boolean }[]; forbidden: string[]; issues: Issue[]; passed: boolean }
-const unifyQuotes = (s: string): string => s.replace(/[’‘`´]/g, "'");
+// Yozma ishda alohida turgan «l» (kichik L) — «I» deb qabul qilinadi: sans-serif shriftda ikkalasi bir xil ko'rinadi va ingliz tilida yakka «l» so'zi yo'q
+const unifyQuotes = (s: string): string => cleanTyped(s).replace(/(^|[^A-Za-z'])l(?=[^A-Za-z'])/g, '$1I');
 export const wordCount = (s: string): number => (unifyQuotes(s).trim().match(/[A-Za-z']+/g) ?? []).length;
 export function checkWriting(task: WritingTask, raw: string): WritingCheck {
   const text = unifyQuotes(raw);

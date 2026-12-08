@@ -3,6 +3,7 @@
 // Scheduling (documented): a correct answer moves the item to the next interval [1, 3, 7] days; after 3 correct answers in a row it is "resolved";
 // a wrong answer resets the streak and makes it due again in 10 minutes. Device-local until accounts exist.
 import type { TaxonomyId } from './adaptive/taxonomy';
+import { cleanTyped } from './typed';
 
 export type MistakeSource = 'lesson' | 'grammar' | 'writing' | 'coach';
 export type MistakeRef =
@@ -29,7 +30,7 @@ export const INTERVALS_DAYS = [1, 3, 7];
 export const RESOLVE_AFTER = 3;
 export const RETRY_MS = 10 * 60_000;
 
-export const normPhrase = (s: string): string => s.toLowerCase().replace(/[’‘`´]/g, "'").replace(/[.!?,;:"«»“”]/g, '').replace(/\s+/g, ' ').trim();
+export const normPhrase = (s: string): string => cleanTyped(s).toLowerCase().replace(/[’‘`´]/g, "'").replace(/[.!?,;:"«»“”]/g, '').replace(/\s+/g, ' ').trim();
 export function keyOf(r: MistakeRef): string {
   return r.kind === 'fix' ? `fix:${normPhrase(r.wrong)}=>${normPhrase(r.right)}` : r.kind === 'lesson' ? `lesson:${r.lessonId}:${r.part}:${r.index}` : `grammar:${r.grammarId}`;
 }
