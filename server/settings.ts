@@ -10,8 +10,10 @@ export interface SettingDef { key: string; group: SettingGroup; label: string; h
 /** Ro'yxat tartibi admin panelda ko'rinish tartibi. Yorliqlar o'zbekcha (admin panel ilova tilida tarjima qiladi). */
 export const SETTINGS: SettingDef[] = [
   // Bepul tarif
-  { key: 'FREE_LESSONS_PER_DAY', group: 'free', label: 'Kuniga bepul yangi darslar (har bir kurs)', def: 1, min: 0, max: 50 },
-  { key: 'FREE_FIRST_DAY_LESSONS', group: 'free', label: 'Birinchi kuni bepul darslar (har bir kurs)', def: 3, min: 0, max: 50 },
+  { key: 'FREE_LESSONS_PER_DAY', group: 'free', label: 'Har bepul oynada yangi darslar (har bir kurs)', hint: 'Oyna: quyidagi soat (standart 5). Foydalanuvchi oynadagi birinchi darsni ochganda boshlanadi', def: 2, min: 0, max: 50 },
+  { key: 'FREE_FIRST_DAY_LESSONS', group: 'free', label: 'Kursdagi birinchi oynada bepul darslar (har bir kurs)', def: 3, min: 0, max: 50 },
+  { key: 'FREE_WINDOW_HOURS', group: 'free', label: 'Bepul limit oynasi', hint: 'Limit har shuncha soatda yangilanadi (kirilmasa to‘planmaydi)', def: 5, min: 1, max: 48, unit: 'soat' },
+  { key: 'FREE_RESET_FRIENDS', group: 'free', label: 'Limitni erta ochish uchun faol do‘stlar', hint: '0 — do‘st bilan ochish o‘chiq', def: 1, min: 0, max: 20 },
   { key: 'FREE_WRITING_PER_WEEK', group: 'free', label: 'Haftasiga bepul AI Writing baholash', hint: 'Yopiq: AI baholash faqat tarif bilan (bu sozlama ishlamaydi)', def: 0, min: 0, max: 50 },
   { key: 'FREE_SPEAKING_PER_WEEK', group: 'free', label: 'Haftasiga bepul AI Speaking baholash', hint: 'Yopiq: AI baholash faqat tarif bilan (bu sozlama ishlamaydi)', def: 0, min: 0, max: 50 },
   { key: 'LIVE_FREE_WEEKLY_MINUTES', group: 'free', label: 'Bepul ovozli suhbat (Sellzen), haftasiga', hint: 'Yopiq: jonli ustoz faqat tarif bilan (bu sozlama ishlamaydi)', def: 0, min: 0, max: 600, unit: 'min' },
@@ -146,7 +148,7 @@ export function updateSettings(db: DatabaseSync, patch: Record<string, unknown>,
 export function publicLimits(env: NodeJS.ProcessEnv = process.env) {
   const v = (k: string) => settingValue(k, env);
   return {
-    free: { lessonsPerDay: v('FREE_LESSONS_PER_DAY'), firstDayLessons: v('FREE_FIRST_DAY_LESSONS'), writingPerWeek: v('FREE_WRITING_PER_WEEK'), speakingPerWeek: v('FREE_SPEAKING_PER_WEEK'), liveMinutesPerWeek: v('LIVE_FREE_WEEKLY_MINUTES') },
+    free: { lessonsPerDay: v('FREE_LESSONS_PER_DAY'), firstDayLessons: v('FREE_FIRST_DAY_LESSONS'), writingPerWeek: v('FREE_WRITING_PER_WEEK'), speakingPerWeek: v('FREE_SPEAKING_PER_WEEK'), liveMinutesPerWeek: v('LIVE_FREE_WEEKLY_MINUTES'), windowHours: v('FREE_WINDOW_HOURS'), resetFriends: v('FREE_RESET_FRIENDS') },
     plans: {
       general: { voiceMin: v('COACH_CALL_MONTH_MINUTES'), writing: v('PLAN_GENERAL_WRITING'), speaking: v('PLAN_GENERAL_SPEAKING') },
       exam: { voiceMin: v('PLAN_EXAM_VOICE_MINUTES'), writing: v('PLAN_EXAM_WRITING'), speaking: v('PLAN_EXAM_SPEAKING') },

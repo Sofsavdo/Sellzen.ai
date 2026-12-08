@@ -39,7 +39,7 @@ import { activeDiscount, createCode, listCodes, redeemCode, setCodeActive } from
 import { addCall, callLeft, planMonthSeconds, premiumDailySeconds, ttsSeconds, voiceLeft } from './callMinutes';
 import { ensureSettings, listSettings, publicLimits, settingValue, updateSettings } from './settings';
 import { addBand, bandStats, deleteBand, listBands, summary as bandSummary } from './bands';
-import { freeLimitsFromEnv, freeStatus, unlockLesson, wallStats } from './freeQuota';
+import { freeLimitsFromEnv, freeStatus, resetWithFriends, unlockLesson, wallStats } from './freeQuota';
 import { listStudioTests, publicStudioTests, publishedStudioTests, saveStudioTest, setStudioTestStatus } from './studioTests';
 import { attachLive, liveConfigFromEnv, recordLive } from './live';
 import { EXAMINER_VOICE, EXAM_VOICE_DAILY, TTS_DAILY_LIMIT, TtsError, VOICE_DAILY_ANSWERS, cleanText, estimateCostUsd, isCached, isEmotion, synthesize, ttsConfigFromEnv } from './tts';
@@ -866,6 +866,7 @@ const httpServer = createServer(async (req, res) => {
     }
     // Bepul tarif (B varianti): har kursda kuniga 1 ta yangi dars (birinchi kuni 3 ta); obunachiga cheklov yo'q
     if (req.method === 'GET' && url.pathname === '/api/free') return send(res, 200, freeStatus(db, String(req.headers['x-token'] ?? ''), freeLimitsFromEnv()));
+    if (req.method === 'POST' && url.pathname === '/api/free/reset') { const b = await readJson(req); return send(res, 200, resetWithFriends(db, String(req.headers['x-token'] ?? ''), b.course, freeLimitsFromEnv())); }
     if (req.method === 'POST' && url.pathname === '/api/free/unlock') { const b = await readJson(req); return send(res, 200, unlockLesson(db, String(req.headers['x-token'] ?? ''), b.course, b.lessonId, freeLimitsFromEnv())); }
     if (req.method === 'GET' && url.pathname === '/api/mock/tests') { byToken(db, String(req.headers['x-token'] ?? '')); return send(res, 200, publicStudioTests(db)); } // kabinetda e'lon qilingan testlar (javobsiz), faqat hisob bilan
     if (req.method === 'POST' && url.pathname === '/api/mock/grade') {
