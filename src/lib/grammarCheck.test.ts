@@ -38,6 +38,14 @@ for (const [bad, good] of cases) {
 for (const ok of ['I agree with you.', 'She goes to school.', 'He doesn\'t like tea.', 'I have two brothers.', 'This is better than that.', 'There are many students here.', 'I am interested in art.', 'People are friendly here.', 'I listen to music.', 'He has a car.', 'She studies law.', 'I live here for three years.', 'I have lived here since 2020.', 'We can discuss the problem.', 'We have two cats.', 'They have a car.', 'You work hard.', 'People like it.', 'My parents live in Samarkand.', 'How long does it take?', 'Does she work here?', 'Does my brother like tea?', 'Can he play chess?', 'What time does she get up?']) {
   assert.deepEqual(findIssues(ok), [], `yolg‘on signal: ${ok}`);
 }
+// Yolg'on signal bo'lmasligi kerak bo'lgan to'g'ri gaplar (o'quvchi to'g'ri yozsa ham «xato» deyilmasin)
+for (const ok of ['I treat it like a friend.', 'Make it work.', 'Let it go.', 'We watched it play.', 'I have three years of experience.', 'I have two years left.', 'A lot of people live here.', 'There is some news today.', "Doesn't he like tea?", "Didn't she go home?", 'Does  he like tea?', 'I am angry at my brother.', 'I am scared for my family.', 'I want that car.', 'The will to win is strong.', 'We do more good for society.', 'He is married with two children.', 'Enter to win a prize!', 'Why does it take so long?']) {
+  assert.deepEqual(findIssues(ok), [], `yolg‘on signal: ${ok}`);
+}
+// Ko'rinmas belgilar / ikki probel / kirill harf xatoni yashirmaydi ham, yo'q joydan topmaydi ham
+assert.ok(findIssues('She\u00A0go to school.').length >= 1);
+assert.ok(findIssues('I\u2019m  agree.').length >= 1);
+assert.ok(findIssues('It like cats.').length >= 1);
 // Tushuntirish bor
 assert.ok(findIssues('I am agree.')[0].ruleUz.length > 20);
 // Uslub

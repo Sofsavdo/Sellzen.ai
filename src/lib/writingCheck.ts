@@ -14,7 +14,7 @@ const STOP = new Set(['about', 'after', 'again', 'also', 'because', 'before', 'b
 
 /** Oddiy qoidaviy tekshiruv. Bu AI baholash emas va band bermaydi. */
 export function analyzeWriting(text: string, minWords: number): WritingReport {
-  const words = text.trim().split(/\s+/).filter(Boolean);
+  const words = text.trim().split(/\s+/).filter((w) => /[A-Za-z0-9\u00C0-\u024F]/.test(w));
   const paragraphs = text.split(/\n\s*\n/).filter((p) => p.trim()).length;
   const sentences = text.split(/[.!?]+/).filter((s) => s.trim()).length;
   const avgSentence = sentences ? words.length / sentences : 0;
@@ -42,6 +42,7 @@ export function analyzeWriting(text: string, minWords: number): WritingReport {
 import { essayTypes, writingTopics, type EssayTypeId } from '../content/writingGuide';
 import { findIssues, type Issue } from './grammarCheck';
 import { L } from '../i18n';
+import { cleanTyped, lookalikeI } from './typed';
 
 export interface Check { id: string; ok: boolean; label: string; detail?: string }
 export interface Task2Report extends WritingReport {
@@ -58,7 +59,8 @@ const EMOTION = /\b(disgusting|hate|hated|detest|terrible|horrible|awful|stupid|
 const STANCE = /\b(I (?:strongly |fully |partly |largely )?(?:agree|disagree|believe|think|would argue|maintain|feel)|in my (?:opinion|view)|to (?:a|some) (?:large |certain |great )?extent|personally)\b/i;
 const CONCLUSION = /\b(in conclusion|to conclude|to summari[sz]e|to sum up|in summary|overall)\b/i;
 
-const norm = (t: string) => t.replace(/[’‘]/g, "'");
+// qattiq probel, ko'rinmas belgilar, ’ apostrof, kirill harf, yakka «l» — abzatslar (qator o'tishi) saqlanadi
+const norm = (t: string) => lookalikeI(cleanTyped(t)).replace(/[ \t]+/g, ' ');
 
 /** Task 2 uchun tekshiruv ro'yxati. Band bermaydi: tuzilma, uslub va odatiy xatolarni ko'rsatadi. */
 export function analyzeTask2(textRaw: string, type?: EssayTypeId, topicId?: string): Task2Report {

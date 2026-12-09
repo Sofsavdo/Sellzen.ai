@@ -10,3 +10,12 @@ export function cleanTyped(s: string): string {
     .replace(/[ІіӀАаВЕеКМНОоРрСсТХху\u0131\u0130]/g, (c) => HOMOGLYPH[c] ?? c);
 }
 
+
+/** Yakka kichik «l» (yoki «|») — «I» deb olinadi (sans-serif shriftda bir xil ko'rinadi; ingliz tilida yakka «l» so'zi yo'q), «l'm / l'll / l've / l'd» ham. */
+export const lookalikeI = (s: string): string => s.replace(/(^|[^A-Za-z0-9'])[l|](?=(?:'(?:m|ll|ve|d)\b)|[^A-Za-z0-9'])/g, '$1I');
+
+/** Yozma (erkin matn) javoblar uchun: cleanTyped + yakka «l» → «I» + ketma-ket probel, tab va qator o'tishlari bitta probelga
+ *  (qoliplar «a large number of» kabi bitta probel bilan yozilgan, foydalanuvchi esa tez-tez ikki probel qo'yadi). */
+export function cleanWriting(s: string): string {
+  return lookalikeI(cleanTyped(s)).replace(/\s+/g, ' ').trim();
+}

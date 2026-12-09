@@ -16,7 +16,7 @@ const ISSUE_TAX: Record<string, TaxonomyId> = { '3sg': 'G.sva', dont3: 'G.sva', 
 
 /** Writing step: rule-based checks only (length, required structures, forbidden patterns, known learner errors). Not an AI or band score. */
 /** onDone: topshiriq talablari bajarilganda (keyingi qadam shundan keyin ochiladi). */
-export function LessonWrite({ task, onDone, autoFocus = false }: { task: WritingTask; onDone?: () => void; /** dars yozish bosqichida: ekran ochilishi bilan klaviatura. Sahifada bir nechta topshiriq bo'lsa — o'chiq (fokus oxirgisiga ketmasin) */ autoFocus?: boolean }) {
+export function LessonWrite({ task, onDone, onFail, autoFocus = false }: { task: WritingTask; onDone?: () => void; /** talab bajarilmagan har bir urinishda (dars sahifasi shu bo'yicha «baribir davom etish» yo'lini ochadi) */ onFail?: () => void; /** dars yozish bosqichida: ekran ochilishi bilan klaviatura. Sahifada bir nechta topshiriq bo'lsa — o'chiq (fokus oxirgisiga ketmasin) */ autoFocus?: boolean }) {
   useGeDict();
   const [text, setText] = useState('');
   const area = useRef<HTMLTextAreaElement>(null);
@@ -25,7 +25,7 @@ export function LessonWrite({ task, onDone, autoFocus = false }: { task: Writing
   const run = () => {
     const r = checkWriting(task, text);
     setRes(r);
-    if (r.passed) onDone?.();
+    if (r.passed) onDone?.(); else onFail?.();
     logErrors(r.issues.map((i) => ISSUE_TAX[i.id]).filter((x): x is TaxonomyId => !!x));
     for (const i of r.issues) { try { addMistake('writing', { kind: 'fix', wrong: i.wrong, right: i.right, whyUz: i.ruleUz }, ISSUE_TAX[i.id] ? [ISSUE_TAX[i.id]!] : []); } catch { /* not a usable pair */ } }
   };
