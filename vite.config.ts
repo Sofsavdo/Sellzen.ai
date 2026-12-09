@@ -8,7 +8,7 @@ export default defineConfig({
   // matnlar shuning uchun tanlangan tilda hosil bo'ladi. Ko'p mayda fayl bo'lmaydi (so'rovlar soni kam).
   build: { rollupOptions: { output: { manualChunks: (id) => {
     if (id.includes('/src/i18n/catalog.json')) return 'catalog';
-    if (/\.css($|\?)/.test(id) || /\/src\/(main\.tsx|i18n\/(index|uz)\.ts|lib\/(cloudBoot|progressMerge|referral|netRetry|install|track)\.ts)$/.test(id) || /node_modules\/(react|react-dom|scheduler|@fontsource|@fontsource-variable)\//.test(id)) return 'boot';
+    if (/\.css($|\?)/.test(id) || /\/src\/(main\.tsx|i18n\/(index|uz)\.ts|lib\/(cloudBoot|progressMerge|referral|pendingPromo|netRetry|install|track)\.ts)$/.test(id) || /node_modules\/(react|react-dom|scheduler|@fontsource|@fontsource-variable)\//.test(id)) return 'boot';
     // Faqat lazy() orqali ochiladigan sahifalar va ular yolg'iz ishlatadigan modullar (src/App.tsx): app'dan bu bo'laklarga statik import yo'q
     if (/\/src\/(pages\/(Studio|Admin|Creator|Leads)|components\/(AdminOps|CertAdmin|ImportPanel|StudioTests|TranslationsPanel))\.tsx$/.test(id)) return 'staff';
     if (/\/src\/(pages\/(Certificates|CertificateVerify)\.tsx|lib\/(certRender|pdf)\.ts)$/.test(id) || /node_modules\/qrcode-generator\//.test(id)) return 'cert';
