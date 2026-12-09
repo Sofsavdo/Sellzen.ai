@@ -17092,5 +17092,13 @@
  "📲 Ilovani o‘rnatish": "📲 Насби барнома",
  "🟠 «To‘ladim» dedi — tekshiring": "🟠 «Пардохт кардам» гуфт — санҷед",
  "🟡 To‘lovga kirdi": "🟡 Ба пардохт даромад",
- "🟢 To‘lov tushdi — obuna ochildi": "🟢 Пардохт расид — обуна кушода шуд"
+ "🟢 To‘lov tushdi — obuna ochildi": "🟢 Пардохт расид — обуна кушода шуд",
+ "Bu batchId boshqa parametrlar bilan ishlatilgan": "Ин batchId бо параметрҳои дигар истифода шудааст",
+ "Hamkor API yoqilmagan": "API-и ҳамкорӣ фаъол нест",
+ "Kalit noto‘g‘ri": "Калид нодуруст аст",
+ "Kunlik kod limiti: {0} (bugun {1} ta berilgan)": "Маҳдудияти рӯзонаи кодҳо: {0} (имрӯз {1} дода шуд)",
+ "Tarif kodi chegirma bo‘la olmaydi": "Рамзи тариф тахфиф шуда наметавонад",
+ "batchId 8–64 belgi": "batchId бояд аз 8 то 64 аломат бошад",
+ "callbackUrl https bo‘lsin": "callbackUrl бояд https бошад",
+ "webhookSecret 16–128 belgi": "webhookSecret бояд аз 16 то 128 аломат бошад"
 }

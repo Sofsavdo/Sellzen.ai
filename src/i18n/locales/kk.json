@@ -17092,5 +17092,13 @@
  "📲 Ilovani o‘rnatish": "📲 Қолданбаны орнату",
  "🟠 «To‘ladim» dedi — tekshiring": "🟠 «Төледім» деді — тексеріңіз",
  "🟡 To‘lovga kirdi": "🟡 Төлемге кірді",
- "🟢 To‘lov tushdi — obuna ochildi": "🟢 Төлем түсті — жазылым ашылды"
+ "🟢 To‘lov tushdi — obuna ochildi": "🟢 Төлем түсті — жазылым ашылды",
+ "Bu batchId boshqa parametrlar bilan ishlatilgan": "Бұл batchId басқа параметрлермен қолданылған",
+ "Hamkor API yoqilmagan": "Серіктестік API қосылмаған",
+ "Kalit noto‘g‘ri": "Кілт дұрыс емес",
+ "Kunlik kod limiti: {0} (bugun {1} ta berilgan)": "Кодтың күндік шегі: {0} (бүгін {1} берілді)",
+ "Tarif kodi chegirma bo‘la olmaydi": "Тариф коды жеңілдік бола алмайды",
+ "batchId 8–64 belgi": "batchId 8–64 таңба болуы керек",
+ "callbackUrl https bo‘lsin": "callbackUrl https болуы керек",
+ "webhookSecret 16–128 belgi": "webhookSecret 16–128 таңба болуы керек"
 }

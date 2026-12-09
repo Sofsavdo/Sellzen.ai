@@ -17092,5 +17092,13 @@
  "📲 Ilovani o‘rnatish": "📲 Install the app",
  "🟠 «To‘ladim» dedi — tekshiring": "🟠 Said “I paid” — check",
  "🟡 To‘lovga kirdi": "🟡 Started a payment",
- "🟢 To‘lov tushdi — obuna ochildi": "🟢 Payment received — subscription opened"
+ "🟢 To‘lov tushdi — obuna ochildi": "🟢 Payment received — subscription opened",
+ "Bu batchId boshqa parametrlar bilan ishlatilgan": "This batchId was already used with different parameters",
+ "Hamkor API yoqilmagan": "Partner API is not enabled",
+ "Kalit noto‘g‘ri": "Invalid key",
+ "Kunlik kod limiti: {0} (bugun {1} ta berilgan)": "Daily code limit: {0} ({1} issued today)",
+ "Tarif kodi chegirma bo‘la olmaydi": "A plan code cannot be a discount",
+ "batchId 8–64 belgi": "batchId must be 8–64 characters",
+ "callbackUrl https bo‘lsin": "callbackUrl must be https",
+ "webhookSecret 16–128 belgi": "webhookSecret must be 16–128 characters"
 }

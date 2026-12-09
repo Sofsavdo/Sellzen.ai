@@ -17092,5 +17092,13 @@
  "📲 Ilovani o‘rnatish": "📲 Установить приложение",
  "🟠 «To‘ladim» dedi — tekshiring": "🟠 Сказал «Я оплатил» — проверьте",
  "🟡 To‘lovga kirdi": "🟡 Начал оплату",
- "🟢 To‘lov tushdi — obuna ochildi": "🟢 Платёж поступил — подписка открыта"
+ "🟢 To‘lov tushdi — obuna ochildi": "🟢 Платёж поступил — подписка открыта",
+ "Bu batchId boshqa parametrlar bilan ishlatilgan": "Этот batchId уже использован с другими параметрами",
+ "Hamkor API yoqilmagan": "Партнёрский API не включён",
+ "Kalit noto‘g‘ri": "Неверный ключ",
+ "Kunlik kod limiti: {0} (bugun {1} ta berilgan)": "Дневной лимит кодов: {0} (сегодня выдано {1})",
+ "Tarif kodi chegirma bo‘la olmaydi": "Код тарифа не может быть скидкой",
+ "batchId 8–64 belgi": "batchId должен содержать 8–64 символа",
+ "callbackUrl https bo‘lsin": "callbackUrl должен быть https",
+ "webhookSecret 16–128 belgi": "webhookSecret должен содержать 16–128 символов"
 }
