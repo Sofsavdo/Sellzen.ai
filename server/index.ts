@@ -27,7 +27,7 @@ import { ensurePartnersTable, joinPartner, listApplications, publicTerms, setApp
 import { claimBotPhone, ensureLeadsTable, getBotRef, hasBotPhone, hasLead, listLeads, saveBotPhone, saveLead, setBotRef, updateLead } from './leads';
 import { liveCost, livePrice, setUsageSink, textCost, textPrice, withAiCtx } from './aiUsage';
 import { unlockStatus, unlockWithFriends } from './langUnlock';
-import { approveManually, cancelPayment, createPayment, entitlements, findByCallback, grant, markPrepared, applyResult, callbackOutcome, reconcile, recent, statusFor, markClaimed, claimedUnpaid } from './payments';
+import { onPaymentPaid, approveManually, cancelPayment, createPayment, entitlements, findByCallback, grant, markPrepared, applyResult, callbackOutcome, reconcile, recent, statusFor, markClaimed, claimedUnpaid } from './payments';
 import { demoMode, PERIODS, PLAN_IDS, priceFor } from './pricing';
 import { getPromo, isPassOnly, passVoice, publicPromo, setPromo } from './passes';
 import { cleanRoute, cleanVid } from './presence';
@@ -60,6 +60,7 @@ import { leagueView } from './league';
 import { assessmentUsage, hasLangAccess, refundAssessment, requirePaidAi, useAssessment } from './entitle';
 import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, tgApi, tgUpload, verifyInitData, verifyWidget, webhookSecret } from './telegram';
 import { checkMember, CHANNEL, handleBot } from './botFlow';
+import { ensurePayNotifyTable, notifyPayment, type PayEvent } from './payNotify';
 import { botProfile } from './botProfile';
 import { isAdminTg, statNumbers, statText } from './botStats';
 import { adminChats, adminFileOf, adminReply, adminThread, resendUndelivered, askAssistant, ensureSupportTables, fileOf, handleAdminReply, handleGroupSetup, handleTopicMessage, listThreads, setDone, supportGroup, waitingCount, listMessages, sendToAdmins, supportUsername, unreadCount, type SupportDeps } from './support';
@@ -136,6 +137,7 @@ ensureUserEventsTable(db);
 ensureMemoryTable(db);
 ensureLeadsTable(db);
 ensureSupportTables(db);
+ensurePayNotifyTable(db);
 ensureActivityTables(db);
 ensurePartnersTable(db);
 ensureElchiTables(db);
@@ -169,6 +171,12 @@ const adminTokenOk = (h: unknown): boolean => { const a = Buffer.from(String(h ?
 let lastWebhookDeny = 0;
 const bot = botFromEnv();
 let botUsername: string | null = bot?.username ?? null;
+/** To'lov hodisasi → admin Telegrami (forum guruhdagi «To'lovlar» bo'limi). Fon rejimida; xato to'lovni to'xtatmaydi. */
+const payNotice = (event: PayEvent, id: string): void => {
+  if (!bot) return;
+  void notifyPayment(db, (m, b) => tgApi(bot.token, m, b), event, id).catch((e) => console.error('[payNotify]', (e as Error).message));
+};
+onPaymentPaid((id) => payNotice('paid', id));
 if (bot) setupBot(bot, fetch, { onUsername: (u) => { botUsername = u; } }).then(async (u) => {
   console.log('Telegram bot: @%s (sozlash tugadi%s)', u, bot.publicUrl ? '' : ', PUBLIC_URL yo‘q');
   // Bot rasmi (public/brand/bot-avatar.jpg): rasm yoki bot o'zgargandagina yuklanadi (Telegram rasmni qayta ishlatishga yo'l qo'ymaydi)
@@ -302,7 +310,7 @@ const httpServer = createServer(async (req, res) => {
       let u;
       try { u = url.pathname.endsWith('/webapp') ? verifyInitData(String(b.initData ?? ''), bot.token) : verifyWidget((b.user ?? {}) as Record<string, unknown>, bot.token); }
       catch (e) { if (e instanceof TgAuthError) throw new ApiError(401, e.message); throw e; }
-      const r = loginTelegram(db, u.id, nickFrom(u), typeof b.link === 'string' ? b.link : undefined);
+      const r = loginTelegram(db, u.id, nickFrom(u), typeof b.link === 'string' ? b.link : undefined, Date.now(), u.username ?? '');
       const pid = byToken(db, r.token).id;
       if (u.photo_url !== undefined) db.prepare('UPDATE players SET photo_url = ? WHERE id = ?').run(u.photo_url, pid); // Telegram rasmi (har kirishda yangilanadi)
       if (r.created) attachAttribution(db, pid, { ref: b.ref ?? getBotRef(db, u.id), ref0: b.ref0, cid: b.cid }, clientFingerprint(db, ip, String(req.headers['user-agent'] ?? '')), Date.now()); // taklif havolasi orqali kelgan bo'lsa (botda /start ref_ ham)
@@ -445,6 +453,11 @@ const httpServer = createServer(async (req, res) => {
       const upd = await readJson(req, 65_536);
       // Bot oqimi: majburiy obuna (@Sellzen_AI) → Telegram kontakti → xush kelibsiz xabari. Javoblar API orqali (bir nechta xabar).
       const api = (method: string, body: Record<string, unknown>) => tgApi(bot.token, method, body);
+      try { // Telegram username — admin to'lovchiga yozishi uchun
+        const fr = (upd as { message?: { from?: { id?: number; username?: string } }; callback_query?: { from?: { id?: number; username?: string } } });
+        const f = fr.message?.from ?? fr.callback_query?.from;
+        if (f?.id && f.username) db.prepare('UPDATE players SET tg_username = ? WHERE tg_id = ? AND COALESCE(tg_username, \'\') <> ?').run(f.username, f.id, f.username);
+      } catch { /* ahamiyatsiz */ }
       void handleBot(upd, {
         api, publicUrl: bot.publicUrl,
         // Til: saytda tanlangan til (bog'langan hisob bo'lsa), bo'lmasa Telegram ilovasi tili
@@ -1103,11 +1116,14 @@ const httpServer = createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/pay/create') {
       if (!payReady()) throw new ApiError(503, 'To‘lov hali ulanmagan');
       const b = await readJson(req);
-      return send(res, 200, await createPayment(db, payApi, String(b.token ?? ''), String(b.track ?? ''), Number(b.days)));
+      const created = await createPayment(db, payApi, String(b.token ?? ''), String(b.track ?? ''), Number(b.days));
+      const cid = (created as { id?: unknown }).id;
+      if (typeof cid === 'string') payNotice('started', cid);
+      return send(res, 200, created);
     }
     // «Men o'tkazdim» belgisi (diagnostika: to'ladim degan, lekin tushmagan to'lovlar admin tekshiruvida)
     const pc = url.pathname.match(/^\/api\/pay\/claim\/([a-f0-9]{8,40})$/);
-    if (pc && req.method === 'POST') return send(res, 200, { ok: markClaimed(db, String(req.headers['x-token'] ?? ''), pc[1]!) });
+    if (pc && req.method === 'POST') { const ok = markClaimed(db, String(req.headers['x-token'] ?? ''), pc[1]!); if (ok) payNotice('claimed', pc[1]!); return send(res, 200, { ok }); }
     const ps = url.pathname.match(/^\/api\/pay\/(status|cancel)\/([a-f0-9]{8,40})$/);
     if (ps && req.method === (ps[1] === 'status' ? 'GET' : 'POST')) {
       const tok = String(req.headers['x-token'] ?? '');

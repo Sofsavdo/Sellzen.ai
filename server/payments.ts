@@ -94,6 +94,10 @@ export async function createPayment(db: DatabaseSync, api: HamyonApi, token: str
 }
 
 /** To'lov natijasini bir joyda qayd qiladi (callback, status tekshiruv, bekor qilish). Qayta chaqirilsa xavfsiz: obuna bir marta beriladi. */
+/** To'lov yetkazilgach (obuna ochilgach) chaqiriladi — masalan, admin Telegramiga xabar. Xato to'lovni buzmaydi. */
+let paidHook: ((paymentId: string) => void) | null = null;
+export const onPaymentPaid = (fn: ((paymentId: string) => void) | null): void => { paidHook = fn; };
+
 export function applyResult(db: DatabaseSync, id: string, status: 'paid' | 'cancel', opts: { paidAmount?: number; reason?: string } = {}, now = Date.now()): 'delivered' | 'already' | 'mismatch' | 'cancelled' | 'missing' {
   const p = get(db, id);
   if (!p) return 'missing';
@@ -105,7 +109,7 @@ export function applyResult(db: DatabaseSync, id: string, status: 'paid' | 'canc
     }
     // Faqat ochiq (yoki kech kelgan: bekor/muddati o'tgan) to'lov yetkaziladi. Holat va obuna BITTA tranzaksiyada:
     // obuna yozilmay qolsa, to'lov ham 'success' bo'lmaydi va Hamyonning qayta urinishi (yoki reconcile) uni yetkazadi.
-    return tx(db, () => {
+    const outcome = tx(db, () => {
       const r = db.prepare(`UPDATE payments SET status = 'success', paid_at = ? WHERE id = ? AND status IN (${OPEN_SQL}, 'cancelled', 'expired')`).run(now, id);
       if (Number(r.changes) === 0) return 'already' as const;
       for (const t of tracksOf(p.track)) extend(db, p.player_id, t, p.days, now); // tarif bir nechta bo'limni ochadi
@@ -115,6 +119,8 @@ export function applyResult(db: DatabaseSync, id: string, status: 'paid' | 'canc
       if (pk) grantPass(db, p.player_id, pk, p.id, now); // pass: cheklangan ovoz daqiqasi
       return 'delivered' as const;
     });
+    if (outcome === 'delivered') { try { paidHook?.(id); } catch (e) { console.error('[payments] paid hook:', (e as Error).message); } }
+    return outcome;
   }
   const r = db.prepare(`UPDATE payments SET status = 'cancelled', note = ? WHERE id = ? AND status IN (${OPEN_SQL})`).run(opts.reason ?? '', id);
   return Number(r.changes) ? 'cancelled' : 'already';
