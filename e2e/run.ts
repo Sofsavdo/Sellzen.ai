@@ -160,7 +160,9 @@ try {
     assert.ok((await p.locator('.ge-map .lang-module').count()) >= 20, 'bo‘limlar ro‘yxati');
     assert.ok((await p.locator('.ge-map a.lesson-row').count()) >= 1, 'ochiq dars bor');
     assert.equal(await p.locator('.lmap2, .chip-route').count(), 0, 'eski «yo‘l xaritasi» paneli yo‘q');
-    assert.deepEqual(await p.locator('nav.subnav a').evaluateAll((els) => els.map((e) => e.getAttribute('href'))), ['#/learn', '#/ielts', '#/cefr', '#/sat', '#/grammar', '#/games'], 'Ingliz tili ichki menyusi');
+    // 2026-12-08 (#312): Ingliz tili — bitta ro'yxat sahifasi (#/english); ichki sahifalarda yuqori menyu yo'q, «orqaga» havolasi bor
+    assert.equal(await p.locator('nav.subnav').count(), 0, 'ichki sahifada yuqori menyu yo‘q');
+    assert.equal(await p.locator('main a.back-link').first().getAttribute('href'), '#/english', '«Ingliz tili» ro‘yxatiga qaytish havolasi');
     await p.context().close();
   });
 
