@@ -1285,7 +1285,7 @@ try {
     assert.equal(await a.locator('#lim-PLAN_PRICE_ALL').inputValue(), '129000', 'Premium narxi jadvalda');
     assert.doesNotMatch(await a.locator('.limits').innerText(), /eski|sotilmaydi|Exam Preparation|All Access/, 'eski tariflar ko‘rinmaydi');
     await a.locator('.limit-tabs').getByRole('tab', { name: 'Kun/Hafta pass va aksiya' }).click();
-    await a.getByText('Aksiya sanasi').waitFor({ timeout: 8000 });
+    await a.getByRole('heading', { name: 'Aksiya sanasi' }).waitFor({ timeout: 8000 });
     assert.ok(await a.locator('#lim-PASS_DAY_PRICE').count(), 'kunlik pass narxi shu bo‘limda');
     await a.context().close();
     // Aksiya: hozirdan 2 kun — o'quvchi bosh sahifasida banner va taymer
