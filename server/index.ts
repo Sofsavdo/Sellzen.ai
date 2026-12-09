@@ -60,6 +60,7 @@ import { leagueView } from './league';
 import { assessmentUsage, hasLangAccess, refundAssessment, requirePaidAi, useAssessment } from './entitle';
 import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, tgApi, tgUpload, verifyInitData, verifyWidget, webhookSecret } from './telegram';
 import { checkMember, CHANNEL, handleBot } from './botFlow';
+import { ensureTasteTable, tasteView, tasteVoiceLeft } from './taste';
 import { ensurePayNotifyTable, notifyPayment, type PayEvent } from './payNotify';
 import { botProfile } from './botProfile';
 import { isAdminTg, statNumbers, statText } from './botStats';
@@ -67,6 +68,7 @@ import { adminChats, adminFileOf, adminReply, adminThread, resendUndelivered, as
 import { runReminders, setRemind, setRemindHour } from './reminders';
 import { runNudges } from './nudges';
 import { runWallOffers } from './wallOffers';
+import { ensureReminderTables, runPayReminders } from './payReminders';
 import { assertCanSend, audienceOf, parseInput as parseBroadcast, recent as recentBroadcasts, runBroadcast } from './broadcast';
 import { runLeagueNotices } from './leagueNotify';
 import { expectOf, MAX_AUDIO, NATIVE_STT_CODE, recordStt, sttAllowed, sttConfigFromEnv, sttHealthy, transcribeLearner } from './stt';
@@ -138,6 +140,8 @@ ensureMemoryTable(db);
 ensureLeadsTable(db);
 ensureSupportTables(db);
 ensurePayNotifyTable(db);
+ensureTasteTable(db);
+ensureReminderTables(db);
 ensureActivityTables(db);
 ensurePartnersTable(db);
 ensureElchiTables(db);
@@ -966,6 +970,7 @@ const httpServer = createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/coach/minutes') {
       const tk = String(req.headers['x-token'] ?? ''); const pid = byToken(db, tk).id; const sub = entitlements(db, tk).plan !== null; const mr = roleOf(db, pid); const open = sub || mr === 'admin' || mr === 'methodologist';
       const planNow = sub ? entitlements(db, String(req.headers['x-token'] ?? '')).plan : null;
+      if (!sub && !open) { const tv = tasteView(db, pid); if (tv.voiceSec >= 5) return send(res, 200, { subscribed: false, open: true, taste: true, total: Math.round(tv.voiceSec / 60), left: Math.floor(tv.voiceSec / 60), leftSec: tv.voiceSec }); }
       if (planNow === 'premium') return send(res, 200, { subscribed: true, open, premium: true, total: Math.round(premiumDailySeconds() / 60), left: Math.floor(voiceLeft(db, pid, planNow) / 60) });
       if (planNow === 'general' && isPassOnly(db, pid, Date.now())) return send(res, 200, { subscribed: true, open, total: Math.round(passVoice(db, pid, Date.now()).total / 60), left: Math.floor(voiceLeft(db, pid, planNow) / 60) }); // Kun/Hafta pass
       return send(res, 200, { subscribed: sub, open, total: Math.round(planMonthSeconds(planNow) / 60), left: Math.floor((sub ? voiceLeft(db, pid, planNow) : callLeft(db, pid, false)) / 60) });
@@ -1112,7 +1117,7 @@ const httpServer = createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/pay/config') {
       return send(res, 200, { enabled: payReady(), demo: DEMO, limits: publicLimits(), promo: { ...publicPromo(db), now: Date.now() }, periods: PERIODS.map((p) => ({ days: p.days, label: p.label, note: p.note ?? null, prices: Object.fromEntries(PLAN_IDS.map((t) => [t, priceFor(t, p.days)])) })) });
     }
-    if (req.method === 'GET' && url.pathname === '/api/me') { const tk = String(req.headers['x-token'] ?? ''); const e = entitlements(db, tk); const pid = byToken(db, tk).id; const xl = reqLang(req); if (/^(uz|en|ru|kk|ky|tg)$/.test(xl)) db.prepare('UPDATE players SET lang = ? WHERE id = ?').run(xl, pid); return send(res, 200, { ...e, ai: assessmentUsage(db, pid), role: roleOf(db, pid), photo: (db.prepare('SELECT photo_url FROM players WHERE id = ?').get(pid) as { photo_url: string | null } | undefined)?.photo_url ?? null }); }
+    if (req.method === 'GET' && url.pathname === '/api/me') { const tk = String(req.headers['x-token'] ?? ''); const e = entitlements(db, tk); const pid = byToken(db, tk).id; const xl = reqLang(req); if (/^(uz|en|ru|kk|ky|tg)$/.test(xl)) db.prepare('UPDATE players SET lang = ? WHERE id = ?').run(xl, pid); return send(res, 200, { ...e, ai: assessmentUsage(db, pid), taste: tasteView(db, pid), role: roleOf(db, pid), photo: (db.prepare('SELECT photo_url FROM players WHERE id = ?').get(pid) as { photo_url: string | null } | undefined)?.photo_url ?? null }); }
     if (req.method === 'POST' && url.pathname === '/api/pay/create') {
       if (!payReady()) throw new ApiError(503, 'To‘lov hali ulanmagan');
       const b = await readJson(req);
@@ -1269,7 +1274,7 @@ if (live) attachLive(httpServer, {
       const p = byToken(db, token);
       const role = roleOf(db, p.id);
       const plan = entitlements(db, token).plan;
-      return { id: p.id, staff: role === 'admin' || role === 'methodologist', subscriberLeftSec: voiceLeft(db, p.id, plan), plan };
+      return { id: p.id, staff: role === 'admin' || role === 'methodologist', subscriberLeftSec: plan ? voiceLeft(db, p.id, plan) : tasteVoiceLeft(db, p.id), plan };
     } catch (e) { if (!(e instanceof ApiError && e.status === 401)) console.log(`[live] kirishda xato: ${String((e as Error)?.message ?? e).slice(0, 160)}`); return null; }
   },
   prompt: (o) => buildLivePrompt(o),
@@ -1319,6 +1324,8 @@ if (bot?.publicUrl && process.env.TG_REMINDERS !== '0') setInterval(() => { runL
 if (bot?.publicUrl && process.env.TG_REMINDERS !== '0') setInterval(() => { runReminders(db, (b) => tgApi(bot.token, 'sendMessage', b).then(() => undefined), appUrl(bot.publicUrl!, '/learn'), Date.now(), (lang, t) => trServer(db, lang ?? undefined, t)).then((n) => { if (n) console.log('Eslatma yuborildi: %s ta', n); }).catch((e) => console.warn('eslatma xato', (e as Error).message)); }, 10 * 60_000);
 // Bepul limitga urilgan o'quvchiga qisqa taklif (Kun/Hafta pass + promo kod): kuniga 1 marta, 9:00–22:00 Toshkent. O'chirish: TG_WALL_OFFERS=0
 if (bot?.publicUrl && process.env.TG_WALL_OFFERS !== '0') setInterval(() => { runWallOffers(db, (b) => tgApi(bot.token, 'sendMessage', b).then(() => undefined), appUrl(bot.publicUrl!, '/pricing'), Date.now(), (lang, t) => trServer(db, lang ?? undefined, t)).then((n) => { if (n) console.log('wall offers sent: %s', n); }).catch((e) => console.warn('wall offer failed', (e as Error).message)); }, 5 * 60_000);
+// To'lov yarim qoldi + obuna tugashi eslatmalari (30 daqiqa / 3 va 1 kun / tugagach): har 5 daqiqada, 8:00–22:00 Toshkent. O'chirish: TG_PAY_REMINDERS=0
+if (bot?.publicUrl && process.env.TG_PAY_REMINDERS !== '0') setInterval(() => { runPayReminders(db, (b) => tgApi(bot.token, 'sendMessage', b).then(() => undefined), appUrl(bot.publicUrl!, '/pricing'), Date.now(), (lang, t) => trServer(db, lang ?? undefined, t)).then((n) => { if (n) console.log('pay reminders sent: %s', n); }).catch((e) => console.warn('[payReminders]', (e as Error).message)); }, 5 * 60_000).unref();
 // Karta xabarlari tahlili tuzatilgach: oxirgi 24 soatdagi «summa topilmadi» xabarlarni qayta o'qiydi (bir marta, ishga tushgach)
 setTimeout(() => { try { const r = reprocessNotices(db, getCardCfg(), Date.now()); if (r.checked) console.log('[cardpay] qayta tekshirildi: %j', r); } catch (e) { console.warn('[cardpay.reprocess]', (e as Error).message); } }, 45_000).unref();
 // Aloqa xabarlari (Telegram): har bir ulangan o'quvchiga kamida 2–3 kunda bitta (18:00–21:00 Toshkent). O'chirish: TG_NUDGES=0

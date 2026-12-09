@@ -4,6 +4,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { PlanId } from '../src/config';
 import { ApiError, byToken } from './db';
 import { freeAssessKey } from './freeQuota';
+import { refundTaste, takeTaste } from './taste';
 import { settingValue } from './settings';
 
 /** Faol tarif: voice + exam + grammar → premium, exam + grammar → all, faqat exam → exam, faqat grammar → general. */
@@ -38,7 +39,10 @@ export function useAssessment(db: DatabaseSync, token: string, kind: AssessKind,
   const paidLimit = assessLimit(planOf(db, p.id, now), kind);
   // Egasi qarori (2026-12-08): AI baholash bepul tarifda yopiq — faqat tarif bilan (sozlamadan qat'i nazar).
   const limit = paidLimit;
-  if (limit <= 0) throw new ApiError(402, `AI ${name} baholash tarif bilan ochiladi (Premium va VIP).`);
+  if (limit <= 0) {
+    if (takeTaste(db, p.id, kind, now)) return { playerId: p.id, used: 1, limit: 1 }; // bir martalik tatib ko'rish (tasdiqlangan hisob)
+    throw new ApiError(402, `AI ${name} baholash tarif bilan ochiladi (Premium va VIP).`);
+  }
   const key = monthKey(kind, now);
   const row = db.prepare('SELECT calls FROM ai_usage WHERE player_id = ? AND day = ?').get(p.id, key) as { calls: number } | undefined;
   const used = row?.calls ?? 0;
@@ -47,6 +51,7 @@ export function useAssessment(db: DatabaseSync, token: string, kind: AssessKind,
   return { playerId: p.id, used: used + 1, limit };
 }
 export function refundAssessment(db: DatabaseSync, playerId: number, kind: AssessKind, now = Date.now()): void {
+  if (assessLimit(planOf(db, playerId, now), kind) <= 0) { refundTaste(db, playerId, kind); return; } // tatib ko'rish qaytariladi
   const key = assessLimit(planOf(db, playerId, now), kind) > 0 ? monthKey(kind, now) : freeAssessKey(kind, now);
   db.prepare('UPDATE ai_usage SET calls = MAX(0, calls - 1) WHERE player_id = ? AND day = ?').run(playerId, key);
 }
