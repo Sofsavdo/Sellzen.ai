@@ -31,7 +31,7 @@ refundAssessment(db, id('Exam1'), 'writing', T0);
 assert.equal(useAssessment(db, ex.token, 'writing', T0).used, 10, 'provayder xatosidan keyin qaytarilgan kvota qayta ishlatiladi');
 assert.equal(useAssessment(db, ex.token, 'speaking', T0).used, 1, 'writing va speaking alohida hisoblanadi');
 assert.equal(useAssessment(db, ex.token, 'writing', Date.UTC(2026, 11, 2)).used, 1, 'yangi oy');
-assert.deepEqual(assessmentUsage(db, id('All1'), T0), { writing: { used: 0, limit: 20, period: 'month' }, speaking: { used: 0, limit: 20, period: 'month' } });
+assert.deepEqual(assessmentUsage(db, id('All1'), T0), { writing: { used: 0, limit: 20, period: 'month', pack: 0 }, speaking: { used: 0, limit: 20, period: 'month', pack: 0 } });
 // «Tillar» huquqi: o'z obunasi yoki exam+grammar (All Access/Premium); faqat bittasi — yo'q
 void lang;
 extend(db, id('Lang1'), 'lang', 30, T0);
