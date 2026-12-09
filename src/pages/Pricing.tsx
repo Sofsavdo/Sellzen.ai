@@ -21,7 +21,7 @@ export default function Pricing() {
   const p = useProfile();
   const [cfg, setCfg] = useState<PayConfig | null>(null);
   const [ai, setAi] = useState<boolean | null>(null);
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(90); // 3 oy standart: bir marta to'laydi, har oy qo'lda o'tkazish ishqalanishi yo'q (egasi, 2026-12-09)
   const disc = useDiscount(); // promo-chegirma (kod kiritilgan bo'lsa): tarif narxlari arzonlashadi
   useEffect(() => {
     track('pricing_view'); trackUser('pricing_view');

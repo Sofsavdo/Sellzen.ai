@@ -139,7 +139,7 @@ export default function Coach() {
   const nav = useRef<{ route: string; spoke: boolean; timer: ReturnType<typeof setTimeout> | null } | null>(null); // "darsga o't": ustoz tasdiqlab bo'lgach o'tamiz
   const finePointer = typeof window !== 'undefined' && !!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
   const [serverDown, setServerDown] = useState(false);
-  const [minutes, setMinutes] = useState<{ subscribed: boolean; open?: boolean; premium?: boolean; left: number; total: number } | null>(null);
+  const [minutes, setMinutes] = useState<{ subscribed: boolean; open?: boolean; premium?: boolean; taste?: boolean; left: number; total: number } | null>(null);
   const turns = useRef<Turn[]>([]);
   const liveRef = useRef(false);
   const endRef = useRef<(() => void) | null>(null);
@@ -398,7 +398,7 @@ export default function Coach() {
             <h2>{L('Sellzen ustoz')}</h2>
             {!acc && <p>{L('Gapiring — Sellzen tinglaydi va xatoingizni tuzatadi.')}</p>}
             {acc && minutes === null && <span className="pill" style={{ visibility: 'hidden' }} aria-hidden="true">{L('Bepul: haftasiga {0} daqiqa', [FREE_INFO.liveMinutesPerWeek])}</span>}{/* daqiqalar yuklanguncha joy band — sahifa sakramaydi */}
-            {minutes?.subscribed ? <span className="pill">{minutes.premium ? L('Bugun {0} daqiqa qoldi', [minutes.left]) : L('{0} daqiqa qoldi', [minutes.left])}</span> : minutes && FREE_INFO.liveMinutesPerWeek > 0 ? <span className="pill">{L('Bepul: haftasiga {0} daqiqa', [FREE_INFO.liveMinutesPerWeek])}</span> : null}
+            {minutes?.subscribed ? <span className="pill">{minutes.premium ? L('Bugun {0} daqiqa qoldi', [minutes.left]) : L('{0} daqiqa qoldi', [minutes.left])}</span> : minutes?.taste ? <span className="pill">{L('🎁 Bepul sinov: {0} daqiqa (bir marta)', [Math.max(1, minutes.left)])}</span> : minutes && FREE_INFO.liveMinutesPerWeek > 0 ? <span className="pill">{L('Bepul: haftasiga {0} daqiqa', [FREE_INFO.liveMinutesPerWeek])}</span> : null}
           </div>
         </div>
         {limitMsg && <LimitNote msg={limitMsg} kind={limitKind} subscribed={!!minutes?.subscribed} />}

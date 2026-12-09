@@ -18,6 +18,11 @@ export const SETTINGS: SettingDef[] = [
   { key: 'FREE_SPEAKING_PER_WEEK', group: 'free', label: 'Haftasiga bepul AI Speaking baholash', hint: 'Yopiq: AI baholash faqat tarif bilan (bu sozlama ishlamaydi)', def: 0, min: 0, max: 50 },
   { key: 'LIVE_FREE_WEEKLY_MINUTES', group: 'free', label: 'Bepul ovozli suhbat (Sellzen), haftasiga', hint: 'Yopiq: jonli ustoz faqat tarif bilan (bu sozlama ishlamaydi)', def: 0, min: 0, max: 600, unit: 'min' },
   { key: 'COACH_FREE_DAILY_ANSWERS', group: 'free', label: 'Kuniga bepul ovozli javoblar (matnli suhbatda)', hint: 'Yopiq: Sellzen ustoz faqat tarif bilan (bu sozlama ishlamaydi)', def: 0, min: 0, max: 500 },
+  // Tatib ko'rish (bir martalik AI sinovi, tasdiqlangan hisoblar uchun)
+  { key: 'TASTE_WRITING', group: 'free', label: 'Tatib ko‘rish: bepul AI Writing baholash (umrbod)', hint: 'Tasdiqlangan hisobga bir marta. 0 — o‘chiq. Xarajat ≈ $0,05', def: 1, min: 0, max: 5 },
+  { key: 'TASTE_SPEAKING', group: 'free', label: 'Tatib ko‘rish: bepul AI Speaking baholash (umrbod)', hint: '0 — o‘chiq. Xarajat ≈ $0,15', def: 1, min: 0, max: 5 },
+  { key: 'TASTE_VOICE_SEC', group: 'free', label: 'Tatib ko‘rish: jonli ovozli suhbat (umrbod)', hint: '0 — o‘chiq. 180 s ≈ $0,17', def: 180, min: 0, max: 1800, unit: 'sek' },
+  { key: 'TASTE_GLOBAL_DAILY', group: 'free', label: 'Tatib ko‘rish: kunlik umumiy chegara (sinovlar soni)', hint: '0 — hamma sinov o‘chiq. Kuniga ≈ chegara × $0,12', def: 60, min: 0, max: 5000 },
   // Obuna tariflari
   { key: 'COACH_CALL_MONTH_MINUTES', group: 'plans', label: 'Starter: ovozli suhbat, oyiga', def: 30, min: 0, max: 3000, unit: 'min' },
   { key: 'PLAN_EXAM_VOICE_MINUTES', group: 'plans', label: 'Exam Preparation (eski, sotilmaydi): ovozli suhbat, oyiga', def: 60, min: 0, max: 3000, unit: 'min', legacy: true },
