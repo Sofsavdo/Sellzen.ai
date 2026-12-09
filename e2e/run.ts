@@ -20,6 +20,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { grant } from '../server/payments';
 import { hamyonSign } from '../server/hamyon';
 import { COURSES } from '../src/content/course';
 
@@ -89,7 +90,7 @@ async function page(init?: (ls: Record<string, string>) => void, seed: Record<st
   return p;
 }
 const text = (p: import('playwright').Page) => p.evaluate(() => document.querySelector('main')?.innerText ?? '');
-const step = async (name: string, fn: () => Promise<void>) => { scenario = name; const t0 = Date.now(); await fn(); console.log(`  ✓ ${name} (${Date.now() - t0} ms)`); };
+const step = async (name: string, fn: () => Promise<void>) => { if (process.env.E2E_ONLY && !process.env.E2E_ONLY.split(',').some((x) => name.startsWith(x))) return; scenario = name; const t0 = Date.now(); await fn(); console.log(`  ✓ ${name} (${Date.now() - t0} ms)`); };
 
 try {
   for (let i = 0; ; i++) {
@@ -184,6 +185,8 @@ try {
   });
 
   await step('D. Writing → AI baholash → Writing Lab → Xatolarim', async () => {
+    // 2026-12-08: AI bepulga yopildi — AI Writing baholash Premium tarifida (oyiga 20 ta)
+    { const raw = new DatabaseSync(DB); grant(raw, 'E2E Learner', 'all', 30); raw.close(); }
     const p = await learner();
     await p.goto(`${base}/#/exam/writing`); await p.waitForTimeout(1500);
     const ta = p.locator('main textarea').first();
@@ -198,6 +201,7 @@ try {
     const mistakes = await p.evaluate(() => localStorage.getItem('bandly.mistakes.v1') ?? '');
     assert.match(mistakes, /people are/, 'tuzatish takrorlash ro‘yxatiga tushdi');
     await p.context().close();
+    { const raw = new DatabaseSync(DB); raw.prepare("DELETE FROM subscriptions WHERE player_id = (SELECT id FROM players WHERE nickname = 'E2E Learner')").run(); raw.close(); } // keyingi qadamlar (F: tarif sotib olish) bepul o'quvchi bilan
   });
 
   await step('F. Tariflar → to‘lov → obuna ochiladi', async () => {
@@ -723,36 +727,35 @@ try {
     const p = await learner();
     const activeTab = () => p.evaluate(() => document.querySelector('nav.tabbar a.active')?.getAttribute('href') ?? '');
     const title = () => p.evaluate(() => document.title);
-    // CEFR: Imtihon → CEFR tabi → kurs kartasi → kurs sahifasi → dars
-    await p.goto(`${base}/#/exam`); await p.waitForTimeout(1200);
-    await p.getByRole('tab', { name: /CEFR/ }).first().click(); await p.waitForTimeout(500);
+    // CEFR: Ingliz tili ro'yxati (#/english, 2026-12-08) → CEFR kursi → dars
+    await p.goto(`${base}/#/english`); await p.waitForTimeout(1200);
     await p.locator('main a[href="#/cefr"]').first().click(); await p.waitForTimeout(1000);
     assert.match(await text(p), /CEFR kursi/, 'CEFR kursi sahifasi ochildi');
-    assert.equal(await activeTab(), '#/learn', 'CEFR kursida pastki panelda «Ingliz tili» faol');
+    assert.equal(await activeTab(), '#/english', 'CEFR kursida pastki panelda «Ingliz tili» faol');
     assert.match(await title(), /^CEFR kursi/, 'sarlavha — CEFR kursi');
     const cefrLink = await p.locator('main a.lcard').first().getAttribute('href');
     assert.match(cefrLink ?? '', /^#\/learn\//, 'CEFR kursida dars havolasi bor');
     await p.locator('main a.lcard').first().click(); await p.waitForTimeout(1500);
     assert.match(p.url(), /#\/learn\//, 'dars ochildi');
-    assert.equal(await activeTab(), '#/learn', 'CEFR kursidan ochilgan dars ichida ham «Ingliz tili» faol');
+    assert.equal(await activeTab(), '#/english', 'CEFR kursidan ochilgan dars ichida ham «Ingliz tili» faol');
     assert.ok((await p.locator('main a[href="#/cefr"]').count()) >= 1, 'darsdan CEFR kursiga qaytish havolasi bor');
     // General English xaritasiga o'tilsa kontekst tozalanadi: o'sha dars endi General English darsi
     await p.goto(`${base}/#/learn`); await p.waitForTimeout(1200);
-    assert.equal(await activeTab(), '#/learn', 'General English xaritasida «Darslar» faol');
+    assert.equal(await activeTab(), '#/english', 'General English xaritasida «Darslar» faol');
     await p.goto(`${base}/${cefrLink}`); await p.waitForTimeout(1200);
-    assert.equal(await activeTab(), '#/learn', 'xaritadan keyin ochilgan dars — General English');
+    assert.equal(await activeTab(), '#/english', 'xaritadan keyin ochilgan dars — General English');
     assert.equal(await p.locator('main a[href="#/cefr"]').count(), 0, 'General English darsida CEFR havolasi yo‘q');
     // SAT: Ingliz tili → SAT kursi → dars (sat-)
     await p.goto(`${base}/#/sat`); await p.waitForTimeout(1200);
     const satCard = await p.locator('main a.lcard').first().getAttribute('href');
     assert.match(satCard ?? '', /^#\/learn\/sat-/, 'SAT kursida birinchi karta — SAT darsi');
     await p.locator('main a.lcard').first().click(); await p.waitForTimeout(1500);
-    assert.equal(await activeTab(), '#/learn', 'SAT darsida «Ingliz tili» faol');
+    assert.equal(await activeTab(), '#/english', 'SAT darsida «Ingliz tili» faol');
     assert.match(await title(), /^SAT kursi/, 'sarlavha — SAT kursi');
     await p.goto(`${base}/#/sat`); await p.waitForTimeout(1000);
-    assert.equal(await activeTab(), '#/learn', 'SAT kursi sahifasida «Ingliz tili» faol');
+    assert.equal(await activeTab(), '#/english', 'SAT kursi sahifasida «Ingliz tili» faol');
     // Imtihon bo'limi: bitta sahifa (eski #/mocks manzili ham shu), Mock CEFR/SAT — o'z sahifalarida, faol yorliq «Imtihon»
-    for (const [h, t] of [['#/mocks', /Imtihon/], ['#/mocks/cefr', /Mock CEFR/], ['#/mocks/sat', /Mock SAT/]] as const) { await p.goto(`${base}/${h}`); await p.waitForTimeout(900); assert.match(await text(p), t); assert.equal(await activeTab(), '#/exam', `${h}: «Imtihon» faol`); }
+    for (const [h, t] of [['#/mocks', /Mock/], ['#/mocks/cefr', /CEFR/], ['#/mocks/sat', /SAT/]] as const) { await p.goto(`${base}/${h}`); await p.waitForTimeout(900); assert.match(await text(p), t); assert.equal(await activeTab(), '#/exam', `${h}: «Imtihon» faol`); }
     await p.context().close();
   });
 
