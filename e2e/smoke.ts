@@ -27,7 +27,9 @@ let bad = 0;
 for (const r of routes) {
   const before = errs.length;
   await page.goto(`${base}/#/${r}`); await page.waitForTimeout(1200);
-  const len = (await page.locator('body').innerText()).length;
+  // Sovuq yuklanish (birinchi sahifa, band CI): katta bo'laklar kechroq keladi — chizilishini 8 soniyagacha kutamiz; oq ekran baribir ushlanadi
+  let len = (await page.locator('body').innerText()).length;
+  for (let i = 0; len < 100 && i < 34; i++) { await page.waitForTimeout(200); len = (await page.locator('body').innerText()).length; }
   const e = errs.slice(before);
   if (len < 100 || e.length) { bad++; console.log('MUAMMO', r || 'bosh sahifa', 'matn uzunligi', len, JSON.stringify(e)); }
 }
