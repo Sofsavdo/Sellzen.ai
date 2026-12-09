@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createDb, join } from './db';
-import { grant } from './payments';
-import { findUsers } from './adminUsers';
+import { grant, listPayments } from './payments';
+import { findUsers, searchUsers } from './adminUsers';
 
 const db = createDb();
 const T = Date.UTC(2026, 10, 1);
@@ -21,4 +21,28 @@ assert.deepEqual(findUsers(db, '_').map((u) => u.nickname).sort(), ['Ali_100', '
 assert.equal(findUsers(db, '').length, 4, 'bo‘sh so‘rov — eng yangilar');
 assert.equal(findUsers(db, '')[0]!.nickname, 'x_y');
 assert.ok(!('token' in a), 'token qaytarilmaydi');
+// Filtr va saralash (admin «O'quvchilar»): obunali / to'lagan / bepul / xodim / yangi; jami soni
+const N = T + 2 * 86_400_000;
+assert.deepEqual(searchUsers(db, '', 50, { filter: 'subscribed' }, N).users.map((u) => u.nickname), ['Aliya']);
+assert.deepEqual(searchUsers(db, '', 50, { filter: 'paying' }, N).users.map((u) => u.nickname), ['Aliya']);
+assert.equal(searchUsers(db, '', 50, { filter: 'free' }, N).total, 3);
+db.prepare("UPDATE players SET role = 'teacher' WHERE nickname = 'Vali'").run();
+assert.deepEqual(searchUsers(db, '', 50, { filter: 'staff' }, N).users.map((u) => u.nickname), ['Vali']);
+assert.equal(searchUsers(db, '', 50, { filter: 'new7' }, T + 30 * 86_400_000).total, 0, '7 kundan eski');
+db.prepare("UPDATE players SET xp = 500 WHERE nickname = 'Ali_100'").run();
+assert.equal(searchUsers(db, '', 50, { sort: 'xp' }, N).users[0]!.nickname, 'Ali_100');
+assert.equal(searchUsers(db, '', 50, { sort: 'paid' }, N).users[0]!.nickname, 'Aliya');
+assert.equal(searchUsers(db, 'ali', 1, {}, N).total, 3, 'jami — limitdan qat’i nazar');
+// To'lovlar: holat guruhlari, tarif, laqab, davr
+const vId = (db.prepare("SELECT id FROM players WHERE nickname = 'Vali'").get() as { id: number }).id;
+db.prepare("INSERT INTO payments (id, player_id, track, days, amount, status, created_at, claimed_at) VALUES ('p3', ?, 'exam', 30, 99000, 'pending', ?, ?)").run(vId, T + 100, T + 200);
+db.prepare("INSERT INTO payments (id, player_id, track, days, amount, status, created_at) VALUES ('p4', ?, 'exam', 30, 99000, 'prepared', ?)").run(vId, T + 300);
+const all = listPayments(db, {}, N);
+assert.deepEqual(all.counts, { all: 4, paid: 1, pending: 1, claimed: 1, failed: 1, paidSum: 129000 });
+assert.deepEqual(listPayments(db, { group: 'claimed' }, N).payments.map((p) => (p as { id: string }).id), ['p3'], '«To‘ladim» dedi, lekin tushmagan');
+assert.deepEqual(listPayments(db, { group: 'failed' }, N).payments.map((p) => (p as { id: string }).id), ['p2']);
+assert.equal(listPayments(db, { track: 'exam' }, N).total, 2);
+assert.equal(listPayments(db, { q: 'vali' }, N).counts.all, 2);
+assert.equal(listPayments(db, { days: 1 }, T + 3 * 86_400_000).counts.all, 0, 'davr filtri');
+assert.equal(listPayments(db, { q: '%' }, N).counts.all, 0, '% oddiy belgi');
 console.log('adminUsers: OK');

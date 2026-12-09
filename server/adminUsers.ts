@@ -7,19 +7,38 @@ export interface AdminUser {
   subs: { track: string; until: number }[]; paidCount: number; paidSum: number; lastPaidAt: number | null;
 }
 
-/** Laqabning bir qismi bo'yicha qidiruv (katta-kichik harf farqsiz), eng faol 20 ta. Bo'sh so'rov — eng yangi ro'yxatdan o'tganlar. */
-export function findUsers(db: DatabaseSync, q: string, limit = 20): AdminUser[] {
+export type UserFilter = 'all' | 'subscribed' | 'paying' | 'free' | 'staff' | 'new7';
+export type UserSort = 'new' | 'active' | 'xp' | 'paid';
+/** Laqabning bir qismi bo'yicha qidiruv (katta-kichik harf farqsiz) + filtr (obunali, to'lagan, bepul, xodim, yangi) va saralash. Bo'sh so'rov — eng yangi ro'yxatdan o'tganlar. */
+export function findUsers(db: DatabaseSync, q: string, limit = 20, opts: { filter?: string; sort?: string } = {}, now = Date.now()): AdminUser[] {
+  return searchUsers(db, q, limit, opts, now).users;
+}
+export function searchUsers(db: DatabaseSync, q: string, limit = 20, opts: { filter?: string; sort?: string } = {}, now = Date.now()): { users: AdminUser[]; total: number } {
   const term = String(q ?? '').trim().slice(0, 40);
-  const like = `%${term.replace(/[\\%_]/g, (c) => '\\' + c)}%`;
-  const rows = (term
-    ? db.prepare("SELECT id, nickname, xp, streak, role, created_at, updated_at FROM players WHERE lower(nickname) LIKE lower(?) ESCAPE '\\' ORDER BY (lower(nickname) = lower(?)) DESC, updated_at DESC LIMIT ?").all(like, term, limit)
-    : db.prepare('SELECT id, nickname, xp, streak, role, created_at, updated_at FROM players ORDER BY created_at DESC LIMIT ?').all(limit)) as { id: number; nickname: string; xp: number; streak: number; role: string | null; created_at: number; updated_at: number }[];
+  const where: string[] = []; const args: (string | number)[] = [];
+  if (term) { where.push("lower(p.nickname) LIKE lower(?) ESCAPE '\\'"); args.push(`%${term.replace(/[\\%_]/g, (c) => '\\' + c)}%`); }
+  const subNow = 'EXISTS (SELECT 1 FROM subscriptions s WHERE s.player_id = p.id AND s.until > ?)';
+  const paid = "EXISTS (SELECT 1 FROM payments y WHERE y.player_id = p.id AND y.status = 'success')";
+  switch (opts.filter) {
+    case 'subscribed': where.push(subNow); args.push(now); break;
+    case 'paying': where.push(paid); break;
+    case 'free': where.push(`NOT ${subNow}`); args.push(now); break;
+    case 'staff': where.push('p.role IS NOT NULL'); break;
+    case 'new7': where.push('p.created_at >= ?'); args.push(now - 7 * 86_400_000); break;
+    default: break;
+  }
+  const w = where.length ? ` WHERE ${where.join(' AND ')}` : '';
+  const order = opts.sort === 'active' ? 'p.updated_at DESC' : opts.sort === 'xp' ? 'p.xp DESC' : opts.sort === 'paid' ? "(SELECT COALESCE(SUM(COALESCE(y.hamyon_amount, y.amount)), 0) FROM payments y WHERE y.player_id = p.id AND y.status = 'success') DESC, p.created_at DESC" : term ? '(lower(p.nickname) = lower(?)) DESC, p.updated_at DESC' : 'p.created_at DESC';
+  const orderArgs = !opts.sort && term ? [term] : [];
+  const total = (db.prepare(`SELECT COUNT(*) AS n FROM players p${w}`).get(...args) as { n: number }).n;
+  const rows = db.prepare(`SELECT p.id, p.nickname, p.xp, p.streak, p.role, p.created_at, p.updated_at FROM players p${w} ORDER BY ${order} LIMIT ?`).all(...args, ...orderArgs, Math.max(1, Math.min(500, limit))) as { id: number; nickname: string; xp: number; streak: number; role: string | null; created_at: number; updated_at: number }[];
   const subQ = db.prepare('SELECT track, until FROM subscriptions WHERE player_id = ? ORDER BY until DESC');
   const payQ = db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(COALESCE(hamyon_amount, amount)), 0) AS s, MAX(paid_at) AS last FROM payments WHERE player_id = ? AND status = 'success'");
-  return rows.map((r) => {
+  const users = rows.map((r) => {
     const pay = payQ.get(r.id) as { n: number; s: number; last: number | null };
     return { id: r.id, nickname: r.nickname, xp: r.xp, streak: r.streak, role: r.role, createdAt: r.created_at, updatedAt: r.updated_at, subs: subQ.all(r.id) as { track: string; until: number }[], paidCount: pay.n, paidSum: pay.s, lastPaidAt: pay.last };
   });
+  return { users, total };
 }
 
 export interface TimelineEvent { ts: number; kind: 'joined' | 'login' | 'payment' | 'paid' | 'grant' | 'role' | 'seen'; text: string }
