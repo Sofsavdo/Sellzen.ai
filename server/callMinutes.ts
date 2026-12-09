@@ -5,6 +5,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { tzDay } from './day';
 import { SALE_PLANS } from '../src/config';
 import { settingValue } from './settings';
+import { packLeft, takePack } from './packs';
+import { planOf } from './entitle';
 import { ensurePassTable, isPassOnly, passVoice, spendPass } from './passes';
 
 /** Tariflardagi eng kichik oylik daqiqa (General; tariflar bo'yicha: planMonthSeconds). Sotilgan va berilgan bitta manbadan. */
@@ -27,7 +29,17 @@ export function callUsed(db: DatabaseSync, playerId: number, now = Date.now()): 
 }
 export function addCall(db: DatabaseSync, playerId: number, seconds: number, now = Date.now()): void {
   if (!(seconds > 0)) return;
+  const before = callUsed(db, playerId, now);
   db.prepare('INSERT INTO call_usage (month, player_id, seconds) VALUES (?, ?, ?) ON CONFLICT(month, player_id) DO UPDATE SET seconds = seconds + excluded.seconds').run(month(now), playerId, seconds);
+  // Oylik daqiqa tugagach ortiqcha soniyalar sotib olingan «Ovoz» paketidan ayriladi (VIP — kunlik hisob, paket yo'q; pass — alohida)
+  try {
+    const plan = planOf(db, playerId, now);
+    if (plan && plan !== 'premium' && !isPassOnly(db, playerId, now)) {
+      const total = planMonthSeconds(plan);
+      const over = Math.max(0, before + seconds - total) - Math.max(0, before - total);
+      if (over > 0) takePack(db, playerId, 'voice', over);
+    }
+  } catch { /* paket hisobi asosiy hisobni buzmasin */ }
   if (isPassOnly(db, playerId, now)) spendPass(db, playerId, seconds, now); // pass daqiqasi alohida hisoblanadi
 }
 /** Obunachining shu oyda qolgan soniyalari (obuna bo'lmasa 0). */
@@ -50,5 +62,5 @@ export function voiceLeft(db: DatabaseSync, playerId: number, plan: string | nul
   if (!plan) return 0;
   if (plan === 'premium') return Math.max(0, premiumDailySeconds() - voiceUsedToday(db, playerId, now));
   if (plan === 'general' && isPassOnly(db, playerId, now)) return passVoice(db, playerId, now).left; // Kun/Hafta pass: cheklangan daqiqa
-  return callLeft(db, playerId, true, now, planMonthSeconds(plan));
+  return callLeft(db, playerId, true, now, planMonthSeconds(plan)) + packLeft(db, playerId, 'voice'); // + sotib olingan paket
 }

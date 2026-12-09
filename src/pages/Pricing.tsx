@@ -7,6 +7,7 @@ import { fmtDate, fmtSum, payConfig, startPurchase, type PayConfig } from '../li
 import { setPlan, useProfile } from '../lib/store';
 import { Illo } from '../components/Illo';
 import { PassOffer } from '../components/PassOffer';
+import { PackOffer } from '../components/PackOffer';
 import { PromoRedeem } from '../components/PromoRedeem';
 import { track, trackUser } from '../lib/track';
 import { discountedPrice } from '../lib/discount';
@@ -60,6 +61,7 @@ export default function Pricing() {
 
       {!ready ? <div className="card skel" role="status" aria-label={L('Yuklanmoqda…')} style={{ minHeight: 900 }} /> : <>
       <PassOffer />
+      {live && <PackOffer packs={cfg?.packs ?? []} />}
       <PromoRedeem />
       {disc && live && <div className="card promo-disc" role="status"><Sparkles size={18} aria-hidden="true" /> <span><b>{L('{0}% chegirma faol', [disc.percent])}</b> · {L('Istalgan tarifni arzonroq to‘lang — qolgan vaqt: {0}', [leftText(disc.until)])}</span></div>}
       <div className="plans5">
