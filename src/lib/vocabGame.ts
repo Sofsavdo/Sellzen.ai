@@ -1,4 +1,5 @@
 import { vocab, type Word } from '../content/vocab';
+import { cleanTyped } from './typed';
 import { say } from './speech';
 
 export const shuffle = <T,>(a: readonly T[]): T[] => {
@@ -32,7 +33,7 @@ export function distinctWords(ids: readonly string[], byId: Record<string, Word>
 
 /** Imlo o'yini: shu ma'noga ega har qanday so'z to'g'ri (masalan, «taxminan» — roughly ham, approximately ham). */
 export function spellingAccepts(target: Word, typed: string, pool: readonly Word[] = vocab): boolean {
-  const n = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const n = (s: string) => cleanTyped(s).toLowerCase().replace(/[^a-z0-9]/g, '');
   const t = n(typed); if (!t) return false;
   if (t === n(target.word)) return true;
   const uz = target.uz.trim().toLowerCase();

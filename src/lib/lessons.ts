@@ -5,9 +5,12 @@ import { L } from '../i18n';
 
 export const PASS_RATE = 0.8; // mastery check pass mark (hypothesis; reviewed with the curriculum)
 
+import { cleanTyped, cleanWriting } from './typed';
+export { cleanTyped, cleanWriting };
+
 /** Lower-case, unify apostrophes, collapse spaces, drop final punctuation. "I'm  Ali." == "i’m ali" */
 export const normalize = (s: string): string =>
-  s.toLowerCase().replace(/[’‘`´]/g, "'").replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '').trim();
+  cleanTyped(s).toLowerCase().replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '').trim();
 
 export type ItemAnswer = number | string | string[] | number[] | undefined;
 
@@ -103,8 +106,10 @@ export function validateLesson(l: Lesson): string[] {
 
 // ---------- writing (rule-based, not AI) ----------
 export interface WritingCheck { words: number; tooLong: boolean; enoughWords: boolean; reqs: { labelUz: string; ok: boolean }[]; forbidden: string[]; issues: Issue[]; passed: boolean }
-const unifyQuotes = (s: string): string => s.replace(/[’‘`´]/g, "'");
-export const wordCount = (s: string): number => (unifyQuotes(s).trim().match(/[A-Za-z']+/g) ?? []).length;
+// Yozma ishda alohida turgan «l» (kichik L) — «I» deb qabul qilinadi: sans-serif shriftda ikkalasi bir xil ko'rinadi va ingliz tilida yakka «l» so'zi yo'q
+const unifyQuotes = cleanWriting;
+// Raqamlar ham so'z (I am 20 years old = 5 so'z); apostrof faqat harflar orasida (I'm, o'clock), yakka tirnoq so'z emas
+export const wordCount = (s: string): number => (unifyQuotes(s).match(/[A-Za-z0-9\u00C0-\u024F]+(?:'[A-Za-z\u00C0-\u024F]+)*/g) ?? []).length;
 export function checkWriting(task: WritingTask, raw: string): WritingCheck {
   const text = unifyQuotes(raw);
   const words = wordCount(text);

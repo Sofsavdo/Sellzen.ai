@@ -17,7 +17,7 @@ import { LoginFlow, gramLoginFactory, gramTerminate } from './tgLogin';
 import { parseStartPayload, recordTouch, sanitizeTouch, sourceFunnel } from './acquisition';
 import { clearSession, loadSession, sessionKey } from './tgSession';
 import { audit as auditPay } from './certificates';
-import { findUsers } from './adminUsers';
+import { searchUsers } from './adminUsers';
 import { IELTS_UNITS, UNITS as STATIC_UNITS } from '../src/content/lessons';
 import { listeningTests } from '../src/content/listeningTests';
 import { readingTests } from '../src/content/readingTests';
@@ -27,7 +27,7 @@ import { ensurePartnersTable, joinPartner, listApplications, publicTerms, setApp
 import { claimBotPhone, ensureLeadsTable, getBotRef, hasBotPhone, hasLead, listLeads, saveBotPhone, saveLead, setBotRef, updateLead } from './leads';
 import { liveCost, livePrice, setUsageSink, textCost, textPrice, withAiCtx } from './aiUsage';
 import { unlockStatus, unlockWithFriends } from './langUnlock';
-import { approveManually, cancelPayment, createPayment, entitlements, findByCallback, grant, markPrepared, applyResult, callbackOutcome, reconcile, recent, statusFor, markClaimed, claimedUnpaid } from './payments';
+import { onPaymentPaid, approveManually, cancelPayment, createPayment, entitlements, findByCallback, grant, markPrepared, applyResult, callbackOutcome, reconcile, recent, listPayments, statusFor, markClaimed, claimedUnpaid } from './payments';
 import { demoMode, PERIODS, PLAN_IDS, priceFor } from './pricing';
 import { getPromo, isPassOnly, passVoice, publicPromo, setPromo } from './passes';
 import { cleanRoute, cleanVid } from './presence';
@@ -62,12 +62,16 @@ import { leagueView } from './league';
 import { assessmentUsage, hasLangAccess, refundAssessment, requirePaidAi, useAssessment } from './entitle';
 import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, tgApi, tgUpload, verifyInitData, verifyWidget, webhookSecret } from './telegram';
 import { checkMember, CHANNEL, handleBot } from './botFlow';
+import { publicPacks } from './packs';
+import { ensureTasteTable, tasteView, tasteVoiceLeft } from './taste';
+import { ensurePayNotifyTable, notifyPayment, type PayEvent } from './payNotify';
 import { botProfile } from './botProfile';
 import { isAdminTg, statNumbers, statText } from './botStats';
 import { adminChats, adminFileOf, adminReply, adminThread, resendUndelivered, askAssistant, ensureSupportTables, fileOf, handleAdminReply, handleGroupSetup, handleTopicMessage, listThreads, setDone, supportGroup, waitingCount, listMessages, sendToAdmins, supportUsername, unreadCount, type SupportDeps } from './support';
 import { runReminders, setRemind, setRemindHour } from './reminders';
 import { runNudges } from './nudges';
 import { runWallOffers } from './wallOffers';
+import { ensureReminderTables, runPayReminders } from './payReminders';
 import { assertCanSend, audienceOf, parseInput as parseBroadcast, recent as recentBroadcasts, runBroadcast } from './broadcast';
 import { runLeagueNotices } from './leagueNotify';
 import { expectOf, MAX_AUDIO, NATIVE_STT_CODE, recordStt, sttAllowed, sttConfigFromEnv, sttHealthy, transcribeLearner } from './stt';
@@ -139,6 +143,9 @@ ensureUserEventsTable(db);
 ensureMemoryTable(db);
 ensureLeadsTable(db);
 ensureSupportTables(db);
+ensurePayNotifyTable(db);
+ensureTasteTable(db);
+ensureReminderTables(db);
 ensureActivityTables(db);
 ensurePartnersTable(db);
 ensurePassTable(db); ensurePartnerTables(db); wirePartnerHooks(db); // Davra hamkorligi: kodlar partiyasi + «ishlatildi» webhooki
@@ -174,6 +181,12 @@ const adminTokenOk = (h: unknown): boolean => { const a = Buffer.from(String(h ?
 let lastWebhookDeny = 0;
 const bot = botFromEnv();
 let botUsername: string | null = bot?.username ?? null;
+/** To'lov hodisasi → admin Telegrami (forum guruhdagi «To'lovlar» bo'limi). Fon rejimida; xato to'lovni to'xtatmaydi. */
+const payNotice = (event: PayEvent, id: string): void => {
+  if (!bot) return;
+  void notifyPayment(db, (m, b) => tgApi(bot.token, m, b), event, id).catch((e) => console.error('[payNotify]', (e as Error).message));
+};
+onPaymentPaid((id) => payNotice('paid', id));
 if (bot) setupBot(bot, fetch, { onUsername: (u) => { botUsername = u; } }).then(async (u) => {
   console.log('Telegram bot: @%s (sozlash tugadi%s)', u, bot.publicUrl ? '' : ', PUBLIC_URL yo‘q');
   // Bot rasmi (public/brand/bot-avatar.jpg): rasm yoki bot o'zgargandagina yuklanadi (Telegram rasmni qayta ishlatishga yo'l qo'ymaydi)
@@ -307,7 +320,7 @@ const httpServer = createServer(async (req, res) => {
       let u;
       try { u = url.pathname.endsWith('/webapp') ? verifyInitData(String(b.initData ?? ''), bot.token) : verifyWidget((b.user ?? {}) as Record<string, unknown>, bot.token); }
       catch (e) { if (e instanceof TgAuthError) throw new ApiError(401, e.message); throw e; }
-      const r = loginTelegram(db, u.id, nickFrom(u), typeof b.link === 'string' ? b.link : undefined);
+      const r = loginTelegram(db, u.id, nickFrom(u), typeof b.link === 'string' ? b.link : undefined, Date.now(), u.username ?? '');
       const pid = byToken(db, r.token).id;
       if (u.photo_url !== undefined) db.prepare('UPDATE players SET photo_url = ? WHERE id = ?').run(u.photo_url, pid); // Telegram rasmi (har kirishda yangilanadi)
       if (r.created) attachAttribution(db, pid, { ref: b.ref ?? getBotRef(db, u.id), ref0: b.ref0, cid: b.cid }, clientFingerprint(db, ip, String(req.headers['user-agent'] ?? '')), Date.now()); // taklif havolasi orqali kelgan bo'lsa (botda /start ref_ ham)
@@ -450,6 +463,11 @@ const httpServer = createServer(async (req, res) => {
       const upd = await readJson(req, 65_536);
       // Bot oqimi: majburiy obuna (@Sellzen_AI) → Telegram kontakti → xush kelibsiz xabari. Javoblar API orqali (bir nechta xabar).
       const api = (method: string, body: Record<string, unknown>) => tgApi(bot.token, method, body);
+      try { // Telegram username — admin to'lovchiga yozishi uchun
+        const fr = (upd as { message?: { from?: { id?: number; username?: string } }; callback_query?: { from?: { id?: number; username?: string } } });
+        const f = fr.message?.from ?? fr.callback_query?.from;
+        if (f?.id && f.username) db.prepare('UPDATE players SET tg_username = ? WHERE tg_id = ? AND COALESCE(tg_username, \'\') <> ?').run(f.username, f.id, f.username);
+      } catch { /* ahamiyatsiz */ }
       void handleBot(upd, {
         api, publicUrl: bot.publicUrl,
         // Til: saytda tanlangan til (bog'langan hisob bo'lsa), bo'lmasa Telegram ilovasi tili
@@ -972,6 +990,7 @@ const httpServer = createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/coach/minutes') {
       const tk = String(req.headers['x-token'] ?? ''); const pid = byToken(db, tk).id; const sub = entitlements(db, tk).plan !== null; const mr = roleOf(db, pid); const open = sub || mr === 'admin' || mr === 'methodologist';
       const planNow = sub ? entitlements(db, String(req.headers['x-token'] ?? '')).plan : null;
+      if (!sub && !open) { const tv = tasteView(db, pid); if (tv.voiceSec >= 5) return send(res, 200, { subscribed: false, open: true, taste: true, total: Math.round(tv.voiceSec / 60), left: Math.floor(tv.voiceSec / 60), leftSec: tv.voiceSec }); }
       if (planNow === 'premium') return send(res, 200, { subscribed: true, open, premium: true, total: Math.round(premiumDailySeconds() / 60), left: Math.floor(voiceLeft(db, pid, planNow) / 60) });
       if (planNow === 'general' && isPassOnly(db, pid, Date.now())) return send(res, 200, { subscribed: true, open, total: Math.round(passVoice(db, pid, Date.now()).total / 60), left: Math.floor(voiceLeft(db, pid, planNow) / 60) }); // Kun/Hafta pass
       return send(res, 200, { subscribed: sub, open, total: Math.round(planMonthSeconds(planNow) / 60), left: Math.floor((sub ? voiceLeft(db, pid, planNow) : callLeft(db, pid, false)) / 60) });
@@ -1061,7 +1080,7 @@ const httpServer = createServer(async (req, res) => {
         if (kind === 'speaking' && !turns.some((t) => t.text.trim().length > 10)) throw new ApiError(400, 'Baholash uchun javoblar yetarli emas');
         if (kind === 'writing' && text.trim().split(/\s+/).length < 30) throw new ApiError(400, 'Matn juda qisqa (kamida 30 so‘z)');
         const q = useAssessment(db, token, kind, now);  // server obunasi + oylik kvota (EXAM 10, ALL 20)
-        try { useGlobalAi(db, COACH_GLOBAL_DAILY(), now); } catch (e) { refundAssessment(db, q.playerId, kind, now); throw e; }
+        try { useGlobalAi(db, COACH_GLOBAL_DAILY(), now); } catch (e) { refundAssessment(db, q.playerId, kind, now, q.pack); throw e; }
         try {
           const nat = nativeOf(req.headers['x-lang']);
           const audio = kind === 'speaking' ? parseSpeakingAudio(b.audio, turns.length) : [];
@@ -1072,7 +1091,7 @@ const httpServer = createServer(async (req, res) => {
             // to'liq imtihonga faqat Writing Task 2 kiradi
             examSessionId: kind === 'writing' && Number(b.task) === 1 ? null : sessionForPart(db, q.playerId, b.examSessionId, kind, `ai-${kind}`, now) }, now);
           return send(res, 200, { ...r, quota: { used: q.used, limit: q.limit }, resultId: rec.result.id });
-        } catch (e) { refundAssessment(db, q.playerId, kind, now); refundGlobalAi(db, now); throw e; }
+        } catch (e) { refundAssessment(db, q.playerId, kind, now, q.pack); refundGlobalAi(db, now); throw e; }
       }
       return send(res, 404, { error: 'Topilmadi' });
     }
@@ -1116,17 +1135,20 @@ const httpServer = createServer(async (req, res) => {
     }
     // ---------------- To'lov (Hamyon) ----------------
     if (req.method === 'GET' && url.pathname === '/api/pay/config') {
-      return send(res, 200, { enabled: payReady(), demo: DEMO, limits: publicLimits(), promo: { ...publicPromo(db), now: Date.now() }, periods: PERIODS.map((p) => ({ days: p.days, label: p.label, note: p.note ?? null, prices: Object.fromEntries(PLAN_IDS.map((t) => [t, priceFor(t, p.days)])) })) });
+      return send(res, 200, { enabled: payReady(), demo: DEMO, limits: publicLimits(), packs: publicPacks(), promo: { ...publicPromo(db), now: Date.now() }, periods: PERIODS.map((p) => ({ days: p.days, label: p.label, note: p.note ?? null, prices: Object.fromEntries(PLAN_IDS.map((t) => [t, priceFor(t, p.days)])) })) });
     }
-    if (req.method === 'GET' && url.pathname === '/api/me') { const tk = String(req.headers['x-token'] ?? ''); const e = entitlements(db, tk); const pid = byToken(db, tk).id; const xl = reqLang(req); if (/^(uz|en|ru|kk|ky|tg)$/.test(xl)) db.prepare('UPDATE players SET lang = ? WHERE id = ?').run(xl, pid); return send(res, 200, { ...e, ai: assessmentUsage(db, pid), role: roleOf(db, pid), photo: (db.prepare('SELECT photo_url FROM players WHERE id = ?').get(pid) as { photo_url: string | null } | undefined)?.photo_url ?? null }); }
+    if (req.method === 'GET' && url.pathname === '/api/me') { const tk = String(req.headers['x-token'] ?? ''); const e = entitlements(db, tk); const pid = byToken(db, tk).id; const xl = reqLang(req); if (/^(uz|en|ru|kk|ky|tg)$/.test(xl)) db.prepare('UPDATE players SET lang = ? WHERE id = ?').run(xl, pid); return send(res, 200, { ...e, ai: assessmentUsage(db, pid), taste: tasteView(db, pid), role: roleOf(db, pid), photo: (db.prepare('SELECT photo_url FROM players WHERE id = ?').get(pid) as { photo_url: string | null } | undefined)?.photo_url ?? null }); }
     if (req.method === 'POST' && url.pathname === '/api/pay/create') {
       if (!payReady()) throw new ApiError(503, 'To‘lov hali ulanmagan');
       const b = await readJson(req);
-      return send(res, 200, await createPayment(db, payApi, String(b.token ?? ''), String(b.track ?? ''), Number(b.days)));
+      const created = await createPayment(db, payApi, String(b.token ?? ''), String(b.track ?? ''), Number(b.days));
+      const cid = (created as { id?: unknown }).id;
+      if (typeof cid === 'string') payNotice('started', cid);
+      return send(res, 200, created);
     }
     // «Men o'tkazdim» belgisi (diagnostika: to'ladim degan, lekin tushmagan to'lovlar admin tekshiruvida)
     const pc = url.pathname.match(/^\/api\/pay\/claim\/([a-f0-9]{8,40})$/);
-    if (pc && req.method === 'POST') return send(res, 200, { ok: markClaimed(db, String(req.headers['x-token'] ?? ''), pc[1]!) });
+    if (pc && req.method === 'POST') { const ok = markClaimed(db, String(req.headers['x-token'] ?? ''), pc[1]!); if (ok) payNotice('claimed', pc[1]!); return send(res, 200, { ok }); }
     const ps = url.pathname.match(/^\/api\/pay\/(status|cancel)\/([a-f0-9]{8,40})$/);
     if (ps && req.method === (ps[1] === 'status' ? 'GET' : 'POST')) {
       const tok = String(req.headers['x-token'] ?? '');
@@ -1177,7 +1199,7 @@ const httpServer = createServer(async (req, res) => {
       if (req.method === 'GET') return send(res, 200, { has: hasLead(db, p.id), bot: botUsername });
       if (req.method === 'POST') { const b = await readJson(req); return send(res, 200, saveLead(db, p.id, { phone: b.phone, consent: b.consent, source: 'form', goal: b.goal, level: b.level, minutes: b.minutes })); }
     }
-    if (req.method === 'GET' && url.pathname === '/api/staff/leads') { requireRole(db, String(req.headers['x-token'] ?? ''), ['sales']); return send(res, 200, { leads: listLeads(db, url.searchParams.get('status')) }); }
+    if (req.method === 'GET' && url.pathname === '/api/staff/leads') { requireRole(db, String(req.headers['x-token'] ?? ''), ['sales']); return send(res, 200, { leads: listLeads(db, url.searchParams.get('status'), Math.max(1, Math.min(2000, Number(url.searchParams.get('limit') ?? 200) || 200))) }); }
     if (req.method === 'POST' && url.pathname === '/api/staff/leads') {
       const me = requireRole(db, String(req.headers['x-token'] ?? ''), ['sales']);
       const b = await readJson(req);
@@ -1185,8 +1207,8 @@ const httpServer = createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
     // Admin kabineti (rol: admin): foydalanuvchi qidirish, to'lovlar, qo'lda obuna berish (har biri audit jurnalida)
-    if (req.method === 'GET' && url.pathname === '/api/staff/users') { requireRole(db, String(req.headers['x-token'] ?? ''), []); return send(res, 200, { users: findUsers(db, url.searchParams.get('q') ?? '') }); }
-    if (req.method === 'GET' && url.pathname === '/api/staff/payments') { requireRole(db, String(req.headers['x-token'] ?? ''), []); return send(res, 200, { payments: recent(db, 100) }); }
+    if (req.method === 'GET' && url.pathname === '/api/staff/users') { requireRole(db, String(req.headers['x-token'] ?? ''), []); const sp = url.searchParams; return send(res, 200, searchUsers(db, sp.get('q') ?? '', Number(sp.get('limit') ?? 20) || 20, { filter: sp.get('filter') ?? '', sort: sp.get('sort') ?? '' })); }
+    if (req.method === 'GET' && url.pathname === '/api/staff/payments') { requireRole(db, String(req.headers['x-token'] ?? ''), []); const sp = url.searchParams; if (!sp.toString()) return send(res, 200, { payments: recent(db, 100) }); return send(res, 200, listPayments(db, { group: sp.get('group') ?? '', track: sp.get('track') ?? '', q: sp.get('q') ?? '', days: Number(sp.get('days') ?? 0) || 0, limit: Number(sp.get('limit') ?? 300) || 300 })); }
     if (req.method === 'POST' && url.pathname === '/api/staff/grant') {
       const me = requireRole(db, String(req.headers['x-token'] ?? ''), []);
       const b = await readJson(req);
@@ -1272,7 +1294,7 @@ if (live) attachLive(httpServer, {
       const p = byToken(db, token);
       const role = roleOf(db, p.id);
       const plan = entitlements(db, token).plan;
-      return { id: p.id, staff: role === 'admin' || role === 'methodologist', subscriberLeftSec: voiceLeft(db, p.id, plan), plan };
+      return { id: p.id, staff: role === 'admin' || role === 'methodologist', subscriberLeftSec: plan ? voiceLeft(db, p.id, plan) : tasteVoiceLeft(db, p.id), plan };
     } catch (e) { if (!(e instanceof ApiError && e.status === 401)) console.log(`[live] kirishda xato: ${String((e as Error)?.message ?? e).slice(0, 160)}`); return null; }
   },
   prompt: (o) => buildLivePrompt(o),
@@ -1322,6 +1344,8 @@ if (bot?.publicUrl && process.env.TG_REMINDERS !== '0') setInterval(() => { runL
 if (bot?.publicUrl && process.env.TG_REMINDERS !== '0') setInterval(() => { runReminders(db, (b) => tgApi(bot.token, 'sendMessage', b).then(() => undefined), appUrl(bot.publicUrl!, '/learn'), Date.now(), (lang, t) => trServer(db, lang ?? undefined, t)).then((n) => { if (n) console.log('Eslatma yuborildi: %s ta', n); }).catch((e) => console.warn('eslatma xato', (e as Error).message)); }, 10 * 60_000);
 // Bepul limitga urilgan o'quvchiga qisqa taklif (Kun/Hafta pass + promo kod): kuniga 1 marta, 9:00–22:00 Toshkent. O'chirish: TG_WALL_OFFERS=0
 if (bot?.publicUrl && process.env.TG_WALL_OFFERS !== '0') setInterval(() => { runWallOffers(db, (b) => tgApi(bot.token, 'sendMessage', b).then(() => undefined), appUrl(bot.publicUrl!, '/pricing'), Date.now(), (lang, t) => trServer(db, lang ?? undefined, t)).then((n) => { if (n) console.log('wall offers sent: %s', n); }).catch((e) => console.warn('wall offer failed', (e as Error).message)); }, 5 * 60_000);
+// To'lov yarim qoldi + obuna tugashi eslatmalari (30 daqiqa / 3 va 1 kun / tugagach): har 5 daqiqada, 8:00–22:00 Toshkent. O'chirish: TG_PAY_REMINDERS=0
+if (bot?.publicUrl && process.env.TG_PAY_REMINDERS !== '0') setInterval(() => { runPayReminders(db, (b) => tgApi(bot.token, 'sendMessage', b).then(() => undefined), appUrl(bot.publicUrl!, '/pricing'), Date.now(), (lang, t) => trServer(db, lang ?? undefined, t)).then((n) => { if (n) console.log('pay reminders sent: %s', n); }).catch((e) => console.warn('[payReminders]', (e as Error).message)); }, 5 * 60_000).unref();
 // Karta xabarlari tahlili tuzatilgach: oxirgi 24 soatdagi «summa topilmadi» xabarlarni qayta o'qiydi (bir marta, ishga tushgach)
 setTimeout(() => { try { const r = reprocessNotices(db, getCardCfg(), Date.now()); if (r.checked) console.log('[cardpay] qayta tekshirildi: %j', r); } catch (e) { console.warn('[cardpay.reprocess]', (e as Error).message); } }, 45_000).unref();
 // Aloqa xabarlari (Telegram): har bir ulangan o'quvchiga kamida 2–3 kunda bitta (18:00–21:00 Toshkent). O'chirish: TG_NUDGES=0

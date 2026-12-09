@@ -4,10 +4,12 @@ import type { TrackId } from '../src/lib/types';
 import { ApiError, byToken, tx } from './db';
 import { HamyonError, type HamyonApi } from './hamyon';
 import { PERIODS, isPlan, priceFor, tracksOf } from './pricing';
+import { grantPackPayment, isPackTrack, packPrice } from './packs';
+import { planOf } from './entitle';
 import { grantUnlockPayment, parseUnlockTrack, unlockDays, unlockPrice } from './langUnlock';
 import { hasLangAccess } from './entitle';
 import { activeDiscount, consumeDiscount, discountedPrice, reserveDiscount } from './promo';
-import { PASS_DAYS, promoOpen, grantPass, hasActivePass, hasMonthlySub, isPassTrack, passInfo, passKindOf } from './passes';
+import { PASS_DAYS, promoOpen, grantPass, hasActivePass, hasMonthlySub, isPassOnly, isPassTrack, passInfo, passKindOf } from './passes';
 
 export const OPEN = ['pending', 'prepared'] as const;
 const OPEN_SQL = OPEN.map((s) => `'${s}'`).join(',');
@@ -57,6 +59,12 @@ export async function createPayment(db: DatabaseSync, api: HamyonApi, token: str
     if (hasLangAccess(db, p.id, now)) throw new ApiError(409, 'Sizda barcha tillar allaqachon ochiq.');
     if (unlock.level === 'a1' && db.prepare('SELECT 1 FROM lang_unlocks WHERE player_id = ? AND lang = ? AND level = ? AND until IS NULL').get(p.id, unlock.lang, 'a1')) throw new ApiError(409, 'Bu til allaqachon ochiq.');
     days = unlockDays(unlock.level);
+  } else if (isPackTrack(track)) {
+    // Qo'shimcha paket: faqat oylik tarifi bor o'quvchiga (Kun/Hafta pass emas); «Ovoz» paketi VIP'ga sotilmaydi (kunlik limit)
+    if (packPrice(track, env) <= 0) throw new ApiError(400, 'Noma’lum tarif');
+    if (planOf(db, p.id, now) === null || isPassOnly(db, p.id, now)) throw new ApiError(409, 'Paketlar faqat oylik tarifi bor o‘quvchilar uchun.');
+    if (track === 'pack_voice' && planOf(db, p.id, now) === 'premium') throw new ApiError(409, 'VIP tarifida ovoz kunlik yangilanadi — paket kerak emas.');
+    days = 0;
   } else if (passKind) {
     if (passInfo(passKind, env).price <= 0 || !promoOpen(db, now, env)) throw new ApiError(400, 'Noma’lum tarif');
     days = PASS_DAYS[passKind];
@@ -69,9 +77,9 @@ export async function createPayment(db: DatabaseSync, api: HamyonApi, token: str
   if (open >= MAX_OPEN_PER_PLAYER) throw new ApiError(429, 'Ochiq to‘lovlaringiz ko‘p. Avval bittasini yakunlang yoki bekor qiling.');
   const hour = (db.prepare('SELECT COUNT(*) AS n FROM payments WHERE player_id = ? AND created_at > ?').get(p.id, now - 3_600_000) as { n: number }).n;
   if (hour >= MAX_PER_HOUR) throw new ApiError(429, 'Juda ko‘p urinish. Bir ozdan keyin qayta urinib ko‘ring.');
-  const listAmount = unlock ? unlockPrice(unlock.level, env) : passKind ? passInfo(passKind, env).price : priceFor(track as Parameters<typeof priceFor>[0], days, env);
+  const listAmount = unlock ? unlockPrice(unlock.level, env) : isPackTrack(track) ? packPrice(track, env) : passKind ? passInfo(passKind, env).price : priceFor(track as Parameters<typeof priceFor>[0], days, env);
   // Promo-chegirma (admin bergan kod): faqat tarif obunalariga (Starter/Premium/VIP, istalgan muddat); narxni SERVER hisoblaydi
-  const disc = !unlock && !passKind ? activeDiscount(db, p.id, now) : null;
+  const disc = !unlock && !passKind && !isPackTrack(track) ? activeDiscount(db, p.id, now) : null;
   const amount = disc ? discountedPrice(listAmount, disc.percent) : listAmount;
   const id = randomBytes(12).toString('hex');
   // Avval yozib olamiz: Hamyonning prepare chaqiruvi create javobidan oldin kelib qolishi mumkin
@@ -94,6 +102,10 @@ export async function createPayment(db: DatabaseSync, api: HamyonApi, token: str
 }
 
 /** To'lov natijasini bir joyda qayd qiladi (callback, status tekshiruv, bekor qilish). Qayta chaqirilsa xavfsiz: obuna bir marta beriladi. */
+/** To'lov yetkazilgach (obuna ochilgach) chaqiriladi — masalan, admin Telegramiga xabar. Xato to'lovni buzmaydi. */
+let paidHook: ((paymentId: string) => void) | null = null;
+export const onPaymentPaid = (fn: ((paymentId: string) => void) | null): void => { paidHook = fn; };
+
 export function applyResult(db: DatabaseSync, id: string, status: 'paid' | 'cancel', opts: { paidAmount?: number; reason?: string } = {}, now = Date.now()): 'delivered' | 'already' | 'mismatch' | 'cancelled' | 'missing' {
   const p = get(db, id);
   if (!p) return 'missing';
@@ -105,16 +117,19 @@ export function applyResult(db: DatabaseSync, id: string, status: 'paid' | 'canc
     }
     // Faqat ochiq (yoki kech kelgan: bekor/muddati o'tgan) to'lov yetkaziladi. Holat va obuna BITTA tranzaksiyada:
     // obuna yozilmay qolsa, to'lov ham 'success' bo'lmaydi va Hamyonning qayta urinishi (yoki reconcile) uni yetkazadi.
-    return tx(db, () => {
+    const outcome = tx(db, () => {
       const r = db.prepare(`UPDATE payments SET status = 'success', paid_at = ? WHERE id = ? AND status IN (${OPEN_SQL}, 'cancelled', 'expired')`).run(now, id);
       if (Number(r.changes) === 0) return 'already' as const;
       for (const t of tracksOf(p.track)) extend(db, p.player_id, t, p.days, now); // tarif bir nechta bo'limni ochadi
       consumeDiscount(db, p.player_id, p.promo_code ?? null, now); // promo-chegirma bir marta ishlatiladi
+      grantPackPayment(db, p.player_id, p.track); // qo'shimcha paket (ovoz / Writing / Speaking)
       grantUnlockPayment(db, p.player_id, p.track, now); // til ochish (lang_a1_ru, lang_a2_ru …)
       const pk = isPassTrack(p.track) ? passKindOf(p.track) : null;
       if (pk) grantPass(db, p.player_id, pk, p.id, now); // pass: cheklangan ovoz daqiqasi
       return 'delivered' as const;
     });
+    if (outcome === 'delivered') { try { paidHook?.(id); } catch (e) { console.error('[payments] paid hook:', (e as Error).message); } }
+    return outcome;
   }
   const r = db.prepare(`UPDATE payments SET status = 'cancelled', note = ? WHERE id = ? AND status IN (${OPEN_SQL})`).run(opts.reason ?? '', id);
   return Number(r.changes) ? 'cancelled' : 'already';
@@ -210,6 +225,30 @@ export function approveManually(db: DatabaseSync, id: string, now = Date.now()):
   return r === 'delivered' ? 'delivered' : 'already';
 }
 
+/** Admin «To'lovlar»: filtrlar (holat guruhi, tarif, laqab, davr) va har holat guruhi soni (chiplar uchun) — tanlangan tarif/laqab/davr ichida. */
+export type PayGroup = '' | 'paid' | 'pending' | 'claimed' | 'failed';
+const GROUP_SQL: Record<Exclude<PayGroup, ''>, string> = {
+  paid: "p.status = 'success'",
+  pending: "p.status IN ('pending','prepared') AND p.claimed_at IS NULL",
+  claimed: "p.claimed_at IS NOT NULL AND p.status <> 'success'",
+  failed: "p.status IN ('cancel','cancelled','expired','error')",
+};
+export function listPayments(db: DatabaseSync, f: { group?: string; track?: string; q?: string; days?: number; limit?: number } = {}, now = Date.now()) {
+  const where: string[] = []; const args: (string | number)[] = [];
+  if (f.track) { where.push('p.track = ?'); args.push(f.track); }
+  const q = String(f.q ?? '').trim().slice(0, 40);
+  if (q) { where.push("lower(pl.nickname) LIKE lower(?) ESCAPE '\\'"); args.push(`%${q.replace(/[\\%_]/g, (c) => '\\' + c)}%`); }
+  if (f.days && f.days > 0) { where.push('p.created_at >= ?'); args.push(now - f.days * 86_400_000); }
+  const base = `FROM payments p JOIN players pl ON pl.id = p.player_id${where.length ? ` WHERE ${where.join(' AND ')}` : ''}`;
+  const cnt = (extra?: string): number => (db.prepare(`SELECT COUNT(*) AS n ${base}${extra ? `${where.length ? ' AND' : ' WHERE'} ${extra}` : ''}`).get(...args) as { n: number }).n;
+  const paidSum = (db.prepare(`SELECT COALESCE(SUM(COALESCE(p.hamyon_amount, p.amount)), 0) AS s ${base}${where.length ? ' AND' : ' WHERE'} ${GROUP_SQL.paid}`).get(...args) as { s: number }).s;
+  const counts = { all: cnt(), paid: cnt(GROUP_SQL.paid), pending: cnt(GROUP_SQL.pending), claimed: cnt(GROUP_SQL.claimed), failed: cnt(GROUP_SQL.failed), paidSum };
+  const g = (f.group ?? '') as PayGroup;
+  const cond = g && GROUP_SQL[g as Exclude<PayGroup, ''>];
+  const limit = Math.max(1, Math.min(1000, Math.floor(f.limit ?? 300)));
+  const rows = db.prepare(`SELECT p.id, p.player_id AS playerId, pl.nickname, p.track, p.days, p.amount, p.hamyon_amount, p.status, p.note, p.error, p.created_at, p.paid_at, p.claimed_at, p.promo_code ${base}${cond ? `${where.length ? ' AND' : ' WHERE'} ${cond}` : ''} ORDER BY p.created_at DESC LIMIT ?`).all(...args, limit);
+  return { payments: rows, counts, total: cond ? counts[g as Exclude<PayGroup, ''>] : counts.all };
+}
 export const recent = (db: DatabaseSync, limit = 100) => db.prepare('SELECT p.id, pl.nickname, p.track, p.days, p.amount, p.hamyon_amount, p.status, p.note, p.error, p.created_at, p.paid_at, p.claimed_at FROM payments p JOIN players pl ON pl.id = p.player_id ORDER BY p.created_at DESC LIMIT ?').all(limit);
 
 /** «Men o'tkazdim» bosilgan vaqt (bir marta; ustun — db.ts migratsiyasida): muddati o'tgan bo'lsa ham, mijoz «to'ladim» degan to'lovlar diagnostikada alohida ko'rinadi —

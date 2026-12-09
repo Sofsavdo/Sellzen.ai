@@ -5,11 +5,12 @@ import type { TrackId } from './types';
 import { applyServerLimits, type PayPlanId } from '../config';
 import { L } from '../i18n';
 
-export interface PayConfig { enabled: boolean; demo: boolean; promo?: { startsAt: number | null; endsAt: number | null; now: number }; limits?: import('../config').ServerLimits; periods: { days: number; label: string; note?: string | null; prices: Record<PayPlanId, number> }[] }
+export interface PackInfo { track: 'pack_voice' | 'pack_writing' | 'pack_speaking'; kind: 'voice' | 'writing' | 'speaking'; price: number; qty: number }
+export interface PayConfig { enabled: boolean; demo: boolean; packs?: PackInfo[]; promo?: { startsAt: number | null; endsAt: number | null; now: number }; limits?: import('../config').ServerLimits; periods: { days: number; label: string; note?: string | null; prices: Record<PayPlanId, number> }[] }
 export interface PayView { id: string; status: 'pending' | 'prepared' | 'success' | 'cancelled' | 'failed' | 'expired'; track: string; days: number; amount: number; list_amount?: number | null; promo_pct?: number | null; pay_amount: number | null; card: string | null; expire_at: number; expires_in: number }
 
 /** lang_a1_ru — bitta tilning A1 qismi (bir martalik), lang_a2_ru — A2+ (30 kun). */
-export type PayTrack = PayPlanId | 'pass_day' | 'pass_week' | `lang_${'a1' | 'a2'}_${'ko' | 'de' | 'ru' | 'tr'}`;
+export type PayTrack = PayPlanId | 'pass_day' | 'pass_week' | 'pack_voice' | 'pack_writing' | 'pack_speaking' | `lang_${'a1' | 'a2'}_${'ko' | 'de' | 'ru' | 'tr'}`;
 export const PAY_EVENT = 'sellzen:pay';
 const OPEN_KEY = 'bandly.pay.open';
 

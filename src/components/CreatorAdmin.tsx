@@ -5,6 +5,7 @@ import { getAccount } from '../lib/account';
 import { fmtSum } from '../lib/pay';
 import { LEDGER_KIND, LEDGER_STATUS, POST_STATUS, RULE_KIND } from './CreatorPosts';
 import { L } from '../i18n';
+import { AdminTable } from './AdminTable';
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
   const r = await fetch(path, { method: body === undefined ? 'GET' : 'POST', headers: { 'x-token': getAccount()?.token ?? '', ...(body !== undefined ? { 'content-type': 'application/json' } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -31,12 +32,12 @@ export function CreatorAdmin() {
   // useCallback: bo'limlar `run`ni yuklash effektiga bog'laydi — har renderda yangi funksiya cheksiz qayta yuklashga olib kelardi
   const run = useCallback(async (fn: () => Promise<unknown>, ok?: string) => { setErr(''); setMsg(''); try { await fn(); if (ok) setMsg(ok); } catch (e) { setErr((e as Error).message); } }, []);
   return (
-    <div>
-      <div className="seg" role="tablist" aria-label={L('Hamkorlar bo‘limlari')}>
+    <div className="admin-page">
+      <div className="seg seg-scroll" role="tablist" aria-label={L('Hamkorlar bo‘limlari')}>
         {([['apps', L('Arizalar')], ['videos', L('Video to‘lovlari')], ['creators', L('Hamkorlar')], ['ledger', L('Mukofot daftari')], ['posts', L('Postlar')], ['campaigns', L('Kampaniyalar')], ['flags', L('Gumonli holatlar')]] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={sec === k} className={sec === k ? 'on' : ''} onClick={() => setSec(k)}>{l}</button>)}
       </div>
       {err && <p className="notice" role="alert">{err}</p>}{msg && <p className="evidence" role="status">{msg}</p>}
-      {sec === 'apps' ? <Applications run={run} /> : sec === 'creators' ? <Creators run={run} /> : sec === 'campaigns' ? <Campaigns run={run} /> : sec === 'posts' ? <Posts run={run} /> : sec === 'videos' ? <VideoPay run={run} /> : sec === 'flags' ? <Flags run={run} /> : <Ledger run={run} />}
+      <section className="card creator-sec">{sec === 'apps' ? <Applications run={run} /> : sec === 'creators' ? <Creators run={run} /> : sec === 'campaigns' ? <Campaigns run={run} /> : sec === 'posts' ? <Posts run={run} /> : sec === 'videos' ? <VideoPay run={run} /> : sec === 'flags' ? <Flags run={run} /> : <Ledger run={run} />}</section>
     </div>
   );
 }
@@ -70,17 +71,20 @@ function Creators({ run }: { run: Run }) {
           <div className="kpi2"><span>{L('CAC (to‘lagan boshiga)')}</span><b>{d.kpis.cacPerPayerMinor === null ? '—' : minorToSom(d.kpis.cacPerPayerMinor)}</b></div>
         </div>
       )}
-      <div className="table-scroll"><table className="data"><thead><tr><th>{L('Laqab')}</th><th>{L('Holat')}</th><th>{L('Noyob klik')}</th><th>{L('Ro‘yxat')}</th><th>{L('Faol')}</th><th>{L('7-kun')}</th><th>{L('To‘lagan')}</th><th>{L('Sof tushum')}</th><th>{L('Qaytarilgan')}</th><th>{L('Belgi')}</th></tr></thead><tbody>
-        {d?.creators.map((c) => (
-          <>
-            <tr key={c.id}><td><button className="linkbtn" onClick={() => setOpen(open === c.id ? null : c.id)}>{c.nickname}</button><small className="muted"> {c.locale ?? ''}</small></td>
-              <td><select value={c.status} aria-label={L('Holat')} onChange={(e) => save(c, { status: e.target.value })}>{STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}</select></td>
-              <td>{c.funnel.uniqueClicks}</td><td>{c.funnel.signups}</td><td>{c.funnel.activated}</td><td>{c.funnel.d7.active}</td><td>{c.funnel.paid}</td><td>{fmtSum(c.funnel.netRevenue)}</td><td>{fmtSum(c.funnel.refundedSum)}</td><td>{c.openFlags || ''}</td></tr>
-            {open === c.id && <tr key={`${c.id}-p`}><td colSpan={10}><ProfileForm c={c} save={(b) => save(c, b)} /></td></tr>}
-          </>
-        ))}
-      </tbody></table></div>
-      {d?.creators.length === 0 && <p className="muted">{L('Hamkor topilmadi. Xodimlar bo‘limida «hamkor» rolini bering.')}</p>}
+      <AdminTable rows={d ? d.creators : null} rowKey={(c) => c.id} empty={L('Hamkor topilmadi. Xodimlar bo‘limida «hamkor» rolini bering.')} initialSort={{ key: 'paid', dir: 'desc' }}
+        expand={(c) => (open === c.id ? <ProfileForm c={c} save={(b) => save(c, b)} /> : null)}
+        cols={[
+          { key: 'n', label: L('Laqab'), primary: true, value: (c) => c.nickname, render: (c) => <><button className="linkbtn" onClick={() => setOpen(open === c.id ? null : c.id)}><b>{c.nickname}</b></button><small className="muted"> {c.locale ?? ''}</small></> },
+          { key: 's', label: L('Holat'), value: (c) => c.status, render: (c) => <select value={c.status} aria-label={L('Holat')} onChange={(e) => save(c, { status: e.target.value })}>{STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}</select> },
+          { key: 'cl', label: L('Noyob klik'), align: 'right', value: (c) => c.funnel.uniqueClicks },
+          { key: 'su', label: L('Ro‘yxat'), align: 'right', value: (c) => c.funnel.signups },
+          { key: 'ac', label: L('Faol'), align: 'right', value: (c) => c.funnel.activated },
+          { key: 'd7', label: L('7-kun'), align: 'right', hideMobile: true, value: (c) => c.funnel.d7.active },
+          { key: 'paid', label: L('To‘lagan'), align: 'right', value: (c) => c.funnel.paid },
+          { key: 'rev', label: L('Sof tushum'), align: 'right', value: (c) => c.funnel.netRevenue, render: (c) => <b>{fmtSum(c.funnel.netRevenue)}</b> },
+          { key: 'ref', label: L('Qaytarilgan'), align: 'right', hideMobile: true, value: (c) => c.funnel.refundedSum, render: (c) => fmtSum(c.funnel.refundedSum) },
+          { key: 'fl', label: L('Belgi'), align: 'right', value: (c) => c.openFlags || null, render: (c) => (c.openFlags ? <span className="tone tone-bad">{c.openFlags}</span> : '') },
+        ]} />
     </>
   );
 }
@@ -289,7 +293,7 @@ function Ledger({ run }: { run: Run }) {
   const [costs, setCosts] = useState<Cost[]>([]); const [camps, setCamps] = useState<Camp[]>([]);
   const blank = { name: '', kind: 'activated_flat', pct: '', amount: '', hold: '7', window: '180', cap: '', budget: '', item: '', campaignId: '', starts: '', ends: '' };
   const [rf, setRf] = useState(blank); const [editId, setEditId] = useState<number | null>(null); const [confirm, setConfirm] = useState(false);
-  const [refund, setRefund] = useState({ paymentId: '', amount: '', note: '' }); const [man, setMan] = useState({ nickname: '', amount: '', note: '', ruleId: '' });
+  const [refund, setRefund] = useState({ paymentId: '', amount: '', note: '' }); const [man, setMan] = useState({ nickname: '', amount: '', note: '', ruleId: '' }); const [ledgerSt, setLedgerSt] = useState('');
   const load = useCallback(() => void run(async () => { setD(await call('/api/creatoradmin/ledger')); setCosts((await call<{ costs: Cost[] }>('/api/creatoradmin/costs')).costs); setCamps((await call<{ campaigns: Camp[] }>('/api/creatoradmin/campaigns')).campaigns); }), [run]);
   useEffect(load, [load]);
   const [rules, setRules] = useState<Rule[]>([]);
@@ -346,9 +350,13 @@ function Ledger({ run }: { run: Run }) {
       </div>
       {d && <div className="kpis"><div className="kpi2"><span>{L('Kutilmoqda')}</span><b>{minorToSom(d.balances.pending)}</b></div><div className="kpi2"><span>{L('Tasdiqlangan')}</span><b>{minorToSom(d.balances.approved)}</b></div><div className="kpi2"><span>{L('To‘langan')}</span><b>{minorToSom(d.balances.paid)}</b></div></div>}
       <div className="card"><b>{L('Creator boshiga xarajat')}</b>
-        <div className="table-scroll"><table className="data"><thead><tr><th>{L('Laqab')}</th><th>{L('Kutilmoqda')}</th><th>{L('Tasdiqlangan')}</th><th>{L('To‘langan')}</th><th>{L('Jami')}</th></tr></thead><tbody>
-          {costs.map((c) => <tr key={c.creatorId}><td>{c.nickname}</td><td>{minorToSom(c.pending)}</td><td>{minorToSom(c.approved)}</td><td>{minorToSom(c.paid)}</td><td><b>{minorToSom(c.total)}</b></td></tr>)}</tbody></table></div>
-        {costs.length === 0 && <p className="muted">{L('Hali xarajat yo‘q.')}</p>}
+        <AdminTable rows={costs} rowKey={(c) => c.creatorId} empty={L('Hali xarajat yo‘q.')} initialSort={{ key: 't', dir: 'desc' }} cols={[
+          { key: 'n', label: L('Laqab'), primary: true, value: (c) => c.nickname },
+          { key: 'p', label: L('Kutilmoqda'), align: 'right', value: (c) => c.pending, render: (c) => minorToSom(c.pending) },
+          { key: 'a', label: L('Tasdiqlangan'), align: 'right', value: (c) => c.approved, render: (c) => minorToSom(c.approved) },
+          { key: 'pd', label: L('To‘langan'), align: 'right', value: (c) => c.paid, render: (c) => minorToSom(c.paid) },
+          { key: 't', label: L('Jami'), align: 'right', value: (c) => c.total, render: (c) => <b>{minorToSom(c.total)}</b> },
+        ]} />
       </div>
       <div className="card"><b>{L('Qo‘lda bonus / tuzatish kiritish')}</b>
         <p className="muted" style={{ fontSize: 13 }}>{L('Musbat summa — bonus, manfiy — tuzatish. Sabab majburiy; yozuv «kutilmoqda» bo‘ladi va umumiy tasdiqlash oqimidan o‘tadi.')}</p>
@@ -358,11 +366,18 @@ function Ledger({ run }: { run: Run }) {
       <div className="card"><b>{L('Qaytarilgan to‘lovni qayd etish')}</b>
         <div className="row"><input className="input" value={refund.paymentId} placeholder={L('To‘lov identifikatori')} onChange={(e) => setRefund({ ...refund, paymentId: e.target.value })} /><input className="input" value={refund.amount} placeholder={L('Summa (tiyin; bo‘sh — to‘liq)')} onChange={(e) => setRefund({ ...refund, amount: e.target.value })} /><input className="input" value={refund.note} placeholder={L('Izoh')} onChange={(e) => setRefund({ ...refund, note: e.target.value })} />
           <button className="btn sm" onClick={() => void run(async () => { await call('/api/creatoradmin/refund', { paymentId: refund.paymentId, amountMinor: refund.amount ? Number(refund.amount) : undefined, note: refund.note }); setRefund({ paymentId: '', amount: '', note: '' }); load(); }, L('Qaytarish qayd etildi'))}>{L('Qayd etish')}</button></div></div>
-      <div className="table-scroll"><table className="data"><thead><tr><th>{L('Sana')}</th><th>{L('Laqab')}</th><th>{L('Turi')}</th><th>{L('Summa')}</th><th>{L('Holat')}</th><th /></tr></thead><tbody>
-        {d?.entries.map((e) => <tr key={e.id}><td>{new Date(e.createdAt).toLocaleDateString()}</td><td>{e.creator}</td><td>{kinds[e.kind] ?? e.kind}{e.basis?.capped ? <small className="muted"> · {L('chegara')}</small> : null}{e.note ? <small className="muted"> · {e.note}</small> : null}</td><td>{minorToSom(e.amountMinor)}</td><td>{st[e.status] ?? e.status}</td>
-          <td>{e.status === 'pending' && e.kind !== 'reversal' && <><button className="btn sm" onClick={() => void run(async () => { await call(`/api/creatoradmin/ledger/${e.id}/decision`, { decision: 'approved' }); load(); })}>{L('Tasdiqlash')}</button> <button className="btn sm" onClick={() => { const note = prompt(L('Rad etish sababi')) ?? ''; void run(async () => { await call(`/api/creatoradmin/ledger/${e.id}/decision`, { decision: 'rejected', note }); load(); }); }}>{L('Rad etish')}</button></>}
-            {e.status === 'approved' && e.kind !== 'reversal' && e.kind !== 'adjustment' && e.amountMinor > 0 && <button className="btn sm" onClick={() => { const ref = prompt(L('To‘lov havolasi/izohi (tashqarida bajarilgan o‘tkazma)')) ?? ''; void run(async () => { await call(`/api/creatoradmin/ledger/${e.id}/paid`, { ref }); load(); }); }}>{L('To‘langan deb belgilash')}</button>}</td></tr>)}
-      </tbody></table></div>
+      <AdminTable rows={d ? d.entries.filter((e) => !ledgerSt || e.status === ledgerSt) : null} rowKey={(e) => e.id} csv="sellzen-creator-ledger" initialSort={{ key: 'd', dir: 'desc' }}
+        search={{ placeholder: L('Laqab yoki izoh'), text: (e) => `${e.creator} ${e.note ?? ''}` }}
+        filters={[{ id: 'st', label: L('Holat'), value: ledgerSt, onChange: setLedgerSt, options: [{ value: '', label: L('Hamma holatlar') }, ...Object.entries(st).map(([k, v]) => ({ value: k, label: String(v) }))] }]}
+        cols={[
+          { key: 'd', label: L('Sana'), primary: true, value: (e) => e.createdAt, render: (e) => <b>{new Date(e.createdAt).toLocaleDateString('ru-RU')}</b> },
+          { key: 'c', label: L('Laqab'), value: (e) => e.creator },
+          { key: 'k', label: L('Turi'), value: (e) => kinds[e.kind] ?? e.kind, render: (e) => <>{kinds[e.kind] ?? e.kind}{e.basis?.capped ? <small className="muted"> · {L('chegara')}</small> : null}{e.note ? <span className="a-sub">{e.note}</span> : null}</> },
+          { key: 'a', label: L('Summa'), align: 'right', value: (e) => e.amountMinor, render: (e) => <b>{minorToSom(e.amountMinor)}</b> },
+          { key: 's', label: L('Holat'), value: (e) => st[e.status] ?? e.status, render: (e) => <span className={`tone tone-${e.status === 'paid' ? 'ok' : e.status === 'approved' ? 'info' : e.status === 'rejected' ? 'bad' : 'warn'}`}>{st[e.status] ?? e.status}</span> },
+          { key: 'x', label: '', noCsv: true, render: (e) => <div className="a-actions">{e.status === 'pending' && e.kind !== 'reversal' && <><button className="btn sm" onClick={() => void run(async () => { await call(`/api/creatoradmin/ledger/${e.id}/decision`, { decision: 'approved' }); load(); })}>{L('Tasdiqlash')}</button> <button className="btn sm" onClick={() => { const note = prompt(L('Rad etish sababi')) ?? ''; void run(async () => { await call(`/api/creatoradmin/ledger/${e.id}/decision`, { decision: 'rejected', note }); load(); }); }}>{L('Rad etish')}</button></>}
+            {e.status === 'approved' && e.kind !== 'reversal' && e.kind !== 'adjustment' && e.amountMinor > 0 && <button className="btn sm" onClick={() => { const ref = prompt(L('To‘lov havolasi/izohi (tashqarida bajarilgan o‘tkazma)')) ?? ''; void run(async () => { await call(`/api/creatoradmin/ledger/${e.id}/paid`, { ref }); load(); }); }}>{L('To‘langan deb belgilash')}</button>}</div> },
+        ]} />
     </>
   );
 }

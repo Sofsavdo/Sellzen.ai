@@ -16,22 +16,22 @@ const ISSUE_TAX: Record<string, TaxonomyId> = { '3sg': 'G.sva', dont3: 'G.sva', 
 
 /** Writing step: rule-based checks only (length, required structures, forbidden patterns, known learner errors). Not an AI or band score. */
 /** onDone: topshiriq talablari bajarilganda (keyingi qadam shundan keyin ochiladi). */
-export function LessonWrite({ task, onDone }: { task: WritingTask; onDone?: () => void }) {
+export function LessonWrite({ task, onDone, onFail, autoFocus = false }: { task: WritingTask; onDone?: () => void; /** talab bajarilmagan har bir urinishda (dars sahifasi shu bo'yicha «baribir davom etish» yo'lini ochadi) */ onFail?: () => void; /** dars yozish bosqichida: ekran ochilishi bilan klaviatura. Sahifada bir nechta topshiriq bo'lsa — o'chiq (fokus oxirgisiga ketmasin) */ autoFocus?: boolean }) {
   useGeDict();
   const [text, setText] = useState('');
   const area = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => { focusField(area.current); }, []); // yozish bosqichi ochilishi bilan klaviatura
+  useEffect(() => { if (autoFocus) focusField(area.current); }, [autoFocus]); // yozish bosqichi ochilishi bilan klaviatura
   const [res, setRes] = useState<WritingCheck | null>(null);
   const run = () => {
     const r = checkWriting(task, text);
     setRes(r);
-    if (r.passed) onDone?.();
+    if (r.passed) onDone?.(); else onFail?.();
     logErrors(r.issues.map((i) => ISSUE_TAX[i.id]).filter((x): x is TaxonomyId => !!x));
     for (const i of r.issues) { try { addMistake('writing', { kind: 'fix', wrong: i.wrong, right: i.right, whyUz: i.ruleUz }, ISSUE_TAX[i.id] ? [ISSUE_TAX[i.id]!] : []); } catch { /* not a usable pair */ } }
   };
   return (
     <div>
-      <p><b>{L('Topshiriq:')}</b> {T(task.promptUz)}</p>
+      <p style={{ whiteSpace: 'pre-line' }}><b>{L('Topshiriq:')}</b> {T(task.promptUz)}</p>
       <textarea ref={area} className="answer" rows={5} enterKeyHint="enter" autoCapitalize="sentences" autoCorrect="off" spellCheck={false} style={{ width: '100%' }} value={text} placeholder={L('Inglizcha yozing…')} onChange={(e) => { setText(e.target.value); setRes(null); }} />
       <p className="muted" style={{ fontSize: 13 }}>{wordCount(text)}  {L('so‘z · talab:')} {task.maxWords ? `${task.minWords}–${task.maxWords}` : `kamida ${task.minWords}`}</p>
       <button type="button" className="btn primary" disabled={!text.trim()} onClick={run}>{L('Tekshirish')}</button>

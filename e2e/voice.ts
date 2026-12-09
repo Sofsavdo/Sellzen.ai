@@ -21,6 +21,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocketServer } from 'ws';
 import { lessonById } from '../src/content/lessons';
+import { DatabaseSync } from 'node:sqlite';
+import { grant } from '../server/payments';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright') as typeof import('playwright');
@@ -197,12 +199,14 @@ try {
   }
   const token = (await (await fetch(`${base}/api/join`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nickname: 'VoiceE2E' }) })).json() as { token: string }).token;
   assert.ok(token);
+  // 2026-12-08: AI bepulga yopildi — Sellzen ustoz tarif bilan ochiladi: test o'quvchisiga Starter obunasi (serverdagi bazaga to'g'ridan-to'g'ri)
+  { const vdb = new DatabaseSync(join(dir, 'v.sqlite')); grant(vdb, 'VoiceE2E', 'general', 30); vdb.close(); }
 
   let p!: Page;
   await step('J1. Ustoz/xarakter tanlanib «Suhbatni boshlash» bosilgach qo‘ng‘iroq boshlanadi; tegilmaguncha hech narsa yuborilmaydi', async () => {
     p = await openCall(LOUD, token);
     await waitStatus(p, /Sellzen gapiryapti|Navbat sizda/);
-    assert.match(await p.locator('.call-time').innerText(), /\/ 5:00/, 'taymer: o‘tgan / ruxsat etilgan vaqt');
+    assert.match(await p.locator('.call-time').innerText(), /^\d+:\d\d \/ \d+:\d\d/, 'taymer: o‘tgan / ruxsat etilgan vaqt'); // Starter: qo'ng'iroq chegarasi tarifdan
     const setup = seen.find((s) => s.kind === 'setup')!.setup!;
     assert.equal(setup.realtimeInputConfig.automaticActivityDetection.disabled, true, 'bosib-gapirish: avtomatik aniqlash o‘chiq');
     assert.match(seen.find((s) => s.kind === 'kickoff')!.text!, /LEARNER CONTEXT.*level B1/, 'ustozga o‘quvchi konteksti (daraja, reja) berildi');
@@ -699,19 +703,21 @@ try {
     } finally { scribeText = savedText; }
     await ctx.close();
   });
-  await step('Q1. Bepul ovozli daqiqalar tugagan: «daqiqalar tugadi» xabari, «ishlamayapti» emas; oddiy rejimga o‘tmaydi', async () => {
+  await step('Q1. Bepul o‘quvchi (2026-12-08: AI bepulga yopiq): «tarif bilan ochiladi» kartasi, «ishlamayapti» emas; qo‘ng‘iroq boshlanmaydi', async () => {
     const tq = (await (await fetch(`${base}/api/join`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nickname: 'QuotaE2E' }) })).json() as { token: string }).token;
-    const { DatabaseSync } = await import('node:sqlite');
-    const vdb = new DatabaseSync(join(dir, 'v.sqlite'));
-    const pid = (vdb.prepare("SELECT id FROM players WHERE nickname = 'QuotaE2E'").get() as { id: number }).id;
-    for (let i = 0; i < 8; i++) vdb.prepare('INSERT OR REPLACE INTO live_free_usage (day, player_id, seconds) VALUES (?, ?, 99999)').run(new Date(Date.now() - i * 86_400_000).toISOString().slice(0, 10), pid);
-    vdb.close();
-    const q = await openCall(LOUD, tq);
-    await wait(4000);
+    const b = await chromium.launch({ args: args(LOUD) }); browsers.push(b);
+    const ctx = await b.newContext({ locale: 'uz-UZ', viewport: { width: 390, height: 800 }, permissions: ['microphone'] });
+    await ctx.addInitScript(([t]) => { localStorage.setItem('bandly.account.v1', JSON.stringify({ token: t, nickname: 'QuotaE2E' })); }, [tq]);
+    const q = await ctx.newPage();
+    q.on('pageerror', (er) => problems.push(`${scenario}: JS xato ${er.message.slice(0, 160)}`));
+    await q.goto(`${base}/#/coach`);
+    await q.locator('.card.lock').waitFor({ timeout: 15000 });
     const txt = (await q.locator('main').innerText()).replace(/\s+/g, ' ');
-    await shot(q, 'q1-quota');
+    await shot(q, 'q1-locked');
     assert.ok(!/hozir ishlamayapti/.test(txt), `noto‘g‘ri xabar: ${txt.slice(0, 300)}`);
-    assert.match(txt, /daqiqalari tugadi/, 'daqiqa tugagani aytiladi');
+    assert.match(txt, /tarif bilan ochiladi/, 'tarif kerakligi aytiladi');
+    assert.equal(await q.locator('.call, .tsetup-start').count(), 0, 'qo‘ng‘iroq va sozlash oynasi yo‘q');
+    await ctx.close();
   });
 } catch (e) {
   console.error(`\n✗ ${scenario}\n`, e, '\n--- server log (oxiri) ---\n', log.slice(-1500), '\n', problems.join('\n'));

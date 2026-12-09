@@ -24,7 +24,8 @@ const STEPS: { id: StepId; label: string; icon: LucideIcon; tip: string }[] = [
 ];
 
 /** Sahna gapi → so'zlovchi (gap matnlari sahnalar bo'yicha takrorlanmaydi) */
-const SPEAKER = new Map(scenes.flatMap((sc) => sc.lines.map((l) => [l.text, l.sp] as const)));
+let speakerMap: Map<string, 'A' | 'B'> | null = null; // TEMBEL: modul yuklanayotganda `scenes` hali tayyor bo'lmasligi mumkin (alohida chunk) — oq ekranga olib kelgan edi
+const speakerOf = (text: string): 'A' | 'B' | undefined => { speakerMap ??= new Map(scenes.flatMap((sc) => sc.lines.map((l) => [l.text, l.sp] as const))); return speakerMap.get(text); };
 
 /** Gap audiosini chaladi (tayyor neyron ovoz; bo'lmasa brauzer ovozi). */
 function usePlayer() {
@@ -36,7 +37,7 @@ function usePlayer() {
   const line = async (text: string, rate = 1) => {
     setProgress(0);
     // Sahna gapi o'z so'zlovchisining ovozida (A / B); iboralar — umumiy diktor
-    if (!(await playClip(text, sig.current, rate, { sp: SPEAKER.get(text), onProgress: setProgress }))) await say(text, sig.current);
+    if (!(await playClip(text, sig.current, rate, { sp: speakerOf(text), onProgress: setProgress }))) await say(text, sig.current);
   };
   const all = async (texts: string[], rate: number, pause = 450, from = 0) => {
     stop(); sig.current = { cancelled: false };

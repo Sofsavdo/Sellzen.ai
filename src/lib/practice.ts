@@ -1,4 +1,5 @@
 import type { Exercise } from '../content/practice';
+import { cleanTyped, cleanWriting, lookalikeI } from './typed';
 import { findIssues, styleIssues, type Issue } from './grammarCheck';
 import { L } from '../i18n';
 
@@ -13,7 +14,7 @@ const CONTRACTIONS: [RegExp, string][] = [
 
 /** Taqqoslash uchun matn: kichik harf, apostrof turlari, qisqartmalar ochiladi, tinish belgilari olib tashlanadi. */
 export function normalize(s: string): string {
-  let t = s.toLowerCase().replace(/[’‘`]/g, "'").replace(/\bdoesn't\b/g, 'does not').replace(/\bdon't\b/g, 'do not').replace(/\bdidn't\b/g, 'did not');
+  let t = cleanTyped(s).toLowerCase().replace(/[’‘`]/g, "'").replace(/\bdoesn't\b/g, 'does not').replace(/\bdon't\b/g, 'do not').replace(/\bdidn't\b/g, 'did not');
   for (const [re, to] of CONTRACTIONS) t = t.replace(re, to);
   return t.replace(/[.,!?;:"“”()]/g, ' ').replace(/\s+/g, ' ').trim();
 }
@@ -67,14 +68,15 @@ export interface Result {
 const accepted = (e: Exercise): string[] => [e.model, ...(e.accept ?? [])];
 
 export function check(e: Exercise, answer: string): Result {
-  const text = answer.trim();
-  const base: Result = { verdict: 'wrong', diff: null, closest: e.model, issues: findIssues(text), style: e.kind === 'build' ? [] : styleIssues(text), notes: [], typos: [] };
+  const text = lookalikeI(cleanTyped(answer)).trim(); // ko'rinmas belgilar / kirill harf / yakka «l» tekshiruvni buzmasin
+  const flat = cleanWriting(answer); // qoliplar bitta probel bilan yozilgan: ikki probel yoki qator o'tishi xato sanalmasin
+  const base: Result = { verdict: 'wrong', diff: null, closest: e.model, issues: findIssues(flat), style: e.kind === 'build' ? [] : styleIssues(text), notes: [], typos: [] };
   if (!text) return { ...base, notes: [L('Javob yozilmagan.')] };
 
   if (e.kind === 'use' || e.kind === 'upgrade') {
-    const words = text.split(/\s+/).filter(Boolean).length;
-    for (const m of e.must ?? []) if (!new RegExp(m.re, 'i').test(text)) base.notes.push(m.hintUz);
-    for (const m of e.mustNot ?? []) if (new RegExp(m.re, 'i').test(text)) base.notes.push(m.hintUz);
+    const words = flat.split(' ').filter((w) => /[A-Za-z0-9]/.test(w)).length;
+    for (const m of e.must ?? []) if (!new RegExp(m.re, 'i').test(flat)) base.notes.push(m.hintUz);
+    for (const m of e.mustNot ?? []) if (new RegExp(m.re, 'i').test(flat)) base.notes.push(m.hintUz);
     if (e.minWords && words < e.minWords) base.notes.push(L('Gap juda qisqa: {0} ta so\'z, kamida {1} ta kerak.', [words, e.minWords]));
     if (e.kind === 'upgrade' && e.shown && normalize(text) === normalize(e.shown)) base.notes.push(L('Gapni o\'zgartirmadingiz: asl gapni yaxshilash kerak.'));
     if (base.notes.length) return { ...base, verdict: 'wrong' };

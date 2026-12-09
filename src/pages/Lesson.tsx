@@ -41,6 +41,7 @@ export default function LessonPage({ id }: { id: string }) {
   const [reached, setReached] = useState(0); // eng uzoq ochilgan qadam (oldinga sakrab bo'lmaydi)
   const [speakDone, setSpeakDone] = useState(false);
   const [writeDone, setWriteDone] = useState(false);
+  const [writeFails, setWriteFails] = useState(0); // qoidaviy tekshiruv noto'g'ri rad etsa ham o'quvchi darsda qotib qolmasin
   // Mashq: bitta topshiriq ekranda; xato topshiriq oxirida yana bir marta qaytadi
   const [pQueue, setPQueue] = useState<number[]>(() => (lessonById(id)?.lesson.practice ?? []).map((_, i) => i));
   const [pRetried, setPRetried] = useState<Set<number>>(new Set());
@@ -246,8 +247,8 @@ export default function LessonPage({ id }: { id: string }) {
 
       {started && step === 'write' && lesson.writing && (
         <section className="card">
-          <LessonWrite task={lesson.writing} onDone={() => setWriteDone(true)} />
-          <button className="btn primary" style={{ marginTop: 14 }} disabled={!writeDone} onClick={() => setStep('check')}>{L('Yakuniy tekshiruvga o‘tish')} <ArrowRight size={14} /></button>
+          <LessonWrite task={lesson.writing} autoFocus onDone={() => setWriteDone(true)} onFail={() => setWriteFails((n) => n + 1)} />
+          <button className="btn primary" style={{ marginTop: 14 }} disabled={!writeDone && writeFails < 3} onClick={() => setStep('check')}>{!writeDone && writeFails >= 3 ? L('Baribir davom etish') : L('Yakuniy tekshiruvga o‘tish')} <ArrowRight size={14} /></button>
         </section>
       )}
 

@@ -118,6 +118,7 @@ export function createDb(path = ':memory:'): DatabaseSync {
   // Rollar (2026-11-17): admin va metodist kabineti uchun
   if (!cols.includes('role')) db.exec('ALTER TABLE players ADD COLUMN role TEXT');
   if (!cols.includes('photo_url')) db.exec('ALTER TABLE players ADD COLUMN photo_url TEXT'); // Telegram profil rasmi (ixtiyoriy)
+  if (!cols.includes('tg_username')) db.exec('ALTER TABLE players ADD COLUMN tg_username TEXT'); // Telegram @username: to'lov xabarlarida admin o'quvchiga yozishi uchun (har kirishda yangilanadi)
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS players_tg ON players (tg_id) WHERE tg_id IS NOT NULL');
   // Telefon+parol va Google bilan kirish (2026-11-24): qo'shimcha (additive) ustunlar — mavjud ma'lumotga tegmaydi (server/credentials.ts)
   if (!cols.includes('phone')) db.exec('ALTER TABLE players ADD COLUMN phone TEXT');
@@ -193,14 +194,17 @@ export function putProgress(db: DatabaseSync, token: string, data: unknown, base
  *  2) aks holda qurilmadagi eski hisob (linkToken) Telegram'ga bog'lanmagan bo'lsa — unga bog'lanadi (XP va obuna saqlanadi);
  *  3) aks holda yangi hisob ochiladi, laqab Telegram ismidan (band bo'lsa raqam qo'shiladi).
  */
-export function loginTelegram(db: DatabaseSync, tgId: number, nick: string, linkToken?: string, now = Date.now()): { token: string; nickname: string; linked: boolean; created: boolean } {
+export function loginTelegram(db: DatabaseSync, tgId: number, nick: string, linkToken?: string, now = Date.now(), username?: string): { token: string; nickname: string; linked: boolean; created: boolean } {
   const found = db.prepare('SELECT id, nickname FROM players WHERE tg_id = ?').get(tgId) as { id: number; nickname: string } | undefined;
+  const saveUser = (id: number): void => { if (username !== undefined) db.prepare('UPDATE players SET tg_username = ? WHERE id = ?').run(username || null, id); };
+  if (found) saveUser(found.id);
   if (found) return { token: newSession(db, found.id, now), nickname: found.nickname, linked: false, created: false };
   if (linkToken) {
     const lid = playerIdOf(db, linkToken, now);
     const legacy = lid === null ? undefined : db.prepare('SELECT id, nickname FROM players WHERE id = ? AND tg_id IS NULL').get(lid) as { id: number; nickname: string } | undefined;
     if (legacy) {
       db.prepare('UPDATE players SET tg_id = ?, updated_at = ? WHERE id = ?').run(tgId, now, legacy.id);
+      saveUser(legacy.id);
       return { token: newSession(db, legacy.id, now), nickname: legacy.nickname, linked: true, created: false };
     }
   }
@@ -208,6 +212,7 @@ export function loginTelegram(db: DatabaseSync, tgId: number, nick: string, link
     const n = i === 0 ? nick : `${nick.slice(0, 16)}${randomInt(10, 10000)}`;
     try {
       const id = Number(db.prepare('INSERT INTO players (token, nickname, tg_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').run(placeholder(), n, tgId, now, now).lastInsertRowid);
+      saveUser(id);
       return { token: newSession(db, id, now), nickname: n, linked: false, created: true };
     } catch { /* laqab band — boshqasini sinaymiz */ }
   }
