@@ -7450,6 +7450,7 @@
  "Promo chegirma: −{0}% (asl narx {1} so‘m)": "Промо арзандатуу: −{0}% (баштапкы баа {1} сом)",
  "Promo kod": "Промокод",
  "Promo kod faollashdi: {0} kun Starter.": "Промокод иштетилди: {0} күн Starter.",
+ "Promo kod faollashdi: {0} kun {1} tarifi.": "Промокод иштетилди: {0} күн {1} тарифи.",
  "Promo kod faollashdi: {0}% chegirma. Istalgan tarifni arzonroq to‘lang — qolgan vaqt: {1}.": "Промокод жандырылды: {0}% арзандатуу. Каалаган тарифти арзан төлөңүз — калган убакыт: {1}.",
  "Promo kod limiti tugadi.": "Бул промокоддун лимити бүттү.",
  "Promo kod topilmadi yoki muddati tugagan.": "Промокод табылган жок же мөөнөтү бүткөн.",
@@ -17091,5 +17092,13 @@
  "📲 Ilovani o‘rnatish": "📲 Колдонмону орнотуу",
  "🟠 «To‘ladim» dedi — tekshiring": "🟠 «Төлөдүм» деди — текшериңиз",
  "🟡 To‘lovga kirdi": "🟡 Төлөмгө кирди",
- "🟢 To‘lov tushdi — obuna ochildi": "🟢 Төлөм түштү — жазылуу ачылды"
+ "🟢 To‘lov tushdi — obuna ochildi": "🟢 Төлөм түштү — жазылуу ачылды",
+ "Bu batchId boshqa parametrlar bilan ishlatilgan": "Бул batchId башка параметрлер менен колдонулган",
+ "Hamkor API yoqilmagan": "Өнөктөштүк API иштетилген эмес",
+ "Kalit noto‘g‘ri": "Ачкыч туура эмес",
+ "Kunlik kod limiti: {0} (bugun {1} ta berilgan)": "Кодду күнүмдүк чектөө: {0} (бүгүн {1} берилди)",
+ "Tarif kodi chegirma bo‘la olmaydi": "Тариф коду арзандатуу боло албайт",
+ "batchId 8–64 belgi": "batchId 8–64 белги болушу керек",
+ "callbackUrl https bo‘lsin": "callbackUrl https болушу керек",
+ "webhookSecret 16–128 belgi": "webhookSecret 16–128 белги болушу керек"
 }

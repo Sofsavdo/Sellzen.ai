@@ -4,10 +4,12 @@ import { getAccount } from '../lib/account';
 import { refreshEntitlements } from '../lib/pay';
 import { DISCOUNT_EVENT, leftText } from '../lib/promoDiscount';
 import { L } from '../i18n';
+import { SALE_PLANS } from '../config';
+import { clearPendingPromo, pendingPromo } from '../lib/pendingPromo';
 
 /** «Promo kodingiz bormi?» — kodni kiritsa bepul General English (admin bergan kunlarga) yoqiladi. */
 export function PromoRedeem() {
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(() => pendingPromo()); // hamkor havolasidan kelgan kod oldindan to'ldiriladi
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const acc = getAccount();
@@ -17,13 +19,13 @@ export function PromoRedeem() {
     setBusy(true); setMsg(null);
     try {
       const r = await fetch('/api/promo/redeem', { method: 'POST', headers: { 'content-type': 'application/json', 'x-token': acc.token }, body: JSON.stringify({ code }) });
-      const j = (await r.json().catch(() => ({}))) as { kind?: 'days' | 'discount'; days?: number; percent?: number; until?: number; error?: string };
+      const j = (await r.json().catch(() => ({}))) as { kind?: 'days' | 'discount'; days?: number; percent?: number; until?: number; plan?: string; error?: string };
       if (!r.ok) throw new Error(j.error ?? L('Xato {0}', [r.status]));
       if (j.kind === 'discount') {
         setMsg({ ok: true, text: L('Promo kod faollashdi: {0}% chegirma. Istalgan tarifni arzonroq to‘lang — qolgan vaqt: {1}.', [j.percent ?? 0, leftText(j.until ?? Date.now())]) });
         window.dispatchEvent(new Event(DISCOUNT_EVENT));
-      } else { setMsg({ ok: true, text: L('Promo kod faollashdi: {0} kun Starter.', [j.days ?? 0]) }); void refreshEntitlements(); }
-      setCode('');
+      } else { setMsg({ ok: true, text: (j.plan && j.plan !== 'general') ? L('Promo kod faollashdi: {0} kun {1} tarifi.', [j.days ?? 0, SALE_PLANS.find((p) => p.id === j.plan)?.title ?? '']) : L('Promo kod faollashdi: {0} kun Starter.', [j.days ?? 0]) }); void refreshEntitlements(); }
+      setCode(''); clearPendingPromo();
     } catch (x) { setMsg({ ok: false, text: (x as Error).message }); } finally { setBusy(false); }
   };
   return (
