@@ -1,9 +1,9 @@
 // Admin kabinetining ish bo'limlari: foydalanuvchini topish va qo'lda obuna berish, so'nggi to'lovlar, xodimlar (rollar).
-import { Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getAccount } from '../lib/account';
 import { fmtDate, fmtDateTime, fmtSum } from '../lib/pay';
 import { L } from '../i18n';
+import { AdminTable, PanelHead, Tone, type Col } from './AdminTable';
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, { ...init, headers: { 'x-token': getAccount()?.token ?? '', 'content-type': 'application/json' } });
@@ -21,153 +21,187 @@ function groupSubs(subs: { track: string; until: number }[]): { track: string; u
   return subs;
 }
 const inputStyle = { padding: 8, borderRadius: 10, border: '1.5px solid var(--line)', minWidth: 0 } as const;
+/** Kiritish to'xtagach (350 ms) qiymat — serverga har harfda so'rov yubormaslik uchun. */
+function useDebounced<T>(v: T, ms = 350): T { const [d, setD] = useState(v); useEffect(() => { const t = setTimeout(() => setD(v), ms); return () => clearTimeout(t); }, [v, ms]); return d; }
+const ago = (ms: number): string => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 3600 ? L('{0} daq oldin', [Math.max(1, Math.round(s / 60))]) : s < 86_400 ? L('{0} soat oldin', [Math.round(s / 3600)]) : L('{0} kun oldin', [Math.round(s / 86_400)]); };
+const PAY_TONE: Record<string, 'ok' | 'warn' | 'bad' | 'mute'> = { success: 'ok', pending: 'warn', prepared: 'warn', cancel: 'mute', cancelled: 'mute', expired: 'mute', error: 'bad' };
 
 interface User { id: number; nickname: string; xp: number; streak: number; role: string | null; createdAt: number; updatedAt: number; subs: { track: string; until: number }[]; paidCount: number; paidSum: number; lastPaidAt: number | null }
 
-/** Qo'llab-quvvatlash: laqab bo'yicha topish, obunalarni ko'rish va qo'lda obuna berish (to'lov kelmay qolgan hollar, sovg'a, hamkorlar). */
+/** O'quvchilar: qidiruv, filtr (obunali/to'lagan/bepul/xodim/yangi), saralash; qatorda — qo'lda obuna berish va tarix. */
 export function UsersPanel() {
   const [q, setQ] = useState('');
-  const [users, setUsers] = useState<User[] | null>(null);
+  const dq = useDebounced(q);
+  const [filter, setFilter] = useState('all');
+  const [sort, setSort] = useState('new');
+  const [limit, setLimit] = useState('100');
+  const [data, setData] = useState<{ users: User[]; total: number } | null>(null);
+  const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState('');
+  const [open, setOpen] = useState<{ id: number; what: 'grant' | 'history' } | null>(null);
   const [plan, setPlan] = useState('all');
   const [days, setDays] = useState(30);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
-  const search = async (keepMsg = false) => { try { setUsers((await call<{ users: User[] }>(`/api/staff/users?q=${encodeURIComponent(q.trim())}`)).users); if (!keepMsg) setMsg(''); } catch (e) { setMsg((e as Error).message); } };
-  useEffect(() => { void search(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const load = async () => { setLoading(true); try { setData(await call<{ users: User[]; total: number }>(`/api/staff/users?q=${encodeURIComponent(dq.trim())}&filter=${filter}&sort=${sort}&limit=${limit}`)); } catch (e) { setMsg((e as Error).message); } finally { setLoading(false); } };
+  useEffect(() => { void load(); }, [dq, filter, sort, limit]); // eslint-disable-line react-hooks/exhaustive-deps
   const give = async (nickname: string) => {
     if (busy) return;
     if (reason.trim().length < 3) { setMsg(L('Avval sababini yozing (masalan: to‘lov kvitansiyasi, kompensatsiya).')); return; }
     if (!window.confirm(L('{0} ga {1} — {2} kun obuna berilsinmi?', [nickname, TRACK_UZ[plan]!, days]))) return;
     setBusy(true);
-    try { const r = await call<{ until: number }>('/api/staff/grant', { method: 'POST', body: JSON.stringify({ nickname, track: plan, days, reason: reason.trim() }) }); setMsg(L('{0}: obuna {1} gacha.', [nickname, fmtDate(r.until)])); setReason(''); await search(true); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+    try { const r = await call<{ until: number }>('/api/staff/grant', { method: 'POST', body: JSON.stringify({ nickname, track: plan, days, reason: reason.trim() }) }); setMsg(L('{0}: obuna {1} gacha.', [nickname, fmtDate(r.until)])); setReason(''); setOpen(null); await load(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
   const now = Date.now();
-  const [history, setHistory] = useState<number | null>(null);
+  const cols: Col<User>[] = [
+    { key: 'nick', label: L('O‘quvchi'), primary: true, value: (u) => u.nickname, render: (u) => <><b>{u.nickname}</b>{u.role && <> <Tone tone="info">{ROLE_UZ[u.role] ?? u.role}</Tone></>}<span className="a-sub">{L('Qo‘shilgan: {0}', [fmtDateTime(u.createdAt)])}</span></> },
+    { key: 'sub', label: L('Obuna'), value: (u) => Math.max(0, ...u.subs.map((s) => s.until)), render: (u) => { const a = groupSubs(u.subs.filter((s) => s.until > now)); return a.length ? <div className="a-actions" style={{ gap: 4 }}>{a.map((s) => <Tone key={s.track} tone="ok">{TRACK_UZ[s.track] ?? s.track} · {fmtDate(s.until)}</Tone>)}</div> : <Tone tone="mute">{L('Bepul')}</Tone>; } },
+    { key: 'paid', label: L('To‘lagan'), align: 'right', value: (u) => u.paidSum, render: (u) => (u.paidCount ? <span className="a-num"><b>{fmtSum(u.paidSum)}</b><span className="a-sub">{L('{0} ta to‘lov', [u.paidCount])}</span></span> : '—') },
+    { key: 'xp', label: L('XP'), align: 'right', value: (u) => u.xp, render: (u) => <span className="a-num">{u.xp.toLocaleString('ru-RU')}<span className="a-sub">🔥 {u.streak}</span></span> },
+    { key: 'seen', label: L('Oxirgi faollik'), value: (u) => u.updatedAt, render: (u) => <span>{ago(u.updatedAt)}<span className="a-sub">{fmtDateTime(u.updatedAt)}</span></span> },
+    { key: 'act', label: L('Amallar'), noCsv: true, render: (u) => <div className="a-actions"><button className={`btn sm${open?.id === u.id && open.what === 'grant' ? ' primary' : ''}`} onClick={() => setOpen(open?.id === u.id && open.what === 'grant' ? null : { id: u.id, what: 'grant' })}>{L('Obuna berish')}</button><button className={`btn sm${open?.id === u.id && open.what === 'history' ? ' primary' : ''}`} onClick={() => setOpen(open?.id === u.id && open.what === 'history' ? null : { id: u.id, what: 'history' })}>{L('Tarix')}</button></div> },
+  ];
   return (
     <section className="card">
-      <h3 style={{ marginTop: 0 }}>{L('Foydalanuvchilar')}</h3>
-      <form className="row" onSubmit={(e) => { e.preventDefault(); void search(); }}>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('Laqab bo‘yicha qidirish')} aria-label={L('Laqab bo‘yicha qidirish')} style={{ ...inputStyle, flex: '1 1 160px' }} />
-        <button className="btn sm primary" type="submit"><Search size={15} /> {L('Qidirish')}</button>
-      </form>
-      <div className="row" style={{ marginTop: 10 }}>
-        <span className="muted" style={{ fontSize: 13 }}>{L('Qo‘lda obuna:')}</span>
-        <select value={plan} onChange={(e) => setPlan(e.target.value)} aria-label={L('Tarif')}>{['all', 'premium', 'general', 'exam', 'lang'].map((t) => <option key={t} value={t}>{TRACK_UZ[t]}</option>)}</select>
-        <select value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label={L('Muddat')}>{[7, 30, 90, 365].map((d) => <option key={d} value={d}>{L('{0} kun', [d])}</option>)}</select>
-        <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder={L('Sabab (majburiy)')} aria-label={L('Sabab')} style={{ ...inputStyle, flex: '1 1 160px' }} />
-      </div>
       {msg && <p className="notice" role="status">{msg}</p>}
-      {users && (users.length === 0 ? <p className="muted">{L('Topilmadi.')}</p> : (
-        <div className="table-scroll"><table className="data"><thead><tr><th>{L('Laqab')}</th><th>{L('XP')}</th><th>{L('Obuna')}</th><th>{L('To‘lovlar')}</th><th>{L('Oxirgi faollik')}</th></tr></thead>
-          <tbody>{users.map((u) => {
-            const active = groupSubs(u.subs.filter((s) => s.until > now));
-            return (
-              <tr key={u.id}>
-                <td><b>{u.nickname}</b>{u.role && <small className="muted"> · {ROLE_UZ[u.role] ?? u.role}</small>}<br /><small className="muted">{L('Qo‘shilgan: {0}', [fmtDateTime(u.createdAt)])}</small><br /><button className="btn sm" style={{ marginTop: 6 }} disabled={busy} onClick={() => void give(u.nickname)}>{L('Obuna berish')}</button></td>
-                <td>{u.xp}<br /><small className="muted">🔥 {u.streak}</small></td>
-                <td>{active.length ? active.map((s) => <div key={s.track}><small>{TRACK_UZ[s.track] ?? s.track}: {fmtDate(s.until)}</small></div>) : <small className="muted">{L('Bepul')}</small>}</td>
-                <td>{u.paidCount ? <>{u.paidCount} · {fmtSum(u.paidSum)}</> : '—'}</td>
-                <td><small>{fmtDateTime(u.updatedAt)}</small><br /><button className="btn sm" style={{ marginTop: 6 }} onClick={() => setHistory(history === u.id ? null : u.id)}>{L('Tarix')}</button>{history === u.id && <UserTimeline id={u.id} />}</td>
-              </tr>
-            );
-          })}</tbody></table></div>
-      ))}
+      <AdminTable rows={data?.users ?? null} total={data?.total} loading={loading} cols={cols} rowKey={(u) => u.id} csv="sellzen-users"
+        search={{ placeholder: L('Laqab bo‘yicha qidirish'), value: q, onChange: setQ }}
+        filters={[
+          { id: 'filter', label: L('Kimlar'), value: filter, onChange: setFilter, options: [{ value: 'all', label: L('Hammasi') }, { value: 'subscribed', label: L('Obunasi faol') }, { value: 'paying', label: L('To‘lov qilgan') }, { value: 'free', label: L('Bepul') }, { value: 'new7', label: L('Yangi (7 kun)') }, { value: 'staff', label: L('Xodimlar') }] },
+          { id: 'sort', label: L('Tartib'), value: sort, onChange: setSort, options: [{ value: 'new', label: L('Eng yangi') }, { value: 'active', label: L('Oxirgi faol') }, { value: 'xp', label: L('XP bo‘yicha') }, { value: 'paid', label: L('To‘lov summasi') }] },
+          { id: 'limit', label: L('Ko‘rsatish'), value: limit, onChange: setLimit, options: ['100', '200', '500'].map((n) => ({ value: n, label: L('{0} ta', [n]) })) },
+        ]}
+        expand={(u) => open?.id !== u.id ? null : open.what === 'history' ? <UserTimeline id={u.id} /> : (
+          <form className="a-form" onSubmit={(e) => { e.preventDefault(); void give(u.nickname); }}>
+            <label>{L('Tarif')}<select value={plan} onChange={(e) => setPlan(e.target.value)}>{['all', 'premium', 'general', 'exam', 'lang'].map((t) => <option key={t} value={t}>{TRACK_UZ[t]}</option>)}</select></label>
+            <label>{L('Muddat')}<select value={days} onChange={(e) => setDays(Number(e.target.value))}>{[7, 30, 90, 365].map((d) => <option key={d} value={d}>{L('{0} kun', [d])}</option>)}</select></label>
+            <label style={{ flex: '1 1 200px' }}>{L('Sabab (majburiy)')}<input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder={L('masalan: to‘lov kvitansiyasi')} /></label>
+            <button className="btn sm primary" type="submit" disabled={busy}>{L('{0} ga obuna berish', [u.nickname])}</button>
+          </form>
+        )} />
     </section>
   );
 }
 
-interface Payment { id: string; nickname: string; track: string; days: number; amount: number; hamyon_amount: number | null; status: string; note: string | null; error: string | null; created_at: number; paid_at: number | null; claimed_at?: number | null }
+interface Payment { id: string; playerId?: number; nickname: string; track: string; days: number; amount: number; hamyon_amount: number | null; status: string; note: string | null; error: string | null; created_at: number; paid_at: number | null; claimed_at?: number | null; promo_code?: string | null }
+interface PayList { payments: Payment[]; total: number; counts: { all: number; paid: number; pending: number; claimed: number; failed: number; paidSum: number } }
 
-/** So'nggi 100 ta to'lov: holati, summasi, xatosi — to'lov bilan bog'liq murojaatlarni tez tekshirish uchun. */
+/** To'lovlar: holat bo'yicha tezkor tanlov (soni bilan), tarif, davr, laqab bo'yicha filtr; «To'ladim» deganlarni qo'lda tasdiqlash. */
 export function PaymentsPanel() {
-  const [list, setList] = useState<Payment[] | null>(null);
+  const [group, setGroup] = useState('');
+  const [track, setTrack] = useState('');
+  const [days, setDays] = useState('30');
+  const [q, setQ] = useState('');
+  const dq = useDebounced(q);
+  const [data, setData] = useState<PayList | null>(null);
+  const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState('');
-  useEffect(() => { void call<{ payments: Payment[] }>('/api/staff/payments').then((j) => setList(j.payments)).catch((e: Error) => setMsg(e.message)); }, []);
-  const paid = (list ?? []).filter((p) => p.status === 'success');
-  // «Men o'tkazdim» bosilgan, lekin yetkazilmagan: pul tushganini bank ilovasida tekshirib, qo'lda tasdiqlash kerak bo'lishi mumkin
-  const claimed = (list ?? []).filter((p) => p.claimed_at && p.status !== 'success');
+  const load = async () => { setLoading(true); try { setData(await call<PayList>(`/api/staff/payments?group=${group}&track=${track}&days=${days}&q=${encodeURIComponent(dq.trim())}&limit=500`)); setMsg(''); } catch (e) { setMsg((e as Error).message); } finally { setLoading(false); } };
+  useEffect(() => { void load(); }, [group, track, days, dq]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Pul haqiqatan tushganini ko'rgach (bank ilovasi / karta xabari) obunani qo'lda yoqish. */
   const approve = async (id: string): Promise<void> => {
     if (!window.confirm(L('Pul tushganiga ishonchingiz komilmi? Obuna darhol yoqiladi.'))) return;
-    try { await call(`/api/admin/payments/${id}/approve`, { method: 'POST' }); setList((await call<{ payments: Payment[] }>('/api/staff/payments')).payments); setMsg(''); } catch (e) { setMsg((e as Error).message); }
+    try { await call(`/api/admin/payments/${id}/approve`, { method: 'POST' }); await load(); } catch (e) { setMsg((e as Error).message); }
   };
+  const c = data?.counts;
+  const chips: [string, string, number | undefined][] = [['', L('Hammasi'), c?.all], ['paid', L('To‘langan'), c?.paid], ['claimed', L('«To‘ladim» dedi'), c?.claimed], ['pending', L('Kutilmoqda'), c?.pending], ['failed', L('Bekor / xato'), c?.failed]];
+  const cols: Col<Payment>[] = [
+    { key: 'time', label: L('Vaqt'), primary: true, value: (p) => p.created_at, render: (p) => <><b>{fmtDateTime(p.created_at)}</b>{p.claimed_at ? <span className="a-sub">{L('«O‘tkazdim» bosildi: {0}', [fmtDateTime(p.claimed_at)])}</span> : null}{p.paid_at ? <span className="a-sub ok">{L('To‘langan: {0}', [fmtDateTime(p.paid_at)])}</span> : null}</> },
+    { key: 'nick', label: L('O‘quvchi'), value: (p) => p.nickname, render: (p) => <b>{p.nickname}</b> },
+    { key: 'track', label: L('Tarif'), value: (p) => `${TRACK_UZ[p.track] ?? p.track} · ${p.days}`, render: (p) => <>{TRACK_UZ[p.track] ?? p.track}<span className="a-sub">{p.days} {L('kun')}{p.promo_code ? ` · ${p.promo_code}` : ''}</span></> },
+    { key: 'sum', label: L('Summa'), align: 'right', value: (p) => p.hamyon_amount ?? p.amount, render: (p) => <b className="a-num">{fmtSum(p.hamyon_amount ?? p.amount)}</b> },
+    { key: 'st', label: L('Holat'), value: (p) => STATUS_UZ[p.status] ?? p.status, render: (p) => <><Tone tone={PAY_TONE[p.status] ?? 'mute'}>{STATUS_UZ[p.status] ?? p.status}</Tone>{p.claimed_at && p.status !== 'success' && <> <Tone tone="warn">{L('To‘ladim dedi')}</Tone></>}{p.error && <span className="a-sub">{p.error}</span>}</> },
+    { key: 'act', label: '', noCsv: true, render: (p) => (['pending', 'prepared', 'cancelled', 'expired'].includes(p.status) ? <button className={`btn sm${p.claimed_at ? ' primary' : ''}`} onClick={() => void approve(p.id)}>{L('Qo‘lda tasdiqlash')}</button> : null) },
+  ];
   return (
     <section className="card">
-      <h3 style={{ marginTop: 0 }}>{L('To‘lovlar (so‘nggi 100)')}</h3>
+      <PanelHead title={L('To‘lovlar ro‘yxati')} sub={c ? L('Tanlangan davrda to‘langan: {0} ta · {1}', [c.paid, fmtSum(c.paidSum)]) : undefined} />
       {msg && <p className="notice">{msg}</p>}
-      {list && <p className="muted">{L('To‘langan: {0} ta · {1} so‘m', [paid.length, fmtSum(paid.reduce((s, p) => s + (p.hamyon_amount ?? p.amount), 0))])}</p>}
-      {claimed.length > 0 && <p className="notice">{L('«Men o‘tkazdim» deb bosilgan, lekin tushmagan: {0} ta. Bank ilovasida summani tekshiring va pul tushgan bo‘lsa «Qo‘lda tasdiqlash»ni bosing.', [claimed.length])}</p>}
-      {list && (list.length === 0 ? <p className="muted">{L('Hali to‘lov yo‘q.')}</p> : (
-        <div className="table-scroll"><table className="data"><thead><tr><th>{L('To‘lovga urinish vaqti')}</th><th>{L('Laqab')}</th><th>{L('Tarif')}</th><th>{L('Summa')}</th><th>{L('Holat')}</th><th /></tr></thead>
-          <tbody>{list.map((p) => <tr key={p.id}><td><small>{fmtDateTime(p.created_at)}</small>{p.claimed_at ? <><br /><small className="muted">{L('«O‘tkazdim» bosildi: {0}', [fmtDateTime(p.claimed_at)])}</small></> : null}{p.paid_at ? <><br /><small className="ok">{L('To‘langan: {0}', [fmtDateTime(p.paid_at)])}</small></> : null}</td><td>{p.nickname}</td><td>{TRACK_UZ[p.track] ?? p.track} · {p.days} {L('kun')}</td><td>{fmtSum(p.hamyon_amount ?? p.amount)}</td><td><span className={`badge${p.status === 'success' ? ' on' : ''}`}>{STATUS_UZ[p.status] ?? p.status}</span>{p.claimed_at && p.status !== 'success' && <><br /><span className="badge warn">{L('To‘ladim dedi')}</span></>}{p.error && <><br /><small className="muted">{p.error}</small></>}</td><td>{['pending', 'prepared', 'cancelled', 'expired'].includes(p.status) && <button className="btn sm" onClick={() => void approve(p.id)}>{L('Qo‘lda tasdiqlash')}</button>}</td></tr>)}</tbody></table></div>
-      ))}
+      {c && c.claimed > 0 && group !== 'claimed' && <p className="notice">{L('«Men o‘tkazdim» deb bosilgan, lekin tushmagan: {0} ta. Bank ilovasida summani tekshiring va pul tushgan bo‘lsa «Qo‘lda tasdiqlash»ni bosing.', [c.claimed])} <button className="btn sm" onClick={() => setGroup('claimed')}>{L('Ko‘rsatish')}</button></p>}
+      <div className="a-chips" role="tablist" aria-label={L('Holat')}>{chips.map(([k, label, n]) => <button key={k} type="button" role="tab" aria-selected={group === k} className={`a-chip${group === k ? ' on' : ''}`} onClick={() => setGroup(k)}>{label}{n !== undefined && <b>{n}</b>}</button>)}</div>
+      <AdminTable rows={data?.payments ?? null} total={data?.total} loading={loading} cols={cols} rowKey={(p) => p.id} csv="sellzen-payments" initialSort={{ key: 'time', dir: 'desc' }}
+        rowClass={(p) => (p.claimed_at && p.status !== 'success' ? 'row-warn' : undefined)}
+        search={{ placeholder: L('Laqab bo‘yicha qidirish'), value: q, onChange: setQ }}
+        filters={[
+          { id: 'track', label: L('Tarif'), value: track, onChange: setTrack, options: [{ value: '', label: L('Hamma tariflar') }, ...['all', 'premium', 'general', 'exam', 'grammar', 'mocks', 'voice', 'lang'].map((k) => ({ value: k, label: TRACK_UZ[k]! }))] },
+          { id: 'days', label: L('Davr'), value: days, onChange: setDays, options: [{ value: '30', label: L('30 kun') }, { value: '1', label: L('Bugun') }, { value: '7', label: L('7 kun') }, { value: '90', label: L('90 kun') }, { value: '0', label: L('Hamma vaqt') }] },
+        ]} />
     </section>
   );
 }
 
-/** Xodimlar: metodist, hamkor (bloger), o'qituvchi rollarini laqab bo'yicha berish / olib tashlash. */
+/** Xodimlar: metodist, hamkor (bloger), o'qituvchi, operator rollarini laqab bo'yicha berish / olib tashlash. */
 export function StaffPanel() {
-  const [list, setList] = useState<{ nickname: string; role: string }[]>([]);
+  const [list, setList] = useState<{ nickname: string; role: string }[] | null>(null);
   const [nick, setNick] = useState('');
   const [kind, setKind] = useState<'methodologist' | 'creator' | 'teacher' | 'sales'>('methodologist');
+  const [role, setRoleF] = useState('');
   const [msg, setMsg] = useState('');
   const load = async () => { try { setList((await call<{ staff: { nickname: string; role: string }[] }>('/api/staff')).staff); } catch (e) { setMsg((e as Error).message); } };
   useEffect(() => { void load(); }, []);
-  const setRole = async (nickname: string, on: boolean) => { try { await call('/api/staff/role', { method: 'POST', body: JSON.stringify({ nickname, role: on ? kind : null }) }); setNick(''); setMsg(on ? L('{0} — {1}.', [nickname, ROLE_UZ[kind]!]) : L('{0} — rol olib tashlandi.', [nickname])); await load(); } catch (e) { setMsg((e as Error).message); } };
+  const setRole = async (nickname: string, on: boolean) => {
+    if (!on && !window.confirm(L('{0} — rol olib tashlansinmi?', [nickname]))) return;
+    try { await call('/api/staff/role', { method: 'POST', body: JSON.stringify({ nickname, role: on ? kind : null }) }); setNick(''); setMsg(on ? L('{0} — {1}.', [nickname, ROLE_UZ[kind]!]) : L('{0} — rol olib tashlandi.', [nickname])); await load(); } catch (e) { setMsg((e as Error).message); }
+  };
+  const rows = (list ?? []).filter((x) => !role || x.role === role);
   return (
     <section className="card">
-      <h3 style={{ marginTop: 0 }}>{L('Xodimlar')}</h3>
-      <p className="muted" style={{ fontSize: 13 }}>{L('Xodim avval saytda hisob ochadi, so‘ng rolni tanlab, laqabini yozing. Metodist — darslar, hamkor — referal, o‘qituvchi — guruhlar, operator — lidlar.')}</p>
-      <div className="row"><select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} aria-label={L('Rol')}>{(['methodologist', 'creator', 'teacher', 'sales'] as const).map((r) => <option key={r} value={r}>{ROLE_UZ[r]}</option>)}</select><input value={nick} onChange={(e) => setNick(e.target.value)} placeholder={L('Laqab')} aria-label={L('Laqab')} style={inputStyle} /><button className="btn sm primary" disabled={nick.trim().length < 2} onClick={() => void setRole(nick.trim(), true)}>{L('Rol berish')}</button></div>
-      {list.length === 0 && <p className="muted">{L('Hali xodim yo‘q.')}</p>}
-      <ul>{list.map((x) => <li key={x.nickname}>{x.nickname} — {ROLE_UZ[x.role] ?? x.role} {x.role !== 'admin' && <button className="btn sm" onClick={() => void setRole(x.nickname, false)}>{L('Olib tashlash')}</button>}</li>)}</ul>
+      <PanelHead title={L('Rollar')} sub={L('Xodim avval saytda hisob ochadi, so‘ng rolni tanlab, laqabini yozing. Metodist — darslar, hamkor — referal, o‘qituvchi — guruhlar, operator — lidlar.')} />
+      <form className="a-form" onSubmit={(e) => { e.preventDefault(); if (nick.trim().length >= 2) void setRole(nick.trim(), true); }}>
+        <label>{L('Rol')}<select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>{(['methodologist', 'creator', 'teacher', 'sales'] as const).map((r) => <option key={r} value={r}>{ROLE_UZ[r]}</option>)}</select></label>
+        <label style={{ flex: '1 1 180px' }}>{L('Laqab')}<input value={nick} onChange={(e) => setNick(e.target.value)} placeholder={L('Laqab')} /></label>
+        <button className="btn sm primary" type="submit" disabled={nick.trim().length < 2}>{L('Rol berish')}</button>
+      </form>
       {msg && <p className="notice">{msg}</p>}
+      <div style={{ marginTop: 12 }}>
+        <AdminTable rows={list === null ? null : rows} cols={[
+          { key: 'n', label: L('Laqab'), primary: true, value: (x) => x.nickname, render: (x) => <b>{x.nickname}</b> },
+          { key: 'r', label: L('Rol'), value: (x) => ROLE_UZ[x.role] ?? x.role, render: (x) => <Tone tone={x.role === 'admin' ? 'bad' : 'info'}>{ROLE_UZ[x.role] ?? x.role}</Tone> },
+          { key: 'a', label: '', noCsv: true, render: (x) => (x.role !== 'admin' ? <button className="btn sm" onClick={() => void setRole(x.nickname, false)}>{L('Olib tashlash')}</button> : null) },
+        ]} rowKey={(x) => x.nickname} empty={L('Hali xodim yo‘q.')}
+          search={{ placeholder: L('Laqab bo‘yicha qidirish'), text: (x) => x.nickname }}
+          filters={[{ id: 'role', label: L('Rol'), value: role, onChange: setRoleF, options: [{ value: '', label: L('Hamma rollar') }, ...Object.entries(ROLE_UZ).map(([k, v]) => ({ value: k, label: v }))] }]} />
+      </div>
     </section>
   );
 }
 
 interface Lead { playerId: number; nickname: string; phone: string; source: string; goal: string | null; level: string | null; minutes: number | null; status: string; note: string | null; handledBy: string | null; signedUpAt: number; lastActiveAt: number; xp: number; subscribedUntil: number | null; paidCount: number; createdAt: number }
 const LEAD_UZ: Record<string, string> = { new: L('yangi'), called: L('qo‘ng‘iroq qilindi'), no_answer: L('javob bermadi'), interested: L('qiziqdi'), paid: L('obuna oldi'), declined: L('rad etdi') };
+const LEAD_TONE: Record<string, 'ok' | 'warn' | 'bad' | 'info' | 'mute'> = { new: 'info', called: 'mute', no_answer: 'warn', interested: 'warn', paid: 'ok', declined: 'bad' };
 const GOAL_UZ: Record<string, string> = { general: L('Umumiy ingliz tili'), ielts: 'IELTS', cefr: 'CEFR', sat: 'SAT', speaking: L('Gapirish'), work: L('Ish'), travel: L('Sayohat'), school: L('Maktab') };
 
-/** Lidlar (operator / admin): rozilik bilan qoldirilgan raqamlar, maqsad va daraja, obuna holati; holat va izoh; CSV. */
+/** Lidlar (operator / admin): holat bo'yicha tezkor tanlov, maqsad va manba filtri, qidiruv (laqab, telefon, izoh); holat va izoh shu yerda; CSV. */
 export function LeadsPanel() {
   const [list, setList] = useState<Lead[] | null>(null);
-  const [filter, setFilter] = useState('');
+  const [status, setStatus] = useState('');
+  const [goal, setGoal] = useState('');
+  const [source, setSource] = useState('');
   const [msg, setMsg] = useState('');
-  const load = async () => { try { setList((await call<{ leads: Lead[] }>(`/api/staff/leads${filter ? `?status=${filter}` : ''}`)).leads); } catch (e) { setMsg((e as Error).message); } };
-  useEffect(() => { void load(); }, [filter]); // eslint-disable-line react-hooks/exhaustive-deps
+  const load = async () => { try { setList((await call<{ leads: Lead[] }>('/api/staff/leads?limit=2000')).leads); } catch (e) { setMsg((e as Error).message); } };
+  useEffect(() => { void load(); }, []);
   const set = async (l: Lead, patch: { status?: string; note?: string }) => { try { await call('/api/staff/leads', { method: 'POST', body: JSON.stringify({ playerId: l.playerId, ...patch }) }); await load(); } catch (e) { setMsg((e as Error).message); } };
-  const csv = () => {
-    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const head = ['nickname', 'phone', 'goal', 'level', 'minutes', 'status', 'note', 'signed_up', 'last_active', 'xp', 'subscribed_until', 'payments'];
-    const rows = (list ?? []).map((l) => [l.nickname, l.phone, l.goal, l.level, l.minutes, l.status, l.note, new Date(l.signedUpAt).toISOString(), new Date(l.lastActiveAt).toISOString(), l.xp, l.subscribedUntil ? new Date(l.subscribedUntil).toISOString() : '', l.paidCount].map(esc).join(','));
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([[head.join(','), ...rows].join('\n')], { type: 'text/csv' })); a.download = `sellzen-leads-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
-  };
   const now = Date.now();
+  const count = (s: string) => (list ?? []).filter((l) => !s || l.status === s).length;
+  const rows = (list ?? []).filter((l) => (!status || l.status === status) && (!goal || l.goal === goal) && (!source || (source === 'telegram' ? l.source === 'telegram' : l.source !== 'telegram')));
+  const cols: Col<Lead>[] = [
+    { key: 'n', label: L('O‘quvchi'), primary: true, value: (l) => l.nickname, render: (l) => <><b>{l.nickname}</b>{l.subscribedUntil && l.subscribedUntil > now ? <> <Tone tone="ok">{L('obuna')} {fmtDate(l.subscribedUntil)}</Tone></> : null}<span className="a-sub">{fmtDateTime(l.signedUpAt)} · {l.xp} {L('XP')}</span></> },
+    { key: 'p', label: L('Telefon'), value: (l) => l.phone, render: (l) => <><a href={`tel:${l.phone}`}><b>{l.phone}</b></a>{l.source === 'telegram' && <span className="a-sub">{L('Telegram ✓')}</span>}</> },
+    { key: 'g', label: L('Maqsad'), value: (l) => (l.goal ? GOAL_UZ[l.goal] ?? l.goal : ''), render: (l) => <>{l.goal ? GOAL_UZ[l.goal] ?? l.goal : '—'}{l.level && ` · ${l.level}`}{l.minutes ? <span className="a-sub">{L('{0} daq/kun', [l.minutes])}</span> : null}</> },
+    { key: 's', label: L('Holat'), value: (l) => LEAD_UZ[l.status] ?? l.status, render: (l) => <><select className={`lead-st tone-${LEAD_TONE[l.status] ?? 'mute'}`} value={l.status} onChange={(e) => void set(l, { status: e.target.value })} aria-label={L('Holat')}>{Object.entries(LEAD_UZ).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>{l.handledBy && <span className="a-sub">{l.handledBy}</span>}</> },
+    { key: 'note', label: L('Izoh'), value: (l) => l.note ?? '', render: (l) => <input key={`${l.playerId}:${l.note ?? ''}`} defaultValue={l.note ?? ''} placeholder={L('Izoh')} onBlur={(e) => { if (e.target.value !== (l.note ?? '')) void set(l, { note: e.target.value }); }} style={{ ...inputStyle, width: '100%', minWidth: 140 }} /> },
+    { key: 'seen', label: L('Oxirgi faollik'), hideMobile: true, value: (l) => l.lastActiveAt, render: (l) => ago(l.lastActiveAt) },
+  ];
   return (
     <section className="card">
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <h3 style={{ margin: 0 }}>{L('Lidlar')} {list && <span className="pill">{list.length}</span>}</h3>
-        <div className="row">
-          <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label={L('Holat')}><option value="">{L('Hammasi')}</option>{Object.entries(LEAD_UZ).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-          <button className="btn sm" onClick={csv} disabled={!list?.length}>{L('CSV')}</button>
-        </div>
-      </div>
       {msg && <p className="notice">{msg}</p>}
-      {list && (list.length === 0 ? <p className="muted">{L('Hali lid yo‘q.')}</p> : (
-        <div className="table-scroll"><table className="data wrap"><thead><tr><th>{L('O‘quvchi')}</th><th>{L('Telefon')}</th><th>{L('Maqsad')}</th><th>{L('Holat')}</th><th>{L('Izoh')}</th></tr></thead>
-          <tbody>{list.map((l) => (
-            <tr key={l.playerId}>
-              <td><b>{l.nickname}</b><br /><small className="muted">{fmtDateTime(l.signedUpAt)} · {l.xp} {L('XP')}{l.subscribedUntil && l.subscribedUntil > now ? ` · ${L('obuna')} ${fmtDate(l.subscribedUntil)}` : ''}</small></td>
-              <td><a href={`tel:${l.phone}`}>{l.phone}</a>{l.source === 'telegram' && <><br /><small className="muted">{L('Telegram ✓')}</small></>}</td>
-              <td>{l.goal ? GOAL_UZ[l.goal] ?? l.goal : '—'}{l.level && ` · ${l.level}`}{l.minutes && <><br /><small className="muted">{L('{0} daq/kun', [l.minutes])}</small></>}</td>
-              <td><select value={l.status} onChange={(e) => void set(l, { status: e.target.value })} aria-label={L('Holat')}>{Object.entries(LEAD_UZ).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>{l.handledBy && <><br /><small className="muted">{l.handledBy}</small></>}</td>
-              <td><input defaultValue={l.note ?? ''} placeholder={L('Izoh')} onBlur={(e) => { if (e.target.value !== (l.note ?? '')) void set(l, { note: e.target.value }); }} style={{ ...inputStyle, width: '100%' }} /></td>
-            </tr>
-          ))}</tbody></table></div>
-      ))}
+      <div className="a-chips" role="tablist" aria-label={L('Holat')}>{[['', L('Hammasi')] as const, ...Object.entries(LEAD_UZ)].map(([k, v]) => <button key={k} type="button" role="tab" aria-selected={status === k} className={`a-chip${status === k ? ' on' : ''}`} onClick={() => setStatus(k)}>{v} <b>{count(k)}</b></button>)}</div>
+      <AdminTable rows={list === null ? null : rows} cols={cols} rowKey={(l) => l.playerId} csv="sellzen-leads" empty={L('Hali lid yo‘q.')}
+        search={{ placeholder: L('Laqab, telefon yoki izoh'), text: (l) => `${l.nickname} ${l.phone} ${l.note ?? ''}` }}
+        filters={[
+          { id: 'goal', label: L('Maqsad'), value: goal, onChange: setGoal, options: [{ value: '', label: L('Hamma maqsadlar') }, ...Object.entries(GOAL_UZ).map(([k, v]) => ({ value: k, label: v }))] },
+          { id: 'src', label: L('Manba'), value: source, onChange: setSource, options: [{ value: '', label: L('Hammasi') }, { value: 'telegram', label: 'Telegram' }, { value: 'site', label: L('Sayt') }] },
+        ]} />
     </section>
   );
 }
@@ -182,24 +216,36 @@ const ACTION_UZ: Record<string, string> = {
   'reward.rule.create': L('Mukofot qoidasi yaratildi'), 'reward.rule.update': L('Mukofot qoidasi o‘zgartirildi'), 'reward.rule.enable': L('Mukofot qoidasi yoqildi'), 'reward.rule.disable': L('Mukofot qoidasi o‘chirildi'),
 };
 
-/** Kim, qachon, nimani o'zgartirdi — barcha admin amallari (limitlar, obuna, rollar, sertifikatlar, hamkorlar). */
+/** Kim, qachon, nimani o'zgartirdi — barcha admin amallari; amal turi va xodim bo'yicha filtr, qidiruv. */
 export function AuditPanel() {
   const [rows, setRows] = useState<AuditRow[] | null>(null);
   const [msg, setMsg] = useState('');
   const [labels, setLabels] = useState<Record<string, string>>({});
+  const [action, setAction] = useState('');
+  const [actor, setActor] = useState('');
   useEffect(() => {
-    void call<{ audit: AuditRow[] }>('/api/certadmin/audit?limit=100').then((j) => setRows(j.audit)).catch((e: Error) => setMsg(e.message));
+    void call<{ audit: AuditRow[] }>('/api/certadmin/audit?limit=500').then((j) => setRows(j.audit)).catch((e: Error) => setMsg(e.message));
     void call<{ items: { key: string; label: string }[] }>('/api/admin/settings').then((j) => setLabels(Object.fromEntries(j.items.map((x) => [x.key, L(x.label)])))).catch(() => undefined);
   }, []);
   const target = (a: AuditRow) => (a.action === 'settings.update' && a.target ? a.target.split(',').map((k) => labels[k] ?? k).join('; ') : a.target);
+  const actions = [...new Set((rows ?? []).map((a) => a.action))];
+  const actors = [...new Set((rows ?? []).map((a) => a.actor ?? ''))].filter(Boolean);
+  const list = (rows ?? []).filter((a) => (!action || a.action === action) && (!actor || a.actor === actor));
   return (
     <section className="card">
-      <h3 style={{ marginTop: 0 }}>{L('Amallar jurnali')}</h3>
+      <PanelHead title={L('Amallar jurnali')} sub={L('Kim, qachon, nimani o‘zgartirdi (so‘nggi 500 ta).')} />
       {msg && <p className="notice">{msg}</p>}
-      {rows && (rows.length === 0 ? <p className="muted">{L('Hali yozuv yo‘q.')}</p> : (
-        <div className="table-scroll"><table className="data wrap"><thead><tr><th>{L('Vaqt')}</th><th>{L('Kim')}</th><th>{L('Amal')}</th></tr></thead>
-          <tbody>{rows.map((a) => <tr key={a.id}><td><small>{new Date(a.ts).toLocaleString('ru-RU')}</small></td><td>{a.actor ?? L('tizim')}</td><td>{ACTION_UZ[a.action] ?? a.action}{a.target && <><br /><small className="muted">{target(a)}</small></>}</td></tr>)}</tbody></table></div>
-      ))}
+      <AdminTable rows={rows === null ? null : list} rowKey={(a) => a.id} csv="sellzen-audit" empty={L('Hali yozuv yo‘q.')} initialSort={{ key: 't', dir: 'desc' }}
+        search={{ placeholder: L('Qidirish'), text: (a) => `${a.actor ?? ''} ${ACTION_UZ[a.action] ?? a.action} ${target(a) ?? ''}` }}
+        filters={[
+          { id: 'act', label: L('Amal'), value: action, onChange: setAction, options: [{ value: '', label: L('Hamma amallar') }, ...actions.map((k) => ({ value: k, label: ACTION_UZ[k] ?? k }))] },
+          { id: 'who', label: L('Kim'), value: actor, onChange: setActor, options: [{ value: '', label: L('Hamma xodimlar') }, ...actors.map((k) => ({ value: k, label: k }))] },
+        ]}
+        cols={[
+          { key: 't', label: L('Vaqt'), primary: true, value: (a) => a.ts, render: (a) => <b>{fmtDateTime(a.ts)}</b> },
+          { key: 'who', label: L('Kim'), value: (a) => a.actor ?? L('tizim'), render: (a) => a.actor ?? <Tone tone="mute">{L('tizim')}</Tone> },
+          { key: 'a', label: L('Amal'), value: (a) => ACTION_UZ[a.action] ?? a.action, render: (a) => <>{ACTION_UZ[a.action] ?? a.action}{a.target && <span className="a-sub">{target(a)}</span>}</> },
+        ]} />
     </section>
   );
 }
@@ -239,6 +285,7 @@ const dur = (s: number): string => (s < 60 ? L('{0} soniya', [s]) : s < 3600 ? L
 export function OnlinePanel() {
   const [d, setD] = useState<Online | null>(null);
   const [err, setErr] = useState('');
+  const [sec, setSec] = useState('');
   useEffect(() => {
     let dead = false;
     const load = () => void call<Online>('/api/admin/online').then((j) => { if (!dead) { setD(j); setErr(''); } }).catch((e: Error) => { if (!dead) setErr(e.message); });
@@ -247,24 +294,28 @@ export function OnlinePanel() {
   }, []);
   return (
     <section className="card">
-      <h3 style={{ marginTop: 0 }}>{L('Hozir onlayn')}</h3>
-      <p className="muted" style={{ fontSize: 13 }}>{L('Oxirgi 90 soniyada ilovada bo‘lganlar. Mehmonlar anonim sanaladi.')}</p>
+      <PanelHead title={L('Hozir onlayn')} sub={L('Oxirgi 90 soniyada ilovada bo‘lganlar. Mehmonlar anonim sanaladi. 10 soniyada yangilanadi.')} />
       {err && <p className="notice">{err}</p>}
       {d && (
         <>
-          <div className="kpis" style={{ display: 'flex', gap: 12, flexWrap: 'wrap', margin: '8px 0' }}>
+          <div className="kpis three">
             <div className="kpi2"><span>{L('Jami onlayn')}</span><b style={{ fontSize: 26 }}>{d.total}</b></div>
             <div className="kpi2"><span>{L('Kirgan o‘quvchilar')}</span><b style={{ fontSize: 26 }}>{d.users}</b></div>
             <div className="kpi2"><span>{L('Mehmonlar')}</span><b style={{ fontSize: 26 }}>{d.guests}</b></div>
           </div>
-          <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
-            {Object.entries(d.bySection).sort((a, b) => b[1] - a[1]).map(([k, n]) => <span key={k} className="badge on">{SECTION_UZ[k] ?? k}: {n}</span>)}
-            {d.total === 0 && <span className="muted">{L('Hozir hech kim yo‘q.')}</span>}
+          <div className="a-chips" style={{ marginTop: 10 }} role="tablist" aria-label={L('Bo‘lim')}>
+            <button type="button" className={`a-chip${!sec ? ' on' : ''}`} onClick={() => setSec('')}>{L('Hammasi')} <b>{d.total}</b></button>
+            {Object.entries(d.bySection).sort((a, b) => b[1] - a[1]).map(([k, n]) => <button key={k} type="button" className={`a-chip${sec === k ? ' on' : ''}`} onClick={() => setSec(sec === k ? '' : k)}>{SECTION_UZ[k] ?? k} <b>{n}</b></button>)}
           </div>
-          {d.list.length > 0 && (
-            <div style={{ marginTop: 10 }}><div className="table-scroll"><table className="data"><thead><tr><th>{L('Laqab')}</th><th>{L('Bo‘lim')}</th><th>{L('Shu bo‘limda')}</th><th>{L('Onlayn')}</th></tr></thead>
-              <tbody>{d.list.map((u) => <tr key={u.playerId}><td><b>{u.nickname}</b></td><td>{SECTION_UZ[u.section] ?? u.section}<br /><small className="muted">{u.route}</small></td><td>{dur(u.inRouteFor)}</td><td>{dur(u.onlineFor)}</td></tr>)}</tbody></table></div></div>
-          )}
+          {d.total === 0 && <p className="atable-empty">{L('Hozir hech kim yo‘q.')}</p>}
+          {d.list.length > 0 && <AdminTable rows={d.list.filter((u) => !sec || u.section === sec)} rowKey={(u) => u.playerId} initialSort={{ key: 'on', dir: 'desc' }}
+            search={{ placeholder: L('Laqab bo‘yicha qidirish'), text: (u) => `${u.nickname} ${u.route}` }}
+            cols={[
+              { key: 'n', label: L('Laqab'), primary: true, value: (u) => u.nickname, render: (u) => <b>{u.nickname}</b> },
+              { key: 's', label: L('Bo‘lim'), value: (u) => SECTION_UZ[u.section] ?? u.section, render: (u) => <>{SECTION_UZ[u.section] ?? u.section}<span className="a-sub">{u.route}</span></> },
+              { key: 'r', label: L('Shu bo‘limda'), value: (u) => u.inRouteFor, render: (u) => dur(u.inRouteFor) },
+              { key: 'on', label: L('Onlayn'), value: (u) => u.onlineFor, render: (u) => dur(u.onlineFor) },
+            ]} />}
         </>
       )}
     </section>

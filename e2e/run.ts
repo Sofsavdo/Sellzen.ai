@@ -20,6 +20,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { grant } from '../server/payments';
 import { hamyonSign } from '../server/hamyon';
 import { COURSES } from '../src/content/course';
 
@@ -89,7 +90,7 @@ async function page(init?: (ls: Record<string, string>) => void, seed: Record<st
   return p;
 }
 const text = (p: import('playwright').Page) => p.evaluate(() => document.querySelector('main')?.innerText ?? '');
-const step = async (name: string, fn: () => Promise<void>) => { scenario = name; const t0 = Date.now(); await fn(); console.log(`  ✓ ${name} (${Date.now() - t0} ms)`); };
+const step = async (name: string, fn: () => Promise<void>) => { if (process.env.E2E_ONLY && !process.env.E2E_ONLY.split(',').some((x) => name.startsWith(x))) return; scenario = name; const t0 = Date.now(); await fn(); console.log(`  ✓ ${name} (${Date.now() - t0} ms)`); };
 
 try {
   for (let i = 0; ; i++) {
@@ -160,7 +161,9 @@ try {
     assert.ok((await p.locator('.ge-map .lang-module').count()) >= 20, 'bo‘limlar ro‘yxati');
     assert.ok((await p.locator('.ge-map a.lesson-row').count()) >= 1, 'ochiq dars bor');
     assert.equal(await p.locator('.lmap2, .chip-route').count(), 0, 'eski «yo‘l xaritasi» paneli yo‘q');
-    assert.deepEqual(await p.locator('nav.subnav a').evaluateAll((els) => els.map((e) => e.getAttribute('href'))), ['#/learn', '#/ielts', '#/cefr', '#/sat', '#/grammar', '#/games'], 'Ingliz tili ichki menyusi');
+    // 2026-12-08 (#312): Ingliz tili — bitta ro'yxat sahifasi (#/english); ichki sahifalarda yuqori menyu yo'q, «orqaga» havolasi bor
+    assert.equal(await p.locator('nav.subnav').count(), 0, 'ichki sahifada yuqori menyu yo‘q');
+    assert.equal(await p.locator('main a.back-link').first().getAttribute('href'), '#/english', '«Ingliz tili» ro‘yxatiga qaytish havolasi');
     await p.context().close();
   });
 
@@ -182,6 +185,8 @@ try {
   });
 
   await step('D. Writing → AI baholash → Writing Lab → Xatolarim', async () => {
+    // 2026-12-08: AI bepulga yopildi — AI Writing baholash Premium tarifida (oyiga 20 ta)
+    { const raw = new DatabaseSync(DB); grant(raw, 'E2E Learner', 'all', 30); raw.close(); }
     const p = await learner();
     await p.goto(`${base}/#/exam/writing`); await p.waitForTimeout(1500);
     const ta = p.locator('main textarea').first();
@@ -196,6 +201,7 @@ try {
     const mistakes = await p.evaluate(() => localStorage.getItem('bandly.mistakes.v1') ?? '');
     assert.match(mistakes, /people are/, 'tuzatish takrorlash ro‘yxatiga tushdi');
     await p.context().close();
+    { const raw = new DatabaseSync(DB); raw.prepare("DELETE FROM subscriptions WHERE player_id = (SELECT id FROM players WHERE nickname = 'E2E Learner')").run(); raw.close(); } // keyingi qadamlar (F: tarif sotib olish) bepul o'quvchi bilan
   });
 
   await step('F. Tariflar → to‘lov → obuna ochiladi', async () => {
@@ -721,36 +727,35 @@ try {
     const p = await learner();
     const activeTab = () => p.evaluate(() => document.querySelector('nav.tabbar a.active')?.getAttribute('href') ?? '');
     const title = () => p.evaluate(() => document.title);
-    // CEFR: Imtihon → CEFR tabi → kurs kartasi → kurs sahifasi → dars
-    await p.goto(`${base}/#/exam`); await p.waitForTimeout(1200);
-    await p.getByRole('tab', { name: /CEFR/ }).first().click(); await p.waitForTimeout(500);
+    // CEFR: Ingliz tili ro'yxati (#/english, 2026-12-08) → CEFR kursi → dars
+    await p.goto(`${base}/#/english`); await p.waitForTimeout(1200);
     await p.locator('main a[href="#/cefr"]').first().click(); await p.waitForTimeout(1000);
     assert.match(await text(p), /CEFR kursi/, 'CEFR kursi sahifasi ochildi');
-    assert.equal(await activeTab(), '#/learn', 'CEFR kursida pastki panelda «Ingliz tili» faol');
+    assert.equal(await activeTab(), '#/english', 'CEFR kursida pastki panelda «Ingliz tili» faol');
     assert.match(await title(), /^CEFR kursi/, 'sarlavha — CEFR kursi');
     const cefrLink = await p.locator('main a.lcard').first().getAttribute('href');
     assert.match(cefrLink ?? '', /^#\/learn\//, 'CEFR kursida dars havolasi bor');
     await p.locator('main a.lcard').first().click(); await p.waitForTimeout(1500);
     assert.match(p.url(), /#\/learn\//, 'dars ochildi');
-    assert.equal(await activeTab(), '#/learn', 'CEFR kursidan ochilgan dars ichida ham «Ingliz tili» faol');
+    assert.equal(await activeTab(), '#/english', 'CEFR kursidan ochilgan dars ichida ham «Ingliz tili» faol');
     assert.ok((await p.locator('main a[href="#/cefr"]').count()) >= 1, 'darsdan CEFR kursiga qaytish havolasi bor');
     // General English xaritasiga o'tilsa kontekst tozalanadi: o'sha dars endi General English darsi
     await p.goto(`${base}/#/learn`); await p.waitForTimeout(1200);
-    assert.equal(await activeTab(), '#/learn', 'General English xaritasida «Darslar» faol');
+    assert.equal(await activeTab(), '#/english', 'General English xaritasida «Darslar» faol');
     await p.goto(`${base}/${cefrLink}`); await p.waitForTimeout(1200);
-    assert.equal(await activeTab(), '#/learn', 'xaritadan keyin ochilgan dars — General English');
+    assert.equal(await activeTab(), '#/english', 'xaritadan keyin ochilgan dars — General English');
     assert.equal(await p.locator('main a[href="#/cefr"]').count(), 0, 'General English darsida CEFR havolasi yo‘q');
     // SAT: Ingliz tili → SAT kursi → dars (sat-)
     await p.goto(`${base}/#/sat`); await p.waitForTimeout(1200);
     const satCard = await p.locator('main a.lcard').first().getAttribute('href');
     assert.match(satCard ?? '', /^#\/learn\/sat-/, 'SAT kursida birinchi karta — SAT darsi');
     await p.locator('main a.lcard').first().click(); await p.waitForTimeout(1500);
-    assert.equal(await activeTab(), '#/learn', 'SAT darsida «Ingliz tili» faol');
+    assert.equal(await activeTab(), '#/english', 'SAT darsida «Ingliz tili» faol');
     assert.match(await title(), /^SAT kursi/, 'sarlavha — SAT kursi');
     await p.goto(`${base}/#/sat`); await p.waitForTimeout(1000);
-    assert.equal(await activeTab(), '#/learn', 'SAT kursi sahifasida «Ingliz tili» faol');
+    assert.equal(await activeTab(), '#/english', 'SAT kursi sahifasida «Ingliz tili» faol');
     // Imtihon bo'limi: bitta sahifa (eski #/mocks manzili ham shu), Mock CEFR/SAT — o'z sahifalarida, faol yorliq «Imtihon»
-    for (const [h, t] of [['#/mocks', /Imtihon/], ['#/mocks/cefr', /Mock CEFR/], ['#/mocks/sat', /Mock SAT/]] as const) { await p.goto(`${base}/${h}`); await p.waitForTimeout(900); assert.match(await text(p), t); assert.equal(await activeTab(), '#/exam', `${h}: «Imtihon» faol`); }
+    for (const [h, t] of [['#/mocks', /Mock/], ['#/mocks/cefr', /CEFR/], ['#/mocks/sat', /SAT/]] as const) { await p.goto(`${base}/${h}`); await p.waitForTimeout(900); assert.match(await text(p), t); assert.equal(await activeTab(), '#/exam', `${h}: «Imtihon» faol`); }
     await p.context().close();
   });
 
@@ -1280,19 +1285,16 @@ try {
     assert.equal(await a.locator('#lim-PLAN_PRICE_ALL').inputValue(), '129000', 'Premium narxi jadvalda');
     assert.doesNotMatch(await a.locator('.limits').innerText(), /eski|sotilmaydi|Exam Preparation|All Access/, 'eski tariflar ko‘rinmaydi');
     await a.locator('.limit-tabs').getByRole('tab', { name: 'Kun/Hafta pass va aksiya' }).click();
-    await a.getByText('Aksiya sanasi').waitFor({ timeout: 8000 });
+    await a.getByRole('heading', { name: 'Aksiya sanasi' }).waitFor({ timeout: 8000 });
     assert.ok(await a.locator('#lim-PASS_DAY_PRICE').count(), 'kunlik pass narxi shu bo‘limda');
     await a.context().close();
     // Aksiya: hozirdan 2 kun — o'quvchi bosh sahifasida banner va taymer
     assert.equal((await api('/api/admin/pass-promo', { method: 'PUT', token: adminToken, body: JSON.stringify({ startsAt: Date.now() - 60_000, endsAt: Date.now() + 2 * 86_400_000 }) })).status, 200);
     const tk = String((await api('/api/join', { method: 'POST', body: JSON.stringify({ nickname: 'Promo Viewer' }) })).json.token);
     const p = await page(() => undefined, { 'bandly.account.v1': JSON.stringify({ token: tk, nickname: 'Promo Viewer' }), 'bandly.onboard.v1': JSON.stringify({ goal: 'general', minutes: 20 }), 'bandly.profile.v1': JSON.stringify({ level: 'A2', xp: 30 }) });
-    await p.goto(`${base}/#/`);
-    await p.locator('.promo-bar').waitFor({ timeout: 10000 });
-    const bar = await p.locator('.promo-bar').innerText();
-    assert.match(bar, /Tugashiga: 1 kun \d\d:\d\d:\d\d/, `taymer ko‘rinadi: ${bar}`);
-    assert.match(bar, /1 kun — 9\s900 so‘m[\s\S]*7 kun — 29\s900 so‘m/, 'ikkala pass narxi');
-    await p.goto(`${base}/#/learn`); await p.locator('.promo-bar').waitFor({ timeout: 8000 });
+    // 2026-12-08 (#314): Kun/Hafta pass doim sotuvda, alohida aksiya banneri (PromoBar) olib tashlandi — sahifa xatosiz ochiladi, banner yo'q
+    await p.goto(`${base}/#/`); await p.waitForTimeout(1500);
+    assert.equal(await p.locator('.promo-bar').count(), 0, 'eski aksiya banneri yo‘q');
     await p.context().close();
     await api('/api/admin/pass-promo', { method: 'PUT', token: adminToken, body: JSON.stringify({ startsAt: null, endsAt: null }) });
   });

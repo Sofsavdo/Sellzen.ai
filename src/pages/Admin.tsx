@@ -14,6 +14,7 @@ import { LimitsPanel } from '../components/AdminLimits';
 import { OwnPayPanel } from '../components/AdminPayOwn';
 import { PromoCodesPanel } from '../components/AdminPromoCodes';
 import { BroadcastPanel } from '../components/AdminBroadcast';
+import { AdminTable } from '../components/AdminTable';
 import { L, LANG_NAMES, LANGS } from '../i18n';
 import { ARTICLES_DIR } from '../lib/articles';
 
@@ -88,6 +89,14 @@ const TABS = [
   ['limits', L('Limitlar'), SlidersHorizontal], ['certs', L('Sertifikatlar'), Award], ['creators', L('Hamkorlar'), Megaphone], ['staff', L('Xodimlar'), ShieldCheck], ['inbox', L('Yozishmalar'), MessageCircle],
 ] as const;
 
+/** Har bo'lim sarlavhasi ostidagi qisqa izoh. */
+const TAB_SUB: Record<Tab, string> = {
+  stats: L('Asosiy ko‘rsatkichlar, o‘sish voronkasi, natijalar va xarajat.'), online: L('Hozir saytda kim bor va qaysi bo‘limda.'), activity: L('Qaysi soat va kunlarda faol, qancha qoladi, qayerdan chiqib ketadi.'),
+  finance: L('Daromad, AI xarajati, foyda/zarar va prognoz.'), users: L('O‘quvchini topish, obuna holati, qo‘lda obuna berish va tarix.'), payments: L('Barcha to‘lovlar: holat, tarif va davr bo‘yicha filtr, qo‘lda tasdiqlash.'),
+  leads: L('Telefon qoldirganlar: holat, izoh, qo‘ng‘iroq natijasi.'), limits: L('Bepul tarif limitlari, promokodlar va xabar yuborish.'), certs: L('Berilgan sertifikatlar va mezonlar.'),
+  creators: L('Hamkorlar (blogerlar), kampaniyalar va mukofotlar.'), staff: L('Rollar va barcha admin amallari jurnali.'), inbox: L('Foydalanuvchilar bilan yozishmalar.'),
+};
+
 type SourceRow = { source: string; campaign: string | null; signups: number; leveled: number; lessoned: number; mocked: number; payers: number; revenue: number };
 
 /** Manba voronkasi: birinchi teginish (qayerdan kelib qolgan) va oxirgi teginish (ro'yxatdan oldin oxirgi turtki) — alohida. Har modelda bir hisob — bitta qator. */
@@ -102,10 +111,18 @@ function SourcesPanel({ first, last }: { first: SourceRow[]; last: SourceRow[] }
         <button className={`btn sm ${model === 'last' ? 'primary' : ''}`} onClick={() => setModel('last')}>{L('Oxirgi teginish')}</button>
       </div>
       <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>{L('Bot havolasi: t.me/sellzenbot?start=src-instagram-reel01 · sayt: ?utm_source=instagram&utm_campaign=reel01. Bir hisob — bitta qator.')}</p>
-      <div className="table-scroll"><table className="data">
-        <thead><tr><th>{L('Manba')}</th><th>{L('Kampaniya')}</th><th>{L('Ro‘yxat')}</th><th>{L('Daraja testi')}</th><th>{L('Dars')}</th><th>{L('Mock')}</th><th>{L('To‘lagan')}</th><th>{L('Tushum')}</th></tr></thead>
-        <tbody>{rows.map((r) => <tr key={`${r.source}|${r.campaign ?? ''}`}><td><b>{r.source}</b></td><td>{r.campaign ?? '—'}</td><td>{num(r.signups)}</td><td>{num(r.leveled)}</td><td>{num(r.lessoned)}</td><td>{num(r.mocked)}</td><td>{num(r.payers)}</td><td>{num(r.revenue)}</td></tr>)}</tbody>
-      </table></div>
+      <AdminTable rows={rows} rowKey={(r) => `${r.source}|${r.campaign ?? ''}`} csv={`sellzen-sources-${model}`} initialSort={{ key: 'signups', dir: 'desc' }}
+        search={{ placeholder: L('Manba yoki kampaniya'), text: (r) => `${r.source} ${r.campaign ?? ''}` }}
+        cols={[
+          { key: 'src', label: L('Manba'), primary: true, value: (r) => r.source, render: (r) => <b>{r.source}</b> },
+          { key: 'camp', label: L('Kampaniya'), value: (r) => r.campaign ?? '' },
+          { key: 'signups', label: L('Ro‘yxat'), align: 'right', value: (r) => r.signups, render: (r) => num(r.signups) },
+          { key: 'lev', label: L('Daraja testi'), align: 'right', value: (r) => r.leveled, render: (r) => num(r.leveled) },
+          { key: 'les', label: L('Dars'), align: 'right', value: (r) => r.lessoned, render: (r) => num(r.lessoned) },
+          { key: 'mock', label: L('Mock'), align: 'right', value: (r) => r.mocked, render: (r) => num(r.mocked) },
+          { key: 'pay', label: L('To‘lagan'), align: 'right', value: (r) => r.payers, render: (r) => num(r.payers) },
+          { key: 'rev', label: L('Tushum'), align: 'right', value: (r) => r.revenue, render: (r) => <b>{fmtSum(r.revenue)}</b> },
+        ]} />
     </section>
   );
 }
@@ -128,19 +145,24 @@ export default function Admin() {
   };
   useEffect(() => { void load(); }, [span]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const cur = TABS.find(([k]) => k === tab)!;
+  const CurIcon = cur[2];
   const tabs = (
-    <nav className="admin-nav" role="tablist" aria-label={L('Admin kabineti')}>
-      {TABS.map(([k, label, Icon]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><Icon size={17} aria-hidden="true" /><span>{label}</span></button>)}
-    </nav>
+    <>
+      <nav className="admin-nav" role="tablist" aria-label={L('Admin kabineti')}>
+        {TABS.map(([k, label, Icon]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><Icon size={17} aria-hidden="true" /><span>{label}</span></button>)}
+      </nav>
+      {tab !== 'stats' && <div className="admin-title"><div><h2><CurIcon size={22} aria-hidden="true" /> {cur[1]}</h2><p>{TAB_SUB[tab]}</p></div></div>}
+    </>
   );
-  if (tab !== 'stats') return <div>{tabs}{tab === 'limits' ? <><LimitsPanel /><PromoCodesPanel /><BroadcastPanel /></> : tab === 'online' ? <OnlinePanel /> : tab === 'activity' ? <ActivityPanel /> : tab === 'finance' ? <FinancePanel /> : tab === 'leads' ? <LeadsPanel /> : tab === 'users' ? <UsersPanel /> : tab === 'payments' ? <><OwnPayPanel /><PaymentsPanel /></> : tab === 'staff' ? <><StaffPanel /><AuditPanel /></> : tab === 'inbox' ? <SupportInbox /> : tab === 'creators' ? <CreatorAdmin /> : <CertAdmin />}</div>;
+  if (tab !== 'stats') return <div className="admin-page">{tabs}{tab === 'limits' ? <><LimitsPanel /><PromoCodesPanel /><BroadcastPanel /></> : tab === 'online' ? <OnlinePanel /> : tab === 'activity' ? <ActivityPanel /> : tab === 'finance' ? <FinancePanel /> : tab === 'leads' ? <LeadsPanel /> : tab === 'users' ? <UsersPanel /> : tab === 'payments' ? <><PaymentsPanel /><OwnPayPanel /></> : tab === 'staff' ? <><StaffPanel /><AuditPanel /></> : tab === 'inbox' ? <SupportInbox /> : tab === 'creators' ? <CreatorAdmin /> : <CertAdmin />}</div>;
 
   const head = (
     <section className="card page-head t-sky">
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
         <div>
           <h2 style={{ margin: 0 }}><BarChart3 size={22} style={{ verticalAlign: -3 }} /> {L('Analitika')}</h2>
-          {data && <small className="muted">{L('Yangilangan: {0}', [new Date(data.generatedAt).toLocaleString('ru-RU')])}</small>}
+          <small className="muted">{TAB_SUB.stats}{data ? ` · ${L('Yangilangan: {0}', [new Date(data.generatedAt).toLocaleString('ru-RU')])}` : ''}</small>
         </div>
         <div className="row">
           <div className="seg seg-inline" role="tablist" aria-label={L('Davr')}>{[7, 30, 90].map((d) => <button key={d} type="button" className={span === d ? 'on' : ''} onClick={() => setSpan(d)}>{L('{0} kun', [d])}</button>)}</div>
@@ -153,8 +175,8 @@ export default function Admin() {
     </section>
   );
 
-  if (err) return <div>{tabs}{head}<div className="card"><p className="notice">{err}</p></div></div>;
-  if (!data) return <div>{tabs}{head}<div className="card"><p className="muted">{L('Yuklanmoqda…')}</p></div></div>;
+  if (err) return <div className="admin-page">{tabs}{head}<div className="card"><p className="notice">{err}</p></div></div>;
+  if (!data) return <div className="admin-page">{tabs}{head}<div className="card"><p className="muted">{L('Yuklanmoqda…')}</p></div></div>;
 
   const t = data.totals;
   const newInPeriod = data.days.reduce((a, d) => a + d.signups, 0);
@@ -163,7 +185,7 @@ export default function Admin() {
   const ev = (k: string) => g?.events[k] ?? { total: 0, unique: 0 };
 
   return (
-    <div>
+    <div className="admin-page">
       {tabs}
       {head}
 
@@ -214,17 +236,18 @@ export default function Admin() {
         )}
         {g && (
           <section className="card">
-            <h3 style={{ marginTop: 0 }}>{L('Koreys kursi: qayerda to‘xtashadi')}</h3>
+            <h3 style={{ marginTop: 0 }}>{L('Til kurslari: qayerda to‘xtashadi')}</h3>
             <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>{L('Anonim: odam emas, brauzer hisoblanadi. Birinchi ustun — noyob brauzerlar, ikkinchisi — jami hodisalar. Darslar bosqichlari: nechta dars o‘tilganda hodisa yoziladi.')}</p>
-            <div className="table-scroll"><table className="data">
-              <thead><tr><th>{L('Bosqich')}</th><th style={{ textAlign: 'right' }}>{L('Noyob')}</th><th style={{ textAlign: 'right' }}>{L('Jami')}</th></tr></thead>
-              <tbody>{([
+            <AdminTable rows={(([
                 [L('Kursni ochdi'), 'lang_view_ko'], [L('Dars boshladi'), 'lang_start_ko'], [L('Dars tugatdi'), 'lang_done_ko'],
                 [L('3 ta dars o‘tdi'), 'lang_ms_3'], [L('8 ta dars o‘tdi'), 'lang_ms_8'], [L('16 ta dars o‘tdi'), 'lang_ms_16'], [L('32 ta dars o‘tdi'), 'lang_ms_32'], [L('60 ta dars o‘tdi'), 'lang_ms_60'],
                 [L('Daraja testi/reja'), 'lang_plan_ko'], [L('Unit nazorati'), 'lang_exam_ko'], [L('EPS mashq testi'), 'lang_mock_ko'], [L('Goethe mashq testi'), 'lang_mock_de'], [L('Gapirish mashqi'), 'lang_speak_ko'],
                 [L('Nemis: kursni ochdi'), 'lang_view_de'], [L('Nemis: dars boshladi'), 'lang_start_de'], [L('Nemis: dars tugatdi'), 'lang_done_de'], [L('Kutish: nemis'), 'lang_waitlist_de'], [L('Rus: kursni ochdi'), 'lang_view_ru'], [L('Rus: dars boshladi'), 'lang_start_ru'], [L('Rus: dars tugatdi'), 'lang_done_ru'], [L('Turk: kursni ochdi'), 'lang_view_tr'], [L('Turk: dars boshladi'), 'lang_start_tr'], [L('Turk: dars tugatdi'), 'lang_done_tr'], [L('Til do‘stlar bilan ochildi'), 'lang_unlock_invite'], [L('Kutish: rus'), 'lang_waitlist_ru'], [L('Kutish: turk'), 'lang_waitlist_tr'], [L('Kutish: arab'), 'lang_waitlist_ar'],
-              ] as const).map(([label, k]) => <tr key={k}><td>{label}</td><td style={{ textAlign: 'right' }}>{num(ev(k).unique)}</td><td style={{ textAlign: 'right' }}>{num(ev(k).total)}</td></tr>)}</tbody>
-            </table></div>
+              ] as const)).map(([label, k]) => ({ label, k, u: ev(k).unique, t: ev(k).total }))} rowKey={(r) => r.k} search={{ placeholder: L('Bosqich'), text: (r) => r.label }} cols={[
+              { key: 'l', label: L('Bosqich'), primary: true, value: (r) => r.label },
+              { key: 'u', label: L('Noyob'), align: 'right', value: (r) => r.u, render: (r) => num(r.u) },
+              { key: 't', label: L('Jami'), align: 'right', value: (r) => r.t, render: (r) => num(r.t) },
+            ]} />
           </section>
         )}
         {g && (
@@ -303,13 +326,18 @@ export default function Admin() {
               <div className="kpi2"><span>{L('Kuniga o‘rtacha')}</span><b>${(aiTotal / Math.max(1, data.days.length)).toFixed(2)}</b></div>
               <div className="kpi2"><span>{L('Faol o‘quvchiga')}</span><b>{t.mau ? `$${(aiTotal / t.mau).toFixed(3)}` : '—'}</b></div>
             </div>
-            <div className="table-scroll"><table className="data"><thead><tr><th>{L('Funksiya')}</th><th style={{ textAlign: 'right' }}>{L('USD')}</th></tr></thead>
-              <tbody>{data.aiByFeature.length ? data.aiByFeature.map((s) => <tr key={s.feature}><td>{FEATURE[s.feature] ?? s.feature}</td><td style={{ textAlign: 'right' }}>${s.usd.toFixed(2)}</td></tr>) : <tr><td colSpan={2} className="muted">{L('Hali ma’lumot yo‘q.')}</td></tr>}</tbody></table></div>
+            <AdminTable rows={data.aiByFeature} rowKey={(s) => s.feature} empty={L('Hali ma’lumot yo‘q.')} initialSort={{ key: 'usd', dir: 'desc' }} cols={[
+              { key: 'f', label: L('Funksiya'), primary: true, value: (s) => FEATURE[s.feature] ?? s.feature },
+              { key: 'usd', label: L('USD'), align: 'right', value: (s) => s.usd, render: (s) => <b>${s.usd.toFixed(2)}</b> },
+            ]} />
           </section>
           <section className="card">
             <h3 style={{ marginTop: 0 }}>{L('Faoliyat turlari ({0} kun)', [span])}</h3>
-            <div className="table-scroll"><table className="data"><thead><tr><th>{L('Tur')}</th><th style={{ textAlign: 'right' }}>{L('Hodisa')}</th><th style={{ textAlign: 'right' }}>{L('XP')}</th></tr></thead>
-              <tbody>{data.bySource.length ? data.bySource.map((s) => <tr key={s.source}><td>{SOURCE[s.source] ?? s.source}</td><td style={{ textAlign: 'right' }}>{num(s.events)}</td><td style={{ textAlign: 'right' }}>{num(s.xp)}</td></tr>) : <tr><td colSpan={3} className="muted">{L('Hali ma’lumot yo‘q.')}</td></tr>}</tbody></table></div>
+            <AdminTable rows={data.bySource} rowKey={(s) => s.source} empty={L('Hali ma’lumot yo‘q.')} initialSort={{ key: 'e', dir: 'desc' }} cols={[
+              { key: 't', label: L('Tur'), primary: true, value: (s) => SOURCE[s.source] ?? s.source },
+              { key: 'e', label: L('Hodisa'), align: 'right', value: (s) => s.events, render: (s) => num(s.events) },
+              { key: 'xp', label: L('XP'), align: 'right', value: (s) => s.xp, render: (s) => num(s.xp) },
+            ]} />
           </section>
         </div>
         {data.backup && (

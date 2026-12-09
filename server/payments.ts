@@ -225,6 +225,30 @@ export function approveManually(db: DatabaseSync, id: string, now = Date.now()):
   return r === 'delivered' ? 'delivered' : 'already';
 }
 
+/** Admin «To'lovlar»: filtrlar (holat guruhi, tarif, laqab, davr) va har holat guruhi soni (chiplar uchun) — tanlangan tarif/laqab/davr ichida. */
+export type PayGroup = '' | 'paid' | 'pending' | 'claimed' | 'failed';
+const GROUP_SQL: Record<Exclude<PayGroup, ''>, string> = {
+  paid: "p.status = 'success'",
+  pending: "p.status IN ('pending','prepared') AND p.claimed_at IS NULL",
+  claimed: "p.claimed_at IS NOT NULL AND p.status <> 'success'",
+  failed: "p.status IN ('cancel','cancelled','expired','error')",
+};
+export function listPayments(db: DatabaseSync, f: { group?: string; track?: string; q?: string; days?: number; limit?: number } = {}, now = Date.now()) {
+  const where: string[] = []; const args: (string | number)[] = [];
+  if (f.track) { where.push('p.track = ?'); args.push(f.track); }
+  const q = String(f.q ?? '').trim().slice(0, 40);
+  if (q) { where.push("lower(pl.nickname) LIKE lower(?) ESCAPE '\\'"); args.push(`%${q.replace(/[\\%_]/g, (c) => '\\' + c)}%`); }
+  if (f.days && f.days > 0) { where.push('p.created_at >= ?'); args.push(now - f.days * 86_400_000); }
+  const base = `FROM payments p JOIN players pl ON pl.id = p.player_id${where.length ? ` WHERE ${where.join(' AND ')}` : ''}`;
+  const cnt = (extra?: string): number => (db.prepare(`SELECT COUNT(*) AS n ${base}${extra ? `${where.length ? ' AND' : ' WHERE'} ${extra}` : ''}`).get(...args) as { n: number }).n;
+  const paidSum = (db.prepare(`SELECT COALESCE(SUM(COALESCE(p.hamyon_amount, p.amount)), 0) AS s ${base}${where.length ? ' AND' : ' WHERE'} ${GROUP_SQL.paid}`).get(...args) as { s: number }).s;
+  const counts = { all: cnt(), paid: cnt(GROUP_SQL.paid), pending: cnt(GROUP_SQL.pending), claimed: cnt(GROUP_SQL.claimed), failed: cnt(GROUP_SQL.failed), paidSum };
+  const g = (f.group ?? '') as PayGroup;
+  const cond = g && GROUP_SQL[g as Exclude<PayGroup, ''>];
+  const limit = Math.max(1, Math.min(1000, Math.floor(f.limit ?? 300)));
+  const rows = db.prepare(`SELECT p.id, p.player_id AS playerId, pl.nickname, p.track, p.days, p.amount, p.hamyon_amount, p.status, p.note, p.error, p.created_at, p.paid_at, p.claimed_at, p.promo_code ${base}${cond ? `${where.length ? ' AND' : ' WHERE'} ${cond}` : ''} ORDER BY p.created_at DESC LIMIT ?`).all(...args, limit);
+  return { payments: rows, counts, total: cond ? counts[g as Exclude<PayGroup, ''>] : counts.all };
+}
 export const recent = (db: DatabaseSync, limit = 100) => db.prepare('SELECT p.id, pl.nickname, p.track, p.days, p.amount, p.hamyon_amount, p.status, p.note, p.error, p.created_at, p.paid_at, p.claimed_at FROM payments p JOIN players pl ON pl.id = p.player_id ORDER BY p.created_at DESC LIMIT ?').all(limit);
 
 /** «Men o'tkazdim» bosilgan vaqt (bir marta; ustun — db.ts migratsiyasida): muddati o'tgan bo'lsa ham, mijoz «to'ladim» degan to'lovlar diagnostikada alohida ko'rinadi —

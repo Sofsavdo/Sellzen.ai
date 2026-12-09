@@ -1,8 +1,10 @@
 // Admin: faollik tahlili (soatlar, sessiya uzunligi, bo'limlar) va moliya (AI xarajat, daromad, foyda/zarar, prognoz).
+import { Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getAccount } from '../lib/account';
 import { fmtSum } from '../lib/pay';
 import { L } from '../i18n';
+import { AdminTable } from './AdminTable';
 
 async function call<T>(path: string): Promise<T> {
   const r = await fetch(path, { headers: { 'x-token': getAccount()?.token ?? '' } });
@@ -17,7 +19,6 @@ const usd = (n: number): string => `$${n >= 100 ? n.toFixed(0) : n >= 1 ? n.toFi
 const sign = (n: number): string => (n < 0 ? '−' : '') + fmtSum(Math.abs(n));
 const Bar = ({ pct, tone = 'var(--brand)' }: { pct: number; tone?: string }) => <span style={{ display: 'inline-block', height: 10, width: `${Math.max(2, Math.min(100, pct))}%`, background: tone, borderRadius: 5, verticalAlign: 'middle' }} />;
 const PERIODS = [7, 30, 90];
-const sel = { padding: 8, borderRadius: 10, border: '1.5px solid var(--line)', minWidth: 0 } as const;
 const Kpi = ({ label, value, tone }: { label: string; value: string; tone?: string }) => <div className="kpi2"><span>{label}</span><b style={{ fontSize: 22, color: tone }}>{value}</b></div>;
 
 interface Activity { days: number; totals: { users: number; guests: number; minutes: number; sessions: number; avgSessionSec: number }; byHour: { hour: number; users: number; minutes: number }[]; byWeekday: { weekday: number; users: number; minutes: number }[]; byDay: { day: string; users: number; guests: number; minutes: number; sessions: number; avgSessionSec: number }[]; sections: { section: string; minutes: number; users: number; sharePct: number; avgSecPerUser: number }[]; dwell: { bucket: string; sessions: number; sharePct: number }[]; exits: { section: string; sessions: number; shortSessions: number }[]; lingerers: { section: string; sessions: number }[]; weekly: { weekStart: string; users: number; minutes: number; minutesPerUser: number }[] }
@@ -36,9 +37,9 @@ export function ActivityPanel() {
       <section className="card">
         <h3 style={{ marginTop: 0 }}>{L('Faollik tahlili')}</h3>
         <p className="muted" style={{ fontSize: 13 }}>{L('Ma’lumot yangi versiya ishga tushgandan boshlab yig‘iladi (Toshkent vaqti). Sessiya — 5 daqiqadan ko‘p jim qolmagan tashrif.')}</p>
-        <div className="row"><select style={sel} value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label={L('Davr')}>{PERIODS.map((p) => <option key={p} value={p}>{L('Oxirgi {0} kun', [p])}</option>)}</select></div>
+        <div className="atool"><label className="atool-f"><span>{L('Davr')}</span><select value={days} onChange={(e) => setDays(Number(e.target.value))}>{PERIODS.map((p) => <option key={p} value={p}>{L('Oxirgi {0} kun', [p])}</option>)}</select></label></div>
         {err && <p className="notice">{err}</p>}
-        {d && <div className="kpis" style={{ display: 'flex', gap: 12, flexWrap: 'wrap', margin: '10px 0' }}>
+        {d && <div className="kpis" style={{ margin: '10px 0' }}>
           <Kpi label={L('Kirgan o‘quvchilar')} value={String(d.totals.users)} /><Kpi label={L('Mehmonlar')} value={String(d.totals.guests)} /><Kpi label={L('Sessiyalar')} value={String(d.totals.sessions)} />
           <Kpi label={L('O‘rtacha sessiya')} value={mmss(d.totals.avgSessionSec)} /><Kpi label={L('Jami vaqt')} value={L('{0} daqiqa', [d.totals.minutes])} />
         </div>}
@@ -118,13 +119,13 @@ export function FinancePanel() {
       <section className="card">
         <h3 style={{ marginTop: 0 }}>{L('Moliya: daromad, xarajat, foyda')}</h3>
         <p className="muted" style={{ fontSize: 13 }}>{L('Daromad — muvaffaqiyatli to‘lovlar (to‘langan kuni). AI xarajat — haqiqiy sarf, dollarda; so‘mga siz kiritgan kurs bo‘yicha aylantiriladi. Boshqa xarajatlar (hosting, reklama) ni oylik summada kiriting.')}</p>
-        <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
-          <select style={sel} value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label={L('Davr')}>{[7, 30, 90, 180].map((p) => <option key={p} value={p}>{L('Oxirgi {0} kun', [p])}</option>)}</select>
-          <label>{L('1 $ = so‘m')} <input style={{ ...sel, width: 100 }} inputMode="numeric" value={rate} onChange={(e) => setRate(e.target.value.replace(/\D/g, ''))} /></label>
-          <label>{L('Boshqa xarajat, so‘m/oy')} <input style={{ ...sel, width: 130 }} inputMode="numeric" value={fixed} onChange={(e) => setFixed(e.target.value.replace(/\D/g, ''))} /></label>
+        <div className="atool">
+          <label className="atool-f"><span>{L('Davr')}</span><select value={days} onChange={(e) => setDays(Number(e.target.value))}>{[7, 30, 90, 180].map((p) => <option key={p} value={p}>{L('Oxirgi {0} kun', [p])}</option>)}</select></label>
+          <label className="atool-f"><span>{L('1 $ = so‘m')}</span><input inputMode="numeric" value={rate} onChange={(e) => setRate(e.target.value.replace(/\D/g, ''))} /></label>
+          <label className="atool-f"><span>{L('Boshqa xarajat, so‘m/oy')}</span><input inputMode="numeric" value={fixed} onChange={(e) => setFixed(e.target.value.replace(/\D/g, ''))} /></label>
         </div>
         {err && <p className="notice">{err}</p>}
-        {fin && <div className="kpis" style={{ display: 'flex', gap: 12, flexWrap: 'wrap', margin: '12px 0' }}>
+        {fin && <div className="kpis" style={{ margin: '12px 0' }}>
           <Kpi label={L('Daromad')} value={fmtSum(fin.totals.revenueUzs)} /><Kpi label={L('AI xarajat')} value={`${fmtSum(fin.totals.aiUzs)} (${usd(fin.totals.aiUsd)})`} />
           <Kpi label={L('Foyda / zarar')} value={sign(fin.totals.profitUzs)} tone={fin.totals.profitUzs < 0 ? 'var(--bad)' : 'var(--ok)'} />
           <Kpi label={L('To‘lovlar / to‘lovchilar')} value={`${fin.totals.payments} / ${fin.totals.payers}`} /><Kpi label={L('Zarar / foyda kunlari')} value={`${fin.totals.lossDays} / ${fin.totals.profitDays}`} />
@@ -142,26 +143,39 @@ export function FinancePanel() {
         </section>
         <section className="card">
           <h3 style={{ marginTop: 0 }}>{L('Kunlik foyda / zarar')}</h3>
-          <div className="table-scroll"><table className="data"><thead><tr><th>{L('Kun')}</th><th>{L('Daromad')}</th><th>{L('AI xarajat')}</th><th>{L('Foyda / zarar')}</th><th>{L('Faol')}</th><th>{L('Faolga daromad')}</th><th>{L('Faolga xarajat')}</th></tr></thead>
-            <tbody>{[...fin.series].reverse().map((s) => <tr key={s.day}><td>{s.day}</td><td>{fmtSum(s.revenueUzs)}{s.payments ? <small className="muted"> · {s.payments}</small> : null}</td><td>{fmtSum(s.aiUzs)}<br /><small className="muted">{usd(s.aiUsd)}</small></td><td style={{ color: s.profitUzs < 0 ? 'var(--bad)' : 'var(--ok)', fontWeight: 700 }}>{sign(s.profitUzs)}</td><td>{s.dau || '—'}</td><td>{s.dau ? fmtSum(s.revenuePerDauUzs) : '—'}</td><td>{s.dau ? fmtSum(s.costPerDauUzs) : '—'}</td></tr>)}</tbody></table></div>
+          <AdminTable rows={fin.series} rowKey={(s) => s.day} csv="sellzen-finance-daily" initialSort={{ key: 'd', dir: 'desc' }} cols={[
+            { key: 'd', label: L('Kun'), primary: true, value: (s) => s.day, render: (s) => <b>{s.day}</b> },
+            { key: 'r', label: L('Daromad'), align: 'right', value: (s) => s.revenueUzs, render: (s) => <>{fmtSum(s.revenueUzs)}{s.payments ? <span className="a-sub">{L('{0} ta to‘lov', [s.payments])}</span> : null}</> },
+            { key: 'c', label: L('AI xarajat'), align: 'right', value: (s) => s.aiUzs, render: (s) => <>{fmtSum(s.aiUzs)}<span className="a-sub">{usd(s.aiUsd)}</span></> },
+            { key: 'p', label: L('Foyda / zarar'), align: 'right', value: (s) => s.profitUzs, render: (s) => <b style={{ color: s.profitUzs < 0 ? 'var(--bad)' : 'var(--ok)' }}>{sign(s.profitUzs)}</b> },
+            { key: 'a', label: L('Faol'), align: 'right', value: (s) => s.dau, render: (s) => s.dau || '—' },
+            { key: 'rd', label: L('Faolga daromad'), align: 'right', hideMobile: true, value: (s) => s.revenuePerDauUzs, render: (s) => (s.dau ? fmtSum(s.revenuePerDauUzs) : '—') },
+            { key: 'cd', label: L('Faolga xarajat'), align: 'right', hideMobile: true, value: (s) => s.costPerDauUzs, render: (s) => (s.dau ? fmtSum(s.costPerDauUzs) : '—') },
+          ]} />
         </section>
       </>}
       <section className="card">
         <h3 style={{ marginTop: 0 }}>{L('AI xarajat: kim qancha sarflayapti')}</h3>
-        <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
-          <select style={sel} value={plan} onChange={(e) => setPlan(e.target.value as typeof plan)} aria-label={L('Foydalanuvchi turi')}><option value="all">{L('Hammasi')}</option><option value="free">{L('Faqat bepul (to‘lamagan)')}</option><option value="paid">{L('Faqat to‘lovchilar')}</option></select>
-          <select style={sel} value={feature} onChange={(e) => setFeature(e.target.value)} aria-label={L('Funksiya')}><option value="">{L('Hamma funksiyalar')}</option>{(costs?.allFeatures ?? []).map((f) => <option key={f} value={f}>{featName(f)}</option>)}</select>
-          <input style={{ ...sel, flex: '1 1 140px' }} value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('Laqab bo‘yicha qidirish')} aria-label={L('Laqab bo‘yicha qidirish')} />
+        <div className="atool">
+          <label className="atool-search"><Search size={16} aria-hidden="true" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('Laqab bo‘yicha qidirish')} aria-label={L('Laqab bo‘yicha qidirish')} /></label>
+          <label className={`atool-f${plan !== 'all' ? ' on' : ''}`}><span>{L('Foydalanuvchi turi')}</span><select value={plan} onChange={(e) => setPlan(e.target.value as typeof plan)}><option value="all">{L('Hammasi')}</option><option value="free">{L('Faqat bepul (to‘lamagan)')}</option><option value="paid">{L('Faqat to‘lovchilar')}</option></select></label>
+          <label className={`atool-f${feature ? ' on' : ''}`}><span>{L('Funksiya')}</span><select value={feature} onChange={(e) => setFeature(e.target.value)}><option value="">{L('Hamma funksiyalar')}</option>{(costs?.allFeatures ?? []).map((f) => <option key={f} value={f}>{featName(f)}</option>)}</select></label>
         </div>
-        {costs && <div className="kpis" style={{ display: 'flex', gap: 12, flexWrap: 'wrap', margin: '12px 0' }}>
+        {costs && <div className="kpis" style={{ margin: '12px 0' }}>
           <Kpi label={L('Bugun')} value={usd(costs.totals.today)} /><Kpi label={L('7 kun')} value={usd(costs.totals.week)} /><Kpi label={L('30 kun')} value={usd(costs.totals.month)} />
           <Kpi label={L('Tanlangan davr')} value={`${usd(costs.totals.period)} (${fmtSum(toUzs(costs.totals.period))})`} />
           <Kpi label={L('Bepul foydalanuvchilar xarajati (zarar)')} value={`${usd(costs.totals.freeCost)} · ${costs.totals.freeSharePct}%`} tone={costs.totals.freeCost > 0 ? 'var(--bad)' : undefined} />
         </div>}
-        {costs && (costs.users.length === 0 ? <p className="muted">{L('Topilmadi.')}</p> : (
-          <div className="table-scroll"><table className="data"><thead><tr><th>{L('Laqab')}</th><th>{L('Bugun')}</th><th>{L('7 kun')}</th><th>{L('30 kun')}</th><th>{L('Davr')}</th><th>{L('Kirgandan beri')}</th><th>{L('Eng ko‘p')}</th><th>{L('To‘lagan')}</th></tr></thead>
-            <tbody>{costs.users.map((u) => <tr key={`${u.playerId}`}><td><b>{u.nickname}</b><br /><small className="muted">{u.paid ? L('to‘lovchi') : L('bepul')}</small></td><td>{usd(u.today)}</td><td>{usd(u.week)}</td><td>{usd(u.month)}</td><td><b>{usd(u.period)}</b></td><td>{usd(u.allTime)}<br /><small className="muted">{u.events} {L('so‘rov')}</small></td><td>{u.topFeature ? featName(u.topFeature) : '—'}</td><td>{u.revenueUzs ? fmtSum(u.revenueUzs) : '—'}{u.revenueUzs ? <><br /><small className={u.revenueUzs - toUzs(u.allTime) < 0 ? 'bad' : 'ok'}>{L('farq: {0}', [sign(u.revenueUzs - toUzs(u.allTime))])}</small></> : null}</td></tr>)}</tbody></table></div>
-        ))}
+        <AdminTable rows={costs ? costs.users : null} rowKey={(u) => `${u.playerId}:${u.nickname}`} csv="sellzen-ai-costs" initialSort={{ key: 'p', dir: 'desc' }} cols={[
+          { key: 'n', label: L('Laqab'), primary: true, value: (u) => u.nickname, render: (u) => <><b>{u.nickname}</b> <span className={`tone tone-${u.paid ? 'ok' : 'mute'}`}>{u.paid ? L('to‘lovchi') : L('bepul')}</span></> },
+          { key: 't', label: L('Bugun'), align: 'right', value: (u) => u.today, render: (u) => usd(u.today) },
+          { key: 'w', label: L('7 kun'), align: 'right', hideMobile: true, value: (u) => u.week, render: (u) => usd(u.week) },
+          { key: 'm', label: L('30 kun'), align: 'right', hideMobile: true, value: (u) => u.month, render: (u) => usd(u.month) },
+          { key: 'p', label: L('Davr'), align: 'right', value: (u) => u.period, render: (u) => <b>{usd(u.period)}</b> },
+          { key: 'a', label: L('Kirgandan beri'), align: 'right', value: (u) => u.allTime, render: (u) => <>{usd(u.allTime)}<span className="a-sub">{u.events} {L('so‘rov')}</span></> },
+          { key: 'f', label: L('Eng ko‘p'), value: (u) => (u.topFeature ? featName(u.topFeature) : ''), render: (u) => (u.topFeature ? featName(u.topFeature) : '—') },
+          { key: 'r', label: L('To‘lagan'), align: 'right', value: (u) => u.revenueUzs, render: (u) => (u.revenueUzs ? <>{fmtSum(u.revenueUzs)}<span className={`a-sub ${u.revenueUzs - toUzs(u.allTime) < 0 ? 'bad' : 'ok'}`}>{L('farq: {0}', [sign(u.revenueUzs - toUzs(u.allTime))])}</span></> : '—') },
+        ]} />
       </section>
       {costs && costs.features.length > 0 && <section className="card">
         <h3 style={{ marginTop: 0 }}>{L('Qaysi funksiyaga talab yuqori va pul qayerga ketmoqda')}</h3>

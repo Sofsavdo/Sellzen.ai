@@ -17,7 +17,7 @@ import { LoginFlow, gramLoginFactory, gramTerminate } from './tgLogin';
 import { parseStartPayload, recordTouch, sanitizeTouch, sourceFunnel } from './acquisition';
 import { clearSession, loadSession, sessionKey } from './tgSession';
 import { audit as auditPay } from './certificates';
-import { findUsers } from './adminUsers';
+import { searchUsers } from './adminUsers';
 import { IELTS_UNITS, UNITS as STATIC_UNITS } from '../src/content/lessons';
 import { listeningTests } from '../src/content/listeningTests';
 import { readingTests } from '../src/content/readingTests';
@@ -27,7 +27,7 @@ import { ensurePartnersTable, joinPartner, listApplications, publicTerms, setApp
 import { claimBotPhone, ensureLeadsTable, getBotRef, hasBotPhone, hasLead, listLeads, saveBotPhone, saveLead, setBotRef, updateLead } from './leads';
 import { liveCost, livePrice, setUsageSink, textCost, textPrice, withAiCtx } from './aiUsage';
 import { unlockStatus, unlockWithFriends } from './langUnlock';
-import { onPaymentPaid, approveManually, cancelPayment, createPayment, entitlements, findByCallback, grant, markPrepared, applyResult, callbackOutcome, reconcile, recent, statusFor, markClaimed, claimedUnpaid } from './payments';
+import { onPaymentPaid, approveManually, cancelPayment, createPayment, entitlements, findByCallback, grant, markPrepared, applyResult, callbackOutcome, reconcile, recent, listPayments, statusFor, markClaimed, claimedUnpaid } from './payments';
 import { demoMode, PERIODS, PLAN_IDS, priceFor } from './pricing';
 import { getPromo, isPassOnly, passVoice, publicPromo, setPromo } from './passes';
 import { cleanRoute, cleanVid } from './presence';
@@ -1180,7 +1180,7 @@ const httpServer = createServer(async (req, res) => {
       if (req.method === 'GET') return send(res, 200, { has: hasLead(db, p.id), bot: botUsername });
       if (req.method === 'POST') { const b = await readJson(req); return send(res, 200, saveLead(db, p.id, { phone: b.phone, consent: b.consent, source: 'form', goal: b.goal, level: b.level, minutes: b.minutes })); }
     }
-    if (req.method === 'GET' && url.pathname === '/api/staff/leads') { requireRole(db, String(req.headers['x-token'] ?? ''), ['sales']); return send(res, 200, { leads: listLeads(db, url.searchParams.get('status')) }); }
+    if (req.method === 'GET' && url.pathname === '/api/staff/leads') { requireRole(db, String(req.headers['x-token'] ?? ''), ['sales']); return send(res, 200, { leads: listLeads(db, url.searchParams.get('status'), Math.max(1, Math.min(2000, Number(url.searchParams.get('limit') ?? 200) || 200))) }); }
     if (req.method === 'POST' && url.pathname === '/api/staff/leads') {
       const me = requireRole(db, String(req.headers['x-token'] ?? ''), ['sales']);
       const b = await readJson(req);
@@ -1188,8 +1188,8 @@ const httpServer = createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
     // Admin kabineti (rol: admin): foydalanuvchi qidirish, to'lovlar, qo'lda obuna berish (har biri audit jurnalida)
-    if (req.method === 'GET' && url.pathname === '/api/staff/users') { requireRole(db, String(req.headers['x-token'] ?? ''), []); return send(res, 200, { users: findUsers(db, url.searchParams.get('q') ?? '') }); }
-    if (req.method === 'GET' && url.pathname === '/api/staff/payments') { requireRole(db, String(req.headers['x-token'] ?? ''), []); return send(res, 200, { payments: recent(db, 100) }); }
+    if (req.method === 'GET' && url.pathname === '/api/staff/users') { requireRole(db, String(req.headers['x-token'] ?? ''), []); const sp = url.searchParams; return send(res, 200, searchUsers(db, sp.get('q') ?? '', Number(sp.get('limit') ?? 20) || 20, { filter: sp.get('filter') ?? '', sort: sp.get('sort') ?? '' })); }
+    if (req.method === 'GET' && url.pathname === '/api/staff/payments') { requireRole(db, String(req.headers['x-token'] ?? ''), []); const sp = url.searchParams; if (!sp.toString()) return send(res, 200, { payments: recent(db, 100) }); return send(res, 200, listPayments(db, { group: sp.get('group') ?? '', track: sp.get('track') ?? '', q: sp.get('q') ?? '', days: Number(sp.get('days') ?? 0) || 0, limit: Number(sp.get('limit') ?? 300) || 300 })); }
     if (req.method === 'POST' && url.pathname === '/api/staff/grant') {
       const me = requireRole(db, String(req.headers['x-token'] ?? ''), []);
       const b = await readJson(req);
