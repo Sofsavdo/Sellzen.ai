@@ -1292,12 +1292,9 @@ try {
     assert.equal((await api('/api/admin/pass-promo', { method: 'PUT', token: adminToken, body: JSON.stringify({ startsAt: Date.now() - 60_000, endsAt: Date.now() + 2 * 86_400_000 }) })).status, 200);
     const tk = String((await api('/api/join', { method: 'POST', body: JSON.stringify({ nickname: 'Promo Viewer' }) })).json.token);
     const p = await page(() => undefined, { 'bandly.account.v1': JSON.stringify({ token: tk, nickname: 'Promo Viewer' }), 'bandly.onboard.v1': JSON.stringify({ goal: 'general', minutes: 20 }), 'bandly.profile.v1': JSON.stringify({ level: 'A2', xp: 30 }) });
-    await p.goto(`${base}/#/`);
-    await p.locator('.promo-bar').waitFor({ timeout: 10000 });
-    const bar = await p.locator('.promo-bar').innerText();
-    assert.match(bar, /Tugashiga: 1 kun \d\d:\d\d:\d\d/, `taymer ko‘rinadi: ${bar}`);
-    assert.match(bar, /1 kun — 9\s900 so‘m[\s\S]*7 kun — 29\s900 so‘m/, 'ikkala pass narxi');
-    await p.goto(`${base}/#/learn`); await p.locator('.promo-bar').waitFor({ timeout: 8000 });
+    // 2026-12-08 (#314): Kun/Hafta pass doim sotuvda, alohida aksiya banneri (PromoBar) olib tashlandi — sahifa xatosiz ochiladi, banner yo'q
+    await p.goto(`${base}/#/`); await p.waitForTimeout(1500);
+    assert.equal(await p.locator('.promo-bar').count(), 0, 'eski aksiya banneri yo‘q');
     await p.context().close();
     await api('/api/admin/pass-promo', { method: 'PUT', token: adminToken, body: JSON.stringify({ startsAt: null, endsAt: null }) });
   });
