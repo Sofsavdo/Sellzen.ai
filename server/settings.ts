@@ -23,6 +23,13 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TASTE_SPEAKING', group: 'free', label: 'Tatib ko‘rish: bepul AI Speaking baholash (umrbod)', hint: '0 — o‘chiq. Xarajat ≈ $0,15', def: 1, min: 0, max: 5 },
   { key: 'TASTE_VOICE_SEC', group: 'free', label: 'Tatib ko‘rish: jonli ovozli suhbat (umrbod)', hint: '0 — o‘chiq. 180 s ≈ $0,17', def: 180, min: 0, max: 1800, unit: 'sek' },
   { key: 'TASTE_GLOBAL_DAILY', group: 'free', label: 'Tatib ko‘rish: kunlik umumiy chegara (sinovlar soni)', hint: '0 — hamma sinov o‘chiq. Kuniga ≈ chegara × $0,12', def: 60, min: 0, max: 5000 },
+  // Qo'shimcha paketlar (oylik tarifi bor o'quvchiga; narx 0 — o'chiq)
+  { key: 'PACK_VOICE_PRICE', group: 'prices', label: 'Paket «Ovoz»: narxi', hint: '0 — o‘chiq. Xarajat ≈ $0,058 / daqiqa', def: 35_000, min: 0, max: 5_000_000, unit: 'uzs' },
+  { key: 'PACK_VOICE_MIN', group: 'prices', label: 'Paket «Ovoz»: daqiqa', def: 15, min: 1, max: 600, unit: 'min' },
+  { key: 'PACK_WRITING_PRICE', group: 'prices', label: 'Paket «Writing»: narxi', hint: '0 — o‘chiq', def: 25_000, min: 0, max: 5_000_000, unit: 'uzs' },
+  { key: 'PACK_WRITING_COUNT', group: 'prices', label: 'Paket «Writing»: baholashlar soni', def: 10, min: 1, max: 500 },
+  { key: 'PACK_SPEAKING_PRICE', group: 'prices', label: 'Paket «Speaking»: narxi', hint: '0 — o‘chiq', def: 38_000, min: 0, max: 5_000_000, unit: 'uzs' },
+  { key: 'PACK_SPEAKING_COUNT', group: 'prices', label: 'Paket «Speaking»: baholashlar soni', def: 5, min: 1, max: 500 },
   // Obuna tariflari
   { key: 'COACH_CALL_MONTH_MINUTES', group: 'plans', label: 'Starter: ovozli suhbat, oyiga', def: 30, min: 0, max: 3000, unit: 'min' },
   { key: 'PLAN_EXAM_VOICE_MINUTES', group: 'plans', label: 'Exam Preparation (eski, sotilmaydi): ovozli suhbat, oyiga', def: 60, min: 0, max: 3000, unit: 'min', legacy: true },
