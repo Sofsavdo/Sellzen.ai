@@ -7,16 +7,20 @@ import { BREAK_MIN, SAT_MODULES, bankOf, loadFullSat, pickModules, saveFullSat, 
 import { checkItem } from '../lib/lessons';
 import { saveResult } from '../lib/storage';
 import { L } from '../i18n';
+import { fullMockAllowed, noteFullMockStarted } from '../lib/fullMockGate';
+import { useProfile } from '../lib/store';
+import { LockCard } from '../components/Gate';
 
 const mmss = (ms: number): string => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 
 export default function FullSat() {
   const [st, setSt] = useState<FullSatState | null>(loadFullSat());
+  const profile = useProfile();
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   const put = (s: FullSatState | null) => { saveFullSat(s); setSt(s); };
 
-  const start = () => put({ startedAt: Date.now(), picks: pickModules(Math.random), step: 0, moduleEndsAt: Date.now() + SAT_MODULES[0]!.minutes * 60_000, answers: {} });
+  const start = () => { if (!fullMockAllowed('sat', profile)) return; noteFullMockStarted('sat', profile); put({ startedAt: Date.now(), picks: pickModules(Math.random), step: 0, moduleEndsAt: Date.now() + SAT_MODULES[0]!.minutes * 60_000, answers: {} }); };
   const finishModule = () => {
     if (!st) return;
     const next = st.step + 1;
@@ -32,6 +36,7 @@ export default function FullSat() {
   // Vaqt tugasa — modul o'zi topshiriladi
   useEffect(() => { if (st && st.moduleEndsAt && now >= st.moduleEndsAt) finishModule(); }, [now]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  if (!st && !fullMockAllowed('sat', profile)) return <LockCard track="exam" reason={L('Birinchi to‘liq mock bepul edi. Keyingi to‘liq imtihonlar va batafsil tahlil Premium tarifida; bo‘limma-bo‘lim mashqlar bepul.')} />;
   if (!st) {
     return (
       <div className="stage">

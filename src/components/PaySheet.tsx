@@ -93,7 +93,7 @@ export function PaySheet() {
   if (!open) return null;
   const key = pay?.track ?? want?.track;
   const langUnlock = key ? /^lang_(a1|a2)_/.exec(key) : null;
-  const plan = langUnlock ? { title: langUnlock[1] === 'a1' ? L('Tilni ochish: A1') : L('Tilni ochish: A2+') } : key ? (key === 'pass_day' ? { title: L('1 kunga faollashtirish') } : key === 'pass_week' ? { title: L('7 kunga faollashtirish') } : (key === 'lang' ? LANG_PLAN : SALE_PLANS.find((p) => p.id === key) ?? { title: TRACK_NAME[key as keyof typeof TRACK_NAME] ?? L('Obuna') })) : null;
+  const plan = langUnlock ? { title: langUnlock[1] === 'a1' ? L('Tilni ochish: A1') : L('Tilni ochish: A2+') } : key ? (key === 'pass_day' ? { title: L('1 kunga faollashtirish') } : key === 'pass_week' ? { title: L('7 kunga faollashtirish') } : key === 'pack_voice' ? { title: L('Qo‘shimcha paket: ovozli suhbat') } : key === 'pack_writing' ? { title: L('Qo‘shimcha paket: AI Writing baholash') } : key === 'pack_speaking' ? { title: L('Qo‘shimcha paket: AI Speaking baholash') } : (key === 'lang' ? LANG_PLAN : SALE_PLANS.find((p) => p.id === key) ?? { title: TRACK_NAME[key as keyof typeof TRACK_NAME] ?? L('Obuna') })) : null;
   const close = () => { if (stage === 'pending') setNote(L('To‘lov fonda kuzatiladi: o‘tkazma qilsangiz, obuna avtomatik yoqiladi.')); setOpen(false); };
   const cancel = (): void => { if (pay) setAsking(true); };
   /** Bekor qilish sababini bir bosishda so'raymiz (ixtiyoriy) — nega to'lanmayotganini bilish uchun. */

@@ -6,13 +6,19 @@ import { CEFR_WRITING } from '../content/cefrProductive';
 import { listeningTests, readingTests } from '../content/mockTests';
 import { loadFullCefr, pickCefrTests, saveFullCefr, type FullCefrState } from '../lib/fullCefr';
 import { loadResults } from '../lib/storage';
+import { fullMockAllowed, noteFullMockStarted } from '../lib/fullMockGate';
+import { useProfile } from '../lib/store';
+import { LockCard } from '../components/Gate';
 import { L } from '../i18n';
 
 export default function FullCefr() {
   const [st, setSt] = useState<FullCefrState | null>(loadFullCefr());
   const results = loadResults();
+  const profile = useProfile();
 
   const start = () => {
+    if (!fullMockAllowed('cefr', profile)) return;
+    noteFullMockStarted('cefr', profile);
     const { listeningId, readingId } = pickCefrTests(results);
     // Yozma va og'zaki to'plam: o'quvchi eng kam ishlagan raqam (har imtihonda yangisi)
     const used = results.filter((r) => /CEFR (yozma ish|gapirish)/.test(r.title)).length;
@@ -22,6 +28,7 @@ export default function FullCefr() {
   const reset = () => { saveFullCefr(null); setSt(null); };
   const patch = (p: Partial<FullCefrState>) => { const n = { ...st!, ...p }; saveFullCefr(n); setSt(n); };
 
+  if (!st && !fullMockAllowed('cefr', profile)) return <LockCard track="exam" reason={L('Birinchi to‘liq mock bepul edi. Keyingi to‘liq imtihonlar va batafsil tahlil Premium tarifida; bo‘limma-bo‘lim mashqlar bepul.')} />;
   if (!st) {
     return (
       <div className="stage">

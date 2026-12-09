@@ -20,4 +20,11 @@ assert.equal(normalize('I am  Ali.'), 'i am ali');
 assert.equal(cleanTyped('Iʼm'), "I'm");
 // Oddiy ingliz so'zlari buzilmaydi (kirill o'xshash harf faqat kirill belgilarda almashtiriladi)
 assert.equal(cleanTyped('Hello, world! I like cats.'), 'Hello, world! I like cats.');
+// Ikki probel / qator o'tishi / «l'm» — talab qoliplari (bitta probelli) hamon topiladi
+const multi: WritingTask = { promptUz: 'x', minWords: 8, require: [{ re: String.raw`\ba large number of\b`, labelUz: 'ibora' }, { re: String.raw`\b(I am|I'm)\b`, labelUz: 'I am' }] } as unknown as WritingTask;
+assert.equal(checkWriting(multi, 'A  large   number of people live here.\nl\u2019m sure they are happy now').reqs.every((r) => r.ok), true, 'ikki probel + qator + l’m');
+assert.equal(checkWriting(multi, 'A large number of people live here and I am sure they are happy').passed, true);
+// Raqam ham so'z; yakka tirnoq so'z emas
+assert.equal(wordCount('I am 20 years old'), 5);
+assert.equal(wordCount("It's 5 o'clock '"), 3);
 console.log('typed.test: OK');
