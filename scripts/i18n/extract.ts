@@ -2,12 +2,13 @@
 // Ishlatish: npx tsx scripts/i18n/extract.ts [--check]  (--check: katalog eskirgan bo'lsa 1 bilan tugaydi)
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { isUzContent, isUzText } from './detect';
 import { englishOnly } from './english';
 import { uz } from '../../src/i18n/uz';
 
-const ROOT = join(dirname(new URL(import.meta.url).pathname), '../..');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = join(ROOT, 'src/i18n/catalog.json');
 // Interfeys (ekranlar, server xabarlari, bot) alohida ro'yxatda ham: shu qism har bir tilda TO'LIQ bo'lishi shart (locales.test)
 const OUT_UI = join(ROOT, 'src/i18n/catalog-ui.json');
@@ -43,12 +44,12 @@ const deep = (v: unknown, key = ''): void => {
   seen.add(v as object);
   if (Array.isArray(v)) v.forEach((x) => deep(x, key)); else for (const [k, x] of Object.entries(v as Record<string, unknown>)) deep(x, k);
 };
-for (const m of MODS) { const mod = await import(join(ROOT, 'src/content', m)); for (const [k, v] of Object.entries(mod)) deep(v, k); }
+for (const m of MODS) { const mod = await import(pathToFileURL(join(ROOT, 'src/content', m)).href); for (const [k, v] of Object.entries(mod)) deep(v, k); }
 // Evristika o'tkazib yuboradigan aralash satrlar (formulalar «sifat + ly», ko'rsatmalar «(inkor)» va h.k.) — qo'lda ro'yxat.
 // Har biri kontentda haqiqatan bo'lishi shart (eskirgani --check da xato beradi).
 const contentStrings = new Set<string>();
 const collect = (v: unknown, s2 = new WeakSet<object>()): void => { if (typeof v === 'string') { contentStrings.add(v.replace(/\s+/g, ' ').trim()); return; } if (!v || typeof v !== 'object' || s2.has(v as object)) return; s2.add(v as object); Object.values(v as Record<string, unknown>).forEach((x) => collect(x, s2)); };
-for (const m of MODS) { const mod = await import(join(ROOT, 'src/content', m)); collect(mod); }
+for (const m of MODS) { const mod = await import(pathToFileURL(join(ROOT, 'src/content', m)).href); collect(mod); }
 const EXTRA = JSON.parse(readFileSync(join(ROOT, 'src/i18n/extra-content.json'), 'utf8')) as string[];
 const staleExtra = EXTRA.filter((x) => !contentStrings.has(x));
 if (staleExtra.length) { console.error(`extra-content.json: kontentda topilmadi (${staleExtra.length}): ${staleExtra.slice(0, 3).join(' | ')}`); process.exit(1); }

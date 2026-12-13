@@ -11,7 +11,7 @@ export function ResultTiles({ stars, xp, accuracy, ms, lessonIds, passed, curren
   return (
     <div className="res-wrap">
       <div className="res-tiles">
-        <div className="res-tile t-star"><span>{L('Yulduz')}</span><b><Star size={18} />{stars}</b></div>
+        <div className="res-tile t-star"><span>{L('Dars bahosi')}</span><b><Star size={18} />{stars}</b></div>
         <div className="res-tile t-xp"><span>{L('XP')}</span><b>{xp}</b></div>
         <div className="res-tile t-acc"><span>{L('Aniqlik')}</span><b>{accuracy}%</b></div>
         <div className="res-tile t-time"><span>{L('Vaqt')}</span><b>{fmtDuration(ms)}</b></div>

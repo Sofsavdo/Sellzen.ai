@@ -2,9 +2,9 @@
 //   1) tepada: ism, daraja, XP, chiqish (va kabinetlar);  2) hisob bog'lanmagan bo'lsa — bitta ixcham ogohlantirish + "Ulash";
 //   3) Natijalarim: ko'rsatkichlar, hafta, progress, yutuqlar, natijalar tarixi;  4) Obuna — bitta qator;
 //   5) Sozlamalar: til, kunlik maqsad, ovozli effektlar, daraja; bolalar rejimi (PIN) alohida (ustoz/xarakter tanlovi — Sellzen sahifasida);
-//   6) Ko'proq imkoniyatlar: do'st taklifi, guruh, bepul maslahat, hamkorlik — ixcham qatorlar, bosilganda ochiladi;  7) hisobni o'chirish — eng pastda.
+//   6) Ko'proq imkoniyatlar: sertifikat va o'qituvchi guruhiga qo'shilish; 7) hisobni o'chirish — eng pastda.
 // Sertifikat ma'lumoti "Sertifikat" tabida (takror emas).
-import { ArrowRight, Award, BarChart3, Baby, Gift, Lock, LogOut, Megaphone, MessageCircle, Phone, ShieldAlert, Trophy, Users } from 'lucide-react';
+import { ArrowRight, Award, BarChart3, Baby, Lock, LogOut, ShieldAlert, Trophy, Users } from 'lucide-react';
 import { UserAvatar } from '../components/UserAvatar';
 import { useEffect, useState } from 'react';
 import { eraseAccount, getAccount, onAccountChange } from '../lib/account';
@@ -29,7 +29,6 @@ import { InviteCard } from '../components/InviteCard';
 import { JoinGroupCard } from '../components/JoinGroupCard';
 import { ResultList } from '../components/ResultList';
 import { L } from '../i18n';
-import { LeadCard } from '../components/LeadCard';
 
 export default function Profile() {
   const p = useProfile();
@@ -49,8 +48,6 @@ export default function Profile() {
   const mastered = vocab.filter((w) => isMastered(p.srs[w.id])).length;
   const streak = displayStreak(p, dayKey());
   const anyStats = streak > 0 || p.longestStreak > 0 || mastered > 0 || p.gamesPlayed > 0;
-  const partner = role === 'creator' || role === 'admin';
-
   // Obuna — bitta qator
   const plan = (() => {
     const now = Date.now(); const u = p.planUntil;
@@ -77,7 +74,6 @@ export default function Profile() {
         <small className="muted">{lp.into} / {lp.span}  {L('XP keyingi bosqichgacha')}</small>
         {/* Egasi (2026-11-26): "akkauntdan chiqishni topa olmadim" — chiqish va kabinetlar profil boshida */}
         <div className="prof-actions">
-          {partner && <a className="btn sm" href="#/creator"><Megaphone size={14} />  {L('Hamkor kabineti')}</a>}
           {role === 'admin' && <a className="btn sm" href="#/admin"><BarChart3 size={14} />  {L('Admin kabineti')}</a>}
           {acc && <button className="btn sm" onClick={() => setBye(true)}><LogOut size={14} />  {L('Hisobdan chiqish')}</button>}
         </div>
@@ -152,15 +148,16 @@ export default function Profile() {
         <ResultList results={results} limit={10} moreHref="#/results" />
       </details>}
 
+      {acc && <>
+        <div className="section-title"><h2>{L('Do‘stlarim')}</h2></div>
+        <InviteCard />
+      </>}
+
       {/* 4. Ko'proq imkoniyatlar — ixcham qatorlar */}
       <div className="section-title"><h2>{L('Ko‘proq imkoniyatlar')}</h2></div>
       <div className="card more-opts">
         <a className="more-link" href="#/certificates"><Award size={16} />  <span>{L('Sertifikatlarim')}</span><ArrowRight size={16} /></a>
-        {acc && <details className="fold"><summary><Gift size={16} />  {L('Do‘stlarni taklif qiling')}</summary><InviteCard /></details>}
         <details className="fold"><summary><Users size={16} />  {L('O‘qituvchi guruhiga qo‘shilish')}</summary><JoinGroupCard /></details>
-        <details className="fold"><summary><Phone size={16} />  {L('Bepul maslahat')}</summary><LeadCard level={p.level ?? undefined} /></details>
-        <a className="more-link" href="#/support"><MessageCircle size={16} />  <span>{L('Adminga yozish')}</span><ArrowRight size={16} /></a>
-        {!partner && <a className="more-link" href="#/partners"><Megaphone size={16} />  <span>{L('Bloger yoki o‘qituvchimisiz? Hamkorlik')}</span><ArrowRight size={16} /></a>}
       </div>
 
       {/* Xavfli amal — sahifa oxirida */}

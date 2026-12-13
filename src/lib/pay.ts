@@ -15,12 +15,21 @@ export const PAY_EVENT = 'sellzen:pay';
 const OPEN_KEY = 'bandly.pay.open';
 
 let cfg: Promise<PayConfig> | null = null;
-export const payConfig = (): Promise<PayConfig> =>
-  (cfg ??= fetch('/api/pay/config').then((r) => (r.ok ? (r.json() as Promise<PayConfig>) : Promise.reject(new Error('cfg'))))
+let cfgAt = 0;
+const CFG_TTL = 30_000;
+export const payConfig = (): Promise<PayConfig> => {
+  if (cfg && Date.now() - cfgAt < CFG_TTL) return cfg;
+  cfgAt = Date.now();
+  cfg = fetch('/api/pay/config').then((r) => (r.ok ? (r.json() as Promise<PayConfig>) : Promise.reject(new Error('cfg'))))
     // Admin paneldagi limit va narxlar tariflar matniga yoziladi
     .then((c) => { applyServerLimits(c.limits, c.periods.find((x) => x.days === 30)?.prices); return c; })
     // Tarmoq xatosi demo rejim EMAS: aks holda pullik bo'limlar "Demo" tugmasi bilan ochilib qolardi. Keyingi chaqiruv qayta so'raydi.
-    .catch(() => { cfg = null; return { enabled: false, demo: false, periods: [] } as PayConfig; }));
+    .catch(() => { cfg = null; cfgAt = 0; return { enabled: false, demo: false, periods: [] } as PayConfig; });
+  return cfg;
+};
+
+/** Admin limit/narx saqlagan zahoti joriy brauzerdagi tarif konfiguratsiyasini yangilaydi. */
+export const refreshPayConfig = (): Promise<PayConfig> => { cfg = null; cfgAt = 0; return payConfig(); };
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;

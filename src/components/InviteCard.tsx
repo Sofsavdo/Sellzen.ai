@@ -6,7 +6,11 @@ import { useCached } from '../lib/cached';
 import { getAccount } from '../lib/account';
 import { L } from '../i18n';
 
-interface Ref { code: string; invited: number; activated: number; xpEach: number; planDays?: number; qualified?: number; inviteTarget?: number; inviteDays?: number; bot: string | null }
+interface Ref {
+  code: string; invited: number; activated: number; xpEach: number; qualified?: number; bot: string | null;
+  campaign?: { qualified: number; holdDays: number; tiers: { members: number; days: number }[]; chatRef: string; channelRef: string } | null;
+  groupInviteUrl?: string | null;
+}
 
 export function InviteCard() {
   const acc = getAccount();
@@ -16,6 +20,10 @@ export function InviteCard() {
   if (!r) return <section className="card invite-skel" aria-hidden="true" />; // birinchi ochilish: joy oldindan band
   const link = r.bot ? `https://t.me/${r.bot}?start=ref_${r.code}` : `${location.origin}/?ref=${r.code}`;
   const text = L('Men Sellzen’da ingliz tilini o‘rganyapman — sen ham qo‘shil:');
+  const qualified = r.campaign?.qualified ?? 0;
+  const next = r.campaign?.tiers.find((t) => qualified < t.members) ?? r.campaign?.tiers.at(-1);
+  const target = next?.members ?? 0;
+  const goalPct = target ? Math.min(100, qualified / target * 100) : 0;
   const share = async () => {
     trackUser('referral_share');
     try { if (navigator.share) { await navigator.share({ title: 'Sellzen', text, url: link }); return; } } catch { /* bekor qilindi */ }
@@ -26,20 +34,23 @@ export function InviteCard() {
       <div className="row" style={{ gap: 12, alignItems: 'flex-start' }}>
         <span className="blob orange"><Gift /></span>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <h3 style={{ margin: 0 }}>{L('Do‘stlarni taklif qiling')}</h3>
-          <p className="muted" style={{ margin: '2px 0 10px' }}>{r.planDays ? L('Do‘stingiz birinchi darsni tugatsa — ikkalangizga +{0} kun Premium va +{1} XP.', [r.planDays, r.xpEach]) : L('Do‘stingiz birinchi darsni tugatsa — ikkalangizga +{0} XP.', [r.xpEach])}</p>
+          <h3 style={{ margin: 0 }}>{L('Taklif havolangiz')}</h3>
+          <p className="muted" style={{ margin: '2px 0 10px' }}>{L('Do‘stingiz ro‘yxatdan o‘tib, birinchi darsni bajarsa — ikkalangizga +{0} XP.', [r.xpEach])}</p>
         </div>
       </div>
-      {!!r.inviteDays && !!r.inviteTarget && (
+      {r.campaign && next && (
         <div className="invite-goal">
-          <p><b>{L('{0} ta do‘st taklif qiling — {1} kun Starter bepul (Sellzen ovozli suhbatsiz).', [r.inviteTarget, r.inviteDays])}</b></p>
-          <div className="invite-bar" role="progressbar" aria-valuemin={0} aria-valuemax={r.inviteTarget} aria-valuenow={(r.qualified ?? 0) % r.inviteTarget} aria-label={L('Taklif qilingan do‘stlar')}><i style={{ width: `${(((r.qualified ?? 0) % r.inviteTarget) / r.inviteTarget) * 100}%` }} /></div>
-          <small className="muted">{L('Hisobga olingan do‘stlar: {0} / {1}', [(r.qualified ?? 0) % r.inviteTarget, r.inviteTarget])}</small>
+          <p><b>{L('Guruhdagi {0} faol do‘st — {1} kun Starter', [next.members, next.days])}</b></p>
+          <div className="invite-bar" role="progressbar" aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(qualified, target)} aria-label={L('Guruhdagi taklif mukofoti')}><i style={{ width: `${goalPct}%` }} /></div>
+          <small className="muted">{L('{0} ta taklif tasdiqlandi. Do‘st guruhda {1} kun qolib, {2} kanaliga obuna bo‘lib, Sellzen’da dars bajarishi kerak.', [qualified, r.campaign.holdDays, r.campaign.channelRef])}</small>
+          {r.groupInviteUrl
+            ? <div className="invite-link"><code>{r.groupInviteUrl.replace(/^https?:\/\//, '')}</code><button className="icon-btn sm" aria-label={L('Guruh havolasini nusxalash')} onClick={() => { void navigator.clipboard?.writeText(r.groupInviteUrl!).then(() => setMsg(L('Havola nusxalandi'))); }}><Copy size={16} /></button></div>
+            : <small className="muted">{L('Guruh shaxsiy havolasini olish uchun Sellzenbot’da /taklif buyrug‘ini yuboring.')}</small>}
         </div>
       )}
       <div className="invite-link"><code>{link.replace(/^https?:\/\//, '')}</code><button className="icon-btn sm" aria-label={L('Nusxalash')} onClick={() => { void navigator.clipboard?.writeText(link).then(() => setMsg(L('Havola nusxalandi'))); }}><Copy size={16} /></button></div>
       <div className="row" style={{ marginTop: 10, justifyContent: 'space-between' }}>
-        <span className="muted">{L('Taklif qilinganlar: {0} · faol: {1}', [r.invited, r.activated])}</span>
+        <span className="muted">{L('Ro‘yxatdan o‘tgan: {0} · dars boshlagan: {1}', [r.invited, r.activated])}</span>
         <button className="btn primary sm" onClick={() => void share()}><Share2 size={15} /> {L('Ulashish')}</button>
       </div>
       {msg && <p className="evidence">{msg}</p>}

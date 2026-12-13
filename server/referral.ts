@@ -1,21 +1,15 @@
 // Referal dasturi: har o'quvchining taklif kodi; yangi hisob kod bilan ochilsa — taklif qilgan kishiga bog'lanadi.
-// Mukofot (o'yin ichidagi, pul emas): taklif qilingan o'quvchi birinchi dars yoki daraja testini bajarganda IKKALASIGA REF_XP.
-// Ixtiyoriy pulga teng mukofot (egasi qarori): REF_PLAN_DAYS > 0 bo'lsa — ikkalasiga shuncha kun All Access.
-// Taklif qilgan uchun 30 kunlik cheklov (REF_PLAN_MONTHLY_CAP, standart 3) — ko'p soxta hisob ochib kun yig'ishning oldini oladi.
+// Faollashgan do'stlar ikki tomonga admin boshqaradigan REF_XP beradi. Starter obuna mukofoti alohida emas:
+// yangi do'st guruhga qo'shilib, admin belgilagan muddat/obuna/dars shartlarini bajargandagina guruh pog'onalaridan beriladi.
 import { randomBytes } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { awardXp } from './xp';
-import { extend } from './payments';
-import { tracksOf } from './pricing';
-import { grantFree } from './passes';
-import { settingValue } from './settings';
 
 /** Ikkala tomonga beriladigan XP (admin panel: REF_XP). Har chaqiruvda o'qiladi. */
 export const refXp = (env: NodeJS.ProcessEnv = process.env): number => Math.max(0, Math.min(150, Math.floor(Number(env.REF_XP ?? 100) || 0)));
-const DAY = 86_400_000;
-/** Ikkala tomonga beriladigan All Access kunlari (0 — o'chiq, eng ko'pi 30). */
+/** Eski sozlama parseri (mukofot berishda ishlatilmaydi). */
 export const refPlanDays = (env: NodeJS.ProcessEnv = process.env): number => Math.max(0, Math.min(30, Math.floor(Number(env.REF_PLAN_DAYS ?? 0) || 0)));
-/** Taklif qilgan kishi 30 kun ichida necha marta kun oladi (taklif qilingan esa har doim oladi). */
+/** Eski sozlama parseri (mukofot berishda ishlatilmaydi). */
 export const refPlanCap = (env: NodeJS.ProcessEnv = process.env): number => Math.max(0, Math.floor(Number(env.REF_PLAN_MONTHLY_CAP ?? 3) || 0));
 
 export function ensureReferralColumns(db: DatabaseSync): void {
@@ -74,39 +68,22 @@ export function maybeRewardReferral(db: DatabaseSync, playerId: number, now = Da
   if (Number(db.prepare('UPDATE players SET ref_rewarded = 1, ref_rewarded_at = ? WHERE id = ? AND ref_rewarded = 0').run(now, playerId).changes) === 0) return false;
   const xpBonus = refXp(env);
   if (xpBonus > 0) { awardXp(db, playerId, `ref:new:${playerId}`, 'referral', xpBonus, now); awardXp(db, p.referred_by, `ref:by:${playerId}`, 'referral', xpBonus, now); }
-  const days = refPlanDays(env);
-  if (days > 0) {
-    for (const t of tracksOf('all')) extend(db, playerId, t, days, now); // taklif qilingan — har doim (bir marta: ref_rewarded)
-    const recent = (db.prepare('SELECT COUNT(*) AS n FROM players WHERE referred_by = ? AND ref_host_days > 0 AND ref_rewarded_at > ?').get(p.referred_by, now - 30 * DAY) as { n: number }).n;
-    if (recent < refPlanCap(env)) {
-      for (const t of tracksOf('all')) extend(db, p.referred_by, t, days, now);
-      db.prepare('UPDATE players SET ref_host_days = ? WHERE id = ?').run(days, playerId);
-    }
-  }
-  try { maybeInviteReward(db, p.referred_by, now, env); } catch (e) { console.error('[invite]', (e as Error).message); }
+  // Obuna mukofotlari endi telegram_groups.tiers orqali boshqariladi: yangi a'zo guruhda qolishi,
+  // kanalga obuna bo'lishi va Sellzen'da dars bajarishi kerak. Eski 3-do'st Starter triggeri o'chirilgan.
   return true;
 }
 
-/** Aksiya: har `INVITE_TARGET` ta faol do'st uchun taklif qilganga `INVITE_DAYS` kun bepul General English (Sellzen ovozisiz — xarajatsiz).
- *  Faol do'st: birinchi mashg'ulotni bajargan va Telegram yoki telefon bilan bog'langan hisob (ommaviy soxta hisoblarga qarshi). */
+/** Saytdagi faol do'stlar soni: til modulini do'stlar bilan ochish shartlari shu ko'rsatkichdan foydalanadi. */
 export function qualifiedFriends(db: DatabaseSync, inviterId: number): number {
   return (db.prepare('SELECT COUNT(*) AS n FROM players WHERE referred_by = ? AND ref_rewarded = 1 AND (tg_id IS NOT NULL OR phone IS NOT NULL)').get(inviterId) as { n: number }).n;
 }
 export function maybeInviteReward(db: DatabaseSync, inviterId: number, now = Date.now(), env: NodeJS.ProcessEnv = process.env): number {
-  const days = settingValue('INVITE_DAYS', env), target = settingValue('INVITE_TARGET', env);
-  if (days <= 0 || target <= 0) return 0;
-  const batches = Math.floor(qualifiedFriends(db, inviterId) / target);
-  const done = (db.prepare('SELECT COUNT(*) AS n FROM invite_rewards WHERE inviter_id = ?').get(inviterId) as { n: number }).n;
-  let given = 0;
-  for (let b = done + 1; b <= batches; b++) {
-    if (Number(db.prepare('INSERT OR IGNORE INTO invite_rewards (inviter_id, batch, at) VALUES (?, ?, ?)').run(inviterId, b, now).changes) === 0) continue;
-    grantFree(db, inviterId, days, 0, 'invite', now); given += days;
-  }
-  return given;
+  void db; void inviterId; void now; void env;
+  return 0; // eski sozlamalar/API saqlanadi, lekin obuna mukofoti faqat Telegram guruh aksiyasi orqali beriladi.
 }
 
 export interface RefStats { code: string; invited: number; activated: number; xpEach: number; planDays: number; qualified: number; inviteTarget: number; inviteDays: number }
 export function refStats(db: DatabaseSync, playerId: number): RefStats {
   const r = db.prepare('SELECT COUNT(*) AS invited, COALESCE(SUM(ref_rewarded), 0) AS activated FROM players WHERE referred_by = ?').get(playerId) as { invited: number; activated: number };
-  return { code: refCodeOf(db, playerId), invited: r.invited, activated: r.activated, xpEach: refXp(), planDays: refPlanDays(), qualified: qualifiedFriends(db, playerId), inviteTarget: settingValue('INVITE_TARGET'), inviteDays: settingValue('INVITE_DAYS') };
+  return { code: refCodeOf(db, playerId), invited: r.invited, activated: r.activated, xpEach: refXp(), planDays: 0, qualified: qualifiedFriends(db, playerId), inviteTarget: 0, inviteDays: 0 };
 }

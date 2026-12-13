@@ -1,0 +1,364 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { randomBytes } from 'node:crypto';
+import { ApiError } from './db';
+import { extend } from './payments';
+import { tracksOf } from './pricing';
+
+const DAY = 86_400_000;
+function normalizeChat(v: unknown): string {
+  const raw = String(v ?? '').trim().replace(/^https?:\/\/(?:t\.me|telegram\.me)\//i, '');
+  return raw.startsWith('-') ? raw : `@${raw.replace(/^@/, '').toLowerCase()}`;
+}
+const DEFAULT_GROUP = normalizeChat(process.env.TG_GROUP_CHAT_ID ?? '@SellzenAi');
+const DEFAULT_CHANNEL = normalizeChat(process.env.TG_REQUIRED_CHANNEL ?? '@Sellzen_AI');
+const DEFAULT_TIERS = [{ members: 10, days: 30 }, { members: 25, days: 90 }, { members: 50, days: 180 }, { members: 100, days: 365 }];
+const DEFAULT_QUIZ = [
+  { prompt: 'Choose the correct sentence:', options: ['She go to school every day.', 'She goes to school every day.', 'She going to school every day.', 'She gone to school every day.'], answerIndex: 1, explanation: 'With she/he/it in the Present Simple, add -s to the verb.' },
+  { prompt: 'I have lived here ___ 2020.', options: ['since', 'for', 'during', 'from'], answerIndex: 0, explanation: 'Use “since” with a starting point in time.' },
+  { prompt: 'What is the past participle of “write”?', options: ['wrote', 'written', 'writes', 'writing'], answerIndex: 1, explanation: 'Write – wrote – written.' },
+  { prompt: 'They ___ dinner when I called.', options: ['were having', 'had', 'are having', 'have'], answerIndex: 0, explanation: 'Past Continuous describes the action in progress when another event happened.' },
+  { prompt: 'Choose a synonym for “rapid”.', options: ['quick', 'quiet', 'weak', 'late'], answerIndex: 0, explanation: 'Rapid means quick or fast.' },
+];
+const statusIsMember = (m: any): boolean => ['creator', 'administrator', 'member'].includes(String(m?.status)) || (m?.status === 'restricted' && m?.is_member !== false);
+
+export interface TelegramGroupConfig {
+  chatRef: string; channelRef: string; enabled: boolean; deleteService: boolean; requireSubscription: boolean;
+  blockLinks: boolean; blockedWords: string[]; rewardEnabled: boolean; holdDays: number;
+  tiers: { members: number; days: number }[]; quizQuestions: { prompt: string; options: string[]; answerIndex: number; explanation: string }[];
+  botGroupAdmin?: boolean; canDeleteMessages?: boolean; canRestrictMembers?: boolean; canInviteUsers?: boolean; botChannelAdmin?: boolean;
+}
+
+export function ensureTelegramGroupTables(db: DatabaseSync): void {
+  db.exec(`CREATE TABLE IF NOT EXISTS telegram_groups (
+    chat_ref TEXT PRIMARY KEY, channel_ref TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1,
+    delete_service INTEGER NOT NULL DEFAULT 1, require_subscription INTEGER NOT NULL DEFAULT 1,
+    block_links INTEGER NOT NULL DEFAULT 0, blocked_words TEXT NOT NULL DEFAULT '[]',
+    reward_enabled INTEGER NOT NULL DEFAULT 1, hold_days INTEGER NOT NULL DEFAULT 7,
+    tiers TEXT NOT NULL DEFAULT '[{"members":10,"days":30},{"members":25,"days":90},{"members":50,"days":180},{"members":100,"days":365}]',
+    quiz_questions TEXT NOT NULL DEFAULT '[]', updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS telegram_group_invite_links (
+    chat_ref TEXT NOT NULL, inviter_tg_id INTEGER NOT NULL, invite_link TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL,
+    PRIMARY KEY (chat_ref, inviter_tg_id)
+  );
+  CREATE TABLE IF NOT EXISTS telegram_group_aliases (chat_ref TEXT NOT NULL, chat_id TEXT NOT NULL, PRIMARY KEY(chat_ref,chat_id));
+  CREATE TABLE IF NOT EXISTS telegram_group_members (
+    chat_ref TEXT NOT NULL, user_tg_id INTEGER NOT NULL, joined_at INTEGER NOT NULL, left_at INTEGER,
+    inviter_tg_id INTEGER, invite_link TEXT, qualified_at INTEGER, PRIMARY KEY (chat_ref, user_tg_id)
+  );
+  CREATE INDEX IF NOT EXISTS tg_group_referrals ON telegram_group_members(chat_ref, inviter_tg_id, qualified_at);
+  CREATE TABLE IF NOT EXISTS telegram_group_rewards (
+    chat_ref TEXT NOT NULL, inviter_tg_id INTEGER NOT NULL, members INTEGER NOT NULL, days_total INTEGER NOT NULL,
+    at INTEGER NOT NULL, PRIMARY KEY(chat_ref, inviter_tg_id, members)
+  );`);
+  db.exec(`CREATE TABLE IF NOT EXISTS telegram_group_games (
+    id TEXT PRIMARY KEY, chat_ref TEXT NOT NULL, week_key TEXT NOT NULL, message_id INTEGER, prompt TEXT NOT NULL,
+    options TEXT NOT NULL, answer_index INTEGER NOT NULL, explanation TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL,
+    UNIQUE(chat_ref,week_key)
+  );
+  CREATE TABLE IF NOT EXISTS telegram_group_game_answers (
+    game_id TEXT NOT NULL, user_tg_id INTEGER NOT NULL, display_name TEXT NOT NULL, choice INTEGER NOT NULL, correct INTEGER NOT NULL, answered_at INTEGER NOT NULL,
+    PRIMARY KEY(game_id,user_tg_id)
+  );`);
+  const quiz = db.prepare('SELECT quiz_questions FROM telegram_groups WHERE chat_ref=?').get(DEFAULT_GROUP) as { quiz_questions?: string } | undefined;
+  if (quiz && (!quiz.quiz_questions || quiz.quiz_questions === '[]')) db.prepare('UPDATE telegram_groups SET quiz_questions=? WHERE chat_ref=?').run(JSON.stringify(DEFAULT_QUIZ), DEFAULT_GROUP);
+  db.prepare(`INSERT OR IGNORE INTO telegram_groups(chat_ref, channel_ref, updated_at) VALUES (?, ?, ?)`).run(DEFAULT_GROUP, DEFAULT_CHANNEL, Date.now());
+}
+
+function rowConfig(r: any): TelegramGroupConfig {
+  let words: unknown = [], tiers: unknown = DEFAULT_TIERS, quizQuestions: unknown = DEFAULT_QUIZ;
+  try { words = JSON.parse(r.blocked_words); } catch { /* eski/qo'lda buzilgan qiymat */ }
+  try { tiers = JSON.parse(r.tiers); } catch { /* eski/qo'lda buzilgan qiymat */ }
+  try { quizQuestions = JSON.parse(r.quiz_questions || '[]'); } catch { /* eski/qo'lda buzilgan qiymat */ }
+  const cleanTiers = Array.isArray(tiers) ? tiers.filter((x) => Number.isInteger(x?.members) && x.members > 0 && Number.isInteger(x?.days) && x.days > 0).sort((a, b) => a.members - b.members) : DEFAULT_TIERS;
+  return { chatRef: r.chat_ref, channelRef: r.channel_ref, enabled: !!r.enabled, deleteService: !!r.delete_service, requireSubscription: !!r.require_subscription,
+    blockLinks: !!r.block_links, blockedWords: Array.isArray(words) ? words.filter((x): x is string => typeof x === 'string') : [],
+    rewardEnabled: !!r.reward_enabled, holdDays: Number(r.hold_days) || 7, tiers: cleanTiers,
+    quizQuestions: Array.isArray(quizQuestions) && quizQuestions.length ? quizQuestions.filter((q) => typeof q?.prompt === 'string' && Array.isArray(q?.options) && Number.isInteger(q?.answerIndex)) : DEFAULT_QUIZ };
+}
+
+export function listTelegramGroups(db: DatabaseSync) {
+  return (db.prepare(`SELECT g.*, (SELECT COUNT(*) FROM telegram_group_members m WHERE m.chat_ref=g.chat_ref AND m.left_at IS NULL) AS members,
+    (SELECT COUNT(*) FROM telegram_group_members m WHERE m.chat_ref=g.chat_ref AND m.qualified_at IS NOT NULL) AS qualified
+    FROM telegram_groups g ORDER BY g.chat_ref`).all() as any[]).map((r) => ({ ...rowConfig(r), members: r.members, qualified: r.qualified }));
+}
+
+export function telegramReferralCampaign(db: DatabaseSync, playerId: number): { qualified: number; holdDays: number; tiers: { members: number; days: number }[]; chatRef: string; channelRef: string } | null {
+  const player = db.prepare('SELECT tg_id FROM players WHERE id=?').get(playerId) as { tg_id: number | null } | undefined;
+  if (!player?.tg_id) return null;
+  const raw = db.prepare('SELECT * FROM telegram_groups WHERE enabled=1 AND reward_enabled=1 ORDER BY chat_ref LIMIT 1').get() as any;
+  if (!raw) return null;
+  const cfg = rowConfig(raw);
+  const qualified = Number((db.prepare('SELECT COUNT(*) AS n FROM telegram_group_members WHERE chat_ref=? AND inviter_tg_id=? AND qualified_at IS NOT NULL').get(cfg.chatRef, player.tg_id) as { n: number }).n);
+  return { qualified, holdDays: cfg.holdDays, tiers: cfg.tiers, chatRef: cfg.chatRef, channelRef: cfg.channelRef };
+}
+
+export function updateTelegramGroup(db: DatabaseSync, patch: Record<string, unknown>, now = Date.now()): TelegramGroupConfig {
+  const ref = normalizeChat(patch.chatRef ?? DEFAULT_GROUP);
+  if (!/^@[A-Za-z][A-Za-z0-9_]{3,31}$/.test(ref) && !/^-100\d{5,20}$/.test(ref)) throw new ApiError(400, 'Guruh username yoki Telegram chat ID noto‘g‘ri');
+  const channel = normalizeChat(patch.channelRef ?? DEFAULT_CHANNEL);
+  if (!/^@[A-Za-z][A-Za-z0-9_]{3,31}$/.test(channel) && !/^-100\d{5,20}$/.test(channel)) throw new ApiError(400, 'Kanal username yoki Telegram chat ID noto‘g‘ri');
+  const old = db.prepare('SELECT * FROM telegram_groups WHERE chat_ref=?').get(ref) as any;
+  const asBool = (k: string, fallback: boolean) => patch[k] === undefined ? fallback : patch[k] === true;
+  const words = patch.blockedWords === undefined ? rowConfig(old ?? { chat_ref: ref, channel_ref: channel, blocked_words: '[]', tiers: JSON.stringify(DEFAULT_TIERS), quiz_questions: JSON.stringify(DEFAULT_QUIZ) }).blockedWords :
+    Array.isArray(patch.blockedWords) ? [...new Set(patch.blockedWords.filter((x): x is string => typeof x === 'string').map((x) => x.normalize('NFKC').trim().slice(0, 60)).filter(Boolean))].slice(0, 300) : null;
+  if (!words) throw new ApiError(400, 'Bloklanadigan so‘zlar ro‘yxati noto‘g‘ri');
+  const tiers = patch.tiers === undefined ? (old ? rowConfig(old).tiers : DEFAULT_TIERS) : patch.tiers;
+  if (!Array.isArray(tiers) || tiers.length < 1 || tiers.length > 12 || tiers.some((x: any) => !Number.isInteger(x?.members) || x.members < 1 || x.members > 100_000 || !Number.isInteger(x?.days) || x.days < 1 || x.days > 365)) throw new ApiError(400, 'Mukofot pog‘onalari noto‘g‘ri');
+  const normalizedTiers = [...tiers].sort((a: any, b: any) => a.members - b.members);
+  if (normalizedTiers.some((x: any, i: number) => i > 0 && (x.members <= normalizedTiers[i - 1].members || x.days < normalizedTiers[i - 1].days))) throw new ApiError(400, 'Takliflar soni va bepul muddat bosqichma-bosqich oshishi kerak');
+  const questions = patch.quizQuestions === undefined ? (old ? rowConfig(old).quizQuestions : DEFAULT_QUIZ) : patch.quizQuestions;
+  if (!Array.isArray(questions) || questions.length < 1 || questions.length > 200 || questions.some((q: any) => typeof q?.prompt !== 'string' || q.prompt.trim().length < 5 || q.prompt.length > 300 || !Array.isArray(q.options) || q.options.length < 2 || q.options.length > 4 || q.options.some((o: unknown) => typeof o !== 'string' || o.length < 1 || o.length > 100) || !Number.isInteger(q.answerIndex) || q.answerIndex < 0 || q.answerIndex >= q.options.length || typeof q.explanation !== 'string' || q.explanation.length > 500)) throw new ApiError(400, 'Quiz savollari noto‘g‘ri');
+  db.prepare(`INSERT INTO telegram_groups(chat_ref,channel_ref,enabled,delete_service,require_subscription,block_links,blocked_words,reward_enabled,hold_days,tiers,quiz_questions,updated_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(chat_ref) DO UPDATE SET channel_ref=excluded.channel_ref,enabled=excluded.enabled,delete_service=excluded.delete_service,
+    require_subscription=excluded.require_subscription,block_links=excluded.block_links,blocked_words=excluded.blocked_words,reward_enabled=excluded.reward_enabled,
+    hold_days=excluded.hold_days,tiers=excluded.tiers,quiz_questions=excluded.quiz_questions,updated_at=excluded.updated_at`).run(ref, channel,
+      Number(asBool('enabled', old ? !!old.enabled : true)), Number(asBool('deleteService', old ? !!old.delete_service : true)), Number(asBool('requireSubscription', old ? !!old.require_subscription : true)),
+      Number(asBool('blockLinks', old ? !!old.block_links : false)), JSON.stringify(words), Number(asBool('rewardEnabled', old ? !!old.reward_enabled : true)),
+      Number.isInteger(patch.holdDays) ? Math.min(30, Math.max(1, patch.holdDays as number)) : (old?.hold_days ?? 7), JSON.stringify(normalizedTiers), JSON.stringify(questions), now);
+  return rowConfig(db.prepare('SELECT * FROM telegram_groups WHERE chat_ref=?').get(ref));
+}
+
+function configForChat(db: DatabaseSync, chat: any): TelegramGroupConfig | null {
+  const id = String(chat?.id ?? ''); const username = chat?.username ? normalizeChat(chat.username) : '';
+  const r = db.prepare(`SELECT g.* FROM telegram_groups g LEFT JOIN telegram_group_aliases a ON a.chat_ref=g.chat_ref
+    WHERE g.chat_ref=? OR g.chat_ref=? OR a.chat_id=? LIMIT 1`).get(id, username, id) as any;
+  if (r && id) db.prepare('INSERT OR IGNORE INTO telegram_group_aliases(chat_ref,chat_id) VALUES(?,?)').run(r.chat_ref, id);
+  return r ? rowConfig(r) : null;
+}
+
+const memberCache = new Map<string, { ok: boolean; at: number }>();
+async function isChannelMember(api: (method: string, body: Record<string, unknown>) => Promise<any>, channel: string, tgId: number, now: number): Promise<boolean> {
+  const key = `${channel}:${tgId}`, hit = memberCache.get(key);
+  if (hit && now - hit.at < 45_000) return hit.ok;
+  try { const ok = statusIsMember(await api('getChatMember', { chat_id: channel, user_id: tgId })); memberCache.set(key, { ok, at: now }); return ok; }
+  catch { return false; } // Majburiy obuna shartida Telegram tekshiruvi ishlamasa, ruxsat bermaymiz.
+}
+
+function aliveStatus(m: any): boolean { return statusIsMember(m); }
+async function ephemeral(api: (method: string, body: Record<string, unknown>) => Promise<any>, chatId: number, userId: number, text: string, keyboard?: unknown) {
+  await api('sendMessage', { chat_id: chatId, text, ephemeral_message_parameters: { receiver_user_id: userId }, ...(keyboard ? { reply_markup: keyboard } : {}) }).catch((e) => console.warn('[telegram-group] private-in-group message failed:', (e as Error).message));
+}
+
+function normText(s: string): string { return s.normalize('NFKC').toLocaleLowerCase('uz').replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/ё/g, 'е').replace(/\s+/g, ' '); }
+function containsBlocked(text: string, words: string[]): boolean {
+  const normalized = ` ${normText(text).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+  return words.some((w) => { const term = normText(w).replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); return !!term && normalized.includes(` ${term} `); });
+}
+const hasLink = (text: string): boolean => /(?:https?:\/\/|t\.me\/|telegram\.me\/|www\.)/i.test(text);
+
+const CHECK_PREFIX = 'gsub:';
+const QUIZ_PREFIX = 'qz:';
+const MEMBER_PERMISSIONS = { can_send_messages: true, can_send_audios: true, can_send_documents: true, can_send_photos: true, can_send_videos: true, can_send_video_notes: true, can_send_voice_notes: true, can_send_polls: true, can_send_other_messages: true, can_add_web_page_previews: true };
+const NO_PERMISSIONS = { can_send_messages: false, can_send_audios: false, can_send_documents: false, can_send_photos: false, can_send_videos: false, can_send_video_notes: false, can_send_voice_notes: false, can_send_polls: false, can_send_other_messages: false, can_add_web_page_previews: false };
+
+export async function verifyGroupSubscription(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>, tgId: number): Promise<boolean> {
+  const rows = db.prepare(`SELECT g.* FROM telegram_groups g JOIN telegram_group_members m ON m.chat_ref=g.chat_ref
+    WHERE g.enabled=1 AND g.require_subscription=1 AND m.user_tg_id=? AND m.left_at IS NULL`).all(tgId) as any[];
+  let verified = false;
+  for (const raw of rows) {
+    const cfg = rowConfig(raw); if (!(await isChannelMember(api, cfg.channelRef, tgId, Date.now()))) continue;
+    const aliases = db.prepare('SELECT chat_id FROM telegram_group_aliases WHERE chat_ref=?').all(cfg.chatRef) as { chat_id: string }[];
+    const chatId = aliases[0]?.chat_id ?? cfg.chatRef;
+    await api('restrictChatMember', { chat_id: chatId, user_id: tgId, permissions: MEMBER_PERMISSIONS });
+    verified = true;
+  }
+  return verified;
+}
+
+function currentWeekKey(now = new Date()): string {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now).map((p) => [p.type, p.value]));
+  const day = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)));
+  day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
+  return day.toISOString().slice(0, 10);
+}
+
+function quizMarkup(id: string, options: string[]) {
+  return { inline_keyboard: options.map((o, i) => [{ text: `${String.fromCharCode(65 + i)}. ${o}`, callback_data: `${QUIZ_PREFIX}${id}:${i}` }]) };
+}
+
+async function startWeeklyQuiz(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>, cfg: TelegramGroupConfig, chatId: number, from: any): Promise<void> {
+  const member = await api('getChatMember', { chat_id: chatId, user_id: from.id }).catch(() => null);
+  if (!['creator', 'administrator'].includes(String(member?.status))) {
+    await ephemeral(api, chatId, from.id, 'Haftalik quizni guruh admini boshlaydi. Boshlangach savol tugmalari shu yerda chiqadi.'); return;
+  }
+  const week = currentWeekKey();
+  const existing = db.prepare('SELECT message_id FROM telegram_group_games WHERE chat_ref=? AND week_key=?').get(cfg.chatRef, week) as { message_id: number | null } | undefined;
+  if (existing) { await ephemeral(api, chatId, from.id, 'Bu haftaning quiz’i allaqachon boshlangan. Guruhdagi quiz xabaridan qatnashing.'); return; }
+  const quiz = cfg.quizQuestions;
+  const monday = new Date(`${week}T00:00:00Z`).getTime();
+  const question = quiz[Math.floor(monday / (7 * DAY)) % quiz.length]!;
+  const id = randomBytes(4).toString('hex');
+  db.prepare('UPDATE telegram_group_games SET active=0 WHERE chat_ref=?').run(cfg.chatRef);
+  db.prepare('INSERT INTO telegram_group_games(id,chat_ref,week_key,prompt,options,answer_index,explanation,active,created_at) VALUES(?,?,?,?,?,?,?,1,?)')
+    .run(id, cfg.chatRef, week, question.prompt, JSON.stringify(question.options), question.answerIndex, question.explanation, Date.now());
+  try {
+    const sent = await api('sendMessage', { chat_id: chatId, text: `🏆 Sellzen haftalik til bellashuvi\n\n${question.prompt}\n\nJavobni tanlang — natija va reyting shu xabarda yangilanadi. Har bir ishtirokchi bir marta javob bera oladi.`, reply_markup: quizMarkup(id, question.options) }) as { message_id: number };
+    db.prepare('UPDATE telegram_group_games SET message_id=? WHERE id=?').run(sent.message_id, id);
+  } catch (e) { db.prepare('DELETE FROM telegram_group_games WHERE id=?').run(id); throw e; }
+}
+
+async function answerQuiz(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>, q: any): Promise<boolean> {
+  const m = q.message, chatId = m?.chat?.id, match = String(q.data ?? '').match(/^qz:([a-f0-9]{8}):(\d)$/);
+  if (!match || !chatId || !q.from?.id) { await api('answerCallbackQuery', { callback_query_id: q.id, text: 'Quiz topilmadi.' }); return true; }
+  const row = db.prepare('SELECT * FROM telegram_group_games WHERE id=? AND active=1').get(match[1]) as any;
+  if (!row || row.week_key !== currentWeekKey() || String(row.message_id) !== String(m.message_id)) { await api('answerCallbackQuery', { callback_query_id: q.id, text: 'Bu quiz yopilgan.' }); return true; }
+  const choice = Number(match[2]), options = JSON.parse(row.options) as string[];
+  if (!Number.isInteger(choice) || choice < 0 || choice >= options.length) { await api('answerCallbackQuery', { callback_query_id: q.id, text: 'Javob noto‘g‘ri.' }); return true; }
+  const name = String(q.from.username ? `@${q.from.username}` : q.from.first_name || 'O‘quvchi').replace(/[\r\n\u0000-\u001f]/g, ' ').slice(0, 32);
+  const correct = choice === Number(row.answer_index) ? 1 : 0;
+  const result = db.prepare('INSERT OR IGNORE INTO telegram_group_game_answers(game_id,user_tg_id,display_name,choice,correct,answered_at) VALUES(?,?,?,?,?,?)').run(row.id, q.from.id, name, choice, correct, Date.now());
+  if (!Number(result.changes)) { await api('answerCallbackQuery', { callback_query_id: q.id, text: 'Javobingiz avval saqlangan.' }); return true; }
+  await api('answerCallbackQuery', { callback_query_id: q.id, text: correct ? 'To‘g‘ri! Ballingiz yozildi.' : 'Javob yozildi. Keyingi savolda omad!' });
+  await ephemeral(api, chatId, Number(q.from.id), correct ? `To‘g‘ri javob! ${row.explanation}` : `To‘g‘ri javob: ${options[row.answer_index]}. ${row.explanation}`);
+  const stats = db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(correct),0) AS correct FROM telegram_group_game_answers WHERE game_id=?').get(row.id) as { n: number; correct: number };
+  const top = db.prepare('SELECT display_name FROM telegram_group_game_answers WHERE game_id=? AND correct=1 ORDER BY answered_at LIMIT 5').all(row.id) as { display_name: string }[];
+  const board = top.length ? top.map((x, i) => `${i + 1}. ${x.display_name}`).join('\n') : 'Hozircha to‘g‘ri javob yo‘q.';
+  const text = `🏆 Sellzen haftalik til bellashuvi\n\n${row.prompt}\n\n✅ To‘g‘ri javoblar: ${stats.correct} · Ishtirokchilar: ${stats.n}\n\nReyting:\n${board}`;
+  await api('editMessageText', { chat_id: chatId, message_id: m.message_id, text, reply_markup: quizMarkup(row.id, options) }).catch(() => undefined);
+  return true;
+}
+export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>, update: any, botUsername?: string | null): Promise<boolean> {
+  if (update?.callback_query?.data?.startsWith(QUIZ_PREFIX)) return answerQuiz(db, api, update.callback_query);
+  if (update?.callback_query?.data?.startsWith(CHECK_PREFIX)) {
+    const q = update.callback_query, chatId = q.message?.chat?.id;
+    const cfg = configForChat(db, q.message?.chat);
+    if (!cfg || String(chatId) !== q.data.slice(CHECK_PREFIX.length)) { await api('answerCallbackQuery', { callback_query_id: q.id, text: 'Guruh aniqlanmadi.' }); return true; }
+    const ok = await isChannelMember(api, cfg.channelRef, q.from.id, Date.now());
+    if (!ok) { await api('answerCallbackQuery', { callback_query_id: q.id, text: 'Avval kanalga obuna bo‘ling.', show_alert: true }); return true; }
+    await api('restrictChatMember', { chat_id: chatId, user_id: q.from.id, permissions: MEMBER_PERMISSIONS });
+    memberCache.set(`${cfg.channelRef}:${q.from.id}`, { ok: true, at: Date.now() });
+    await api('answerCallbackQuery', { callback_query_id: q.id, text: 'Obuna tasdiqlandi. Guruhda yozishingiz mumkin.' }); return true;
+  }
+  const u = update as { message?: any; chat_member?: any; my_chat_member?: any };
+  const memberUpdate = u.chat_member;
+  if (memberUpdate) {
+    const cfg = configForChat(db, memberUpdate.chat);
+    if (cfg) {
+      if (!cfg.enabled) return false;
+      const user = memberUpdate.new_chat_member?.user, userId = Number(user?.id);
+      if (userId && user?.is_bot !== true) {
+        const now = Date.now(), was = aliveStatus(memberUpdate.old_chat_member), active = aliveStatus(memberUpdate.new_chat_member);
+        if (!was && active) {
+          const invite = String(memberUpdate.invite_link?.invite_link ?? '');
+          const owner = invite ? db.prepare('SELECT inviter_tg_id FROM telegram_group_invite_links WHERE chat_ref=? AND invite_link=?').get(cfg.chatRef, invite) as { inviter_tg_id: number } | undefined : undefined;
+          const siteReferrer = db.prepare(`SELECT host.tg_id AS inviter_tg_id FROM players invited JOIN players host ON host.id=invited.referred_by
+            WHERE invited.tg_id=? AND host.tg_id IS NOT NULL`).get(userId) as { inviter_tg_id: number } | undefined;
+          const inviterTgId = owner?.inviter_tg_id ?? siteReferrer?.inviter_tg_id ?? null;
+          db.prepare(`INSERT INTO telegram_group_members(chat_ref,user_tg_id,joined_at,left_at,inviter_tg_id,invite_link,qualified_at)
+            VALUES(?,?,?,NULL,?,?,NULL) ON CONFLICT(chat_ref,user_tg_id) DO UPDATE SET joined_at=excluded.joined_at,left_at=NULL,
+            inviter_tg_id=COALESCE(telegram_group_members.inviter_tg_id,excluded.inviter_tg_id),
+            invite_link=COALESCE(telegram_group_members.invite_link,excluded.invite_link)`)
+            .run(cfg.chatRef, userId, now, inviterTgId, invite || null);
+          if (cfg.requireSubscription && cfg.enabled) {
+            await api('restrictChatMember', { chat_id: memberUpdate.chat.id, user_id: userId, permissions: NO_PERMISSIONS }).catch((e) => console.warn('[telegram-group] restrict member failed:', (e as Error).message));
+            const joined = await isChannelMember(api, cfg.channelRef, userId, now);
+            if (joined) await api('restrictChatMember', { chat_id: memberUpdate.chat.id, user_id: userId, permissions: MEMBER_PERMISSIONS }).catch(() => undefined);
+            else await ephemeral(api, memberUpdate.chat.id, userId, `Guruhda yozish uchun ${cfg.channelRef} kanaliga obuna bo‘ling. Obunadan so‘ng «Tekshirish» tugmasini bosing.`, { inline_keyboard: [[{ text: 'Kanalga obuna bo‘lish', url: `https://t.me/${cfg.channelRef.replace(/^@/, '')}` }], [{ text: 'Tekshirish', callback_data: `${CHECK_PREFIX}${memberUpdate.chat.id}` }], ...(botUsername ? [[{ text: 'Sellzenbotni ochish', url: `https://t.me/${botUsername}?start=groupverify` }]] : [])] });
+          } else if (botUsername) {
+            await ephemeral(api, memberUpdate.chat.id, userId, 'Xush kelibsiz! Sellzenbot’da darslarni boshlang. Do‘stlaringizni taklif qilib Starter mukofotlarini ham olishingiz mumkin.', { inline_keyboard: [[{ text: 'Sellzenbotni ochish', url: `https://t.me/${botUsername}?start=groupverify` }]] });
+          }
+        } else if (was && !active) {
+          db.prepare('UPDATE telegram_group_members SET left_at=? WHERE chat_ref=? AND user_tg_id=?').run(now, cfg.chatRef, userId);
+        }
+      }
+      return true;
+    }
+    // Kanal a'zoligi o'zgarganda: guruhda obuna sharti yoqilgan bo'lsa, yozish huquqini qayta tekshiramiz.
+    const channelRef = memberUpdate.chat?.username ? normalizeChat(memberUpdate.chat.username) : '';
+    const channelId = String(memberUpdate.chat?.id ?? '');
+    const channelCfg = (db.prepare('SELECT * FROM telegram_groups WHERE (channel_ref=? OR channel_ref=?) AND enabled=1 AND require_subscription=1').all(channelRef, channelId) as any[]);
+    if (channelCfg.length && memberUpdate.new_chat_member?.user?.id) {
+      const userId = Number(memberUpdate.new_chat_member.user.id), ok = aliveStatus(memberUpdate.new_chat_member);
+      memberCache.set(`${channelCfg[0].channel_ref}:${userId}`, { ok, at: Date.now() });
+      for (const raw of channelCfg) {
+        const g = rowConfig(raw); const inGroup = db.prepare('SELECT 1 FROM telegram_group_members WHERE chat_ref=? AND user_tg_id=? AND left_at IS NULL').get(g.chatRef, userId);
+        if (!inGroup) continue;
+        await api('restrictChatMember', { chat_id: g.chatRef, user_id: userId, permissions: ok ? { can_send_messages: true, can_send_audios: true, can_send_documents: true, can_send_photos: true, can_send_videos: true, can_send_video_notes: true, can_send_voice_notes: true, can_send_polls: true, can_send_other_messages: true, can_add_web_page_previews: true } : { can_send_messages: false, can_send_audios: false, can_send_documents: false, can_send_photos: false, can_send_videos: false, can_send_video_notes: false, can_send_voice_notes: false, can_send_polls: false, can_send_other_messages: false, can_add_web_page_previews: false } }).catch(() => undefined);
+        if (!ok) await ephemeral(api, Number(g.chatRef), userId, `Guruhda yozish uchun ${g.channelRef} kanaliga qayta obuna bo‘ling.`);
+      }
+    }
+    return false;
+  }
+  const m = u.message; if (!m?.chat || m.chat.type === 'private') return false;
+  const cfg = configForChat(db, m.chat); if (!cfg || !cfg.enabled) return false;
+  if (/^\/(?:quiz|musobaqa)(?:@\w+)?$/i.test(String(m.text ?? '').trim()) && m.from?.id) {
+    try { await startWeeklyQuiz(db, api, cfg, Number(m.chat.id), m.from); }
+    catch (e) { await ephemeral(api, Number(m.chat.id), Number(m.from.id), `Quiz boshlanmadi: ${(e as Error).message.slice(0, 120)}`); }
+    await api('deleteMessage', { chat_id: m.chat.id, message_id: m.message_id }).catch(() => undefined);
+    return true;
+  }
+  const service = !!(m.new_chat_members || m.left_chat_member || m.new_chat_title || m.new_chat_photo || m.delete_chat_photo || m.pinned_message || m.forum_topic_created || m.forum_topic_edited || m.forum_topic_closed || m.forum_topic_reopened);
+  if (service && cfg.deleteService) { await api('deleteMessage', { chat_id: m.chat.id, message_id: m.message_id }).catch(() => undefined); return true; }
+  if (!m.from?.id || m.from.is_bot) return false;
+  const text = String(m.text ?? m.caption ?? '');
+  if (cfg.requireSubscription && !(await isChannelMember(api, cfg.channelRef, Number(m.from.id), Date.now()))) {
+    await api('deleteMessage', { chat_id: m.chat.id, message_id: m.message_id }).catch(() => undefined);
+    await api('restrictChatMember', { chat_id: m.chat.id, user_id: m.from.id, permissions: NO_PERMISSIONS }).catch(() => undefined);
+    await ephemeral(api, m.chat.id, m.from.id, `Guruhda yozish uchun ${cfg.channelRef} kanaliga obuna bo‘ling.`, { inline_keyboard: [[{ text: 'Kanalga obuna bo‘lish', url: `https://t.me/${cfg.channelRef.replace(/^@/, '')}` }], [{ text: 'Tekshirish', callback_data: `${CHECK_PREFIX}${m.chat.id}` }]] });
+    return true;
+  }
+  const reason = containsBlocked(text, cfg.blockedWords) ? 'Bu xabarda guruh qoidalariga zid so‘z bor.' : cfg.blockLinks && hasLink(text) ? 'Bu guruhda havola yuborish mumkin emas.' : '';
+  if (reason) {
+    await api('deleteMessage', { chat_id: m.chat.id, message_id: m.message_id }).catch(() => undefined);
+    await ephemeral(api, m.chat.id, Number(m.from.id), reason);
+    return true;
+  }
+  return false;
+}
+
+export async function createGroupInvite(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>, tgId: number): Promise<string> {
+  const group = db.prepare('SELECT * FROM telegram_groups WHERE enabled=1 ORDER BY chat_ref LIMIT 1').get() as any;
+  if (!group) throw new Error('Sellzen guruhi sozlanmagan');
+  const existing = db.prepare('SELECT invite_link FROM telegram_group_invite_links WHERE chat_ref=? AND inviter_tg_id=?').get(group.chat_ref, tgId) as { invite_link: string } | undefined;
+  if (existing) return existing.invite_link;
+  const result = await api('createChatInviteLink', { chat_id: group.chat_ref, name: `sellzen-${randomBytes(4).toString('hex')}` }) as { invite_link: string };
+  db.prepare('INSERT OR IGNORE INTO telegram_group_invite_links(chat_ref,inviter_tg_id,invite_link,created_at) VALUES(?,?,?,?)').run(group.chat_ref, tgId, result.invite_link, Date.now());
+  return (db.prepare('SELECT invite_link FROM telegram_group_invite_links WHERE chat_ref=? AND inviter_tg_id=?').get(group.chat_ref, tgId) as { invite_link: string }).invite_link;
+}
+
+/** Taklif qilinganlar darsni bajargach va guruh/kanalda 7 kun qolganidan keyin Starter beriladi. */
+export async function reconcileTelegramGroupRewards(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>, now = Date.now()): Promise<number> {
+  const groups = db.prepare('SELECT * FROM telegram_groups WHERE enabled=1 AND reward_enabled=1').all() as any[];
+  let issued = 0;
+  for (const raw of groups) {
+    const cfg = rowConfig(raw);
+    db.prepare(`UPDATE telegram_group_members AS m SET inviter_tg_id=(
+      SELECT host.tg_id FROM players invited JOIN players host ON host.id=invited.referred_by
+      WHERE invited.tg_id=m.user_tg_id AND host.tg_id IS NOT NULL LIMIT 1)
+      WHERE m.chat_ref=? AND m.inviter_tg_id IS NULL AND EXISTS(
+        SELECT 1 FROM players invited JOIN players host ON host.id=invited.referred_by
+        WHERE invited.tg_id=m.user_tg_id AND host.tg_id IS NOT NULL)`).run(cfg.chatRef);
+    const eligible = db.prepare(`SELECT m.user_tg_id, m.inviter_tg_id, m.joined_at, p.id AS player_id
+      FROM telegram_group_members m JOIN players p ON p.tg_id=m.user_tg_id
+      JOIN xp_events x ON x.player_id=p.id AND x.accepted>0 AND x.source IN ('lesson','placement')
+      WHERE m.chat_ref=? AND m.left_at IS NULL AND m.qualified_at IS NULL AND m.inviter_tg_id IS NOT NULL AND m.joined_at<=?
+      GROUP BY m.user_tg_id LIMIT 200`).all(cfg.chatRef, now - cfg.holdDays * DAY) as any[];
+    for (const e of eligible) {
+      const inviter = db.prepare('SELECT id FROM players WHERE tg_id=?').get(e.inviter_tg_id) as { id: number } | undefined;
+      if (!inviter || inviter.id === e.player_id) continue;
+      const groupMember = await api('getChatMember', { chat_id: cfg.chatRef, user_id: e.user_tg_id }).then(statusIsMember).catch(() => false);
+      const channelMember = await api('getChatMember', { chat_id: cfg.channelRef, user_id: e.user_tg_id }).then(statusIsMember).catch(() => false);
+      if (!groupMember || !channelMember) continue;
+      db.prepare('UPDATE telegram_group_members SET qualified_at=? WHERE chat_ref=? AND user_tg_id=? AND qualified_at IS NULL').run(now, cfg.chatRef, e.user_tg_id);
+    }
+    const inviters = db.prepare('SELECT DISTINCT inviter_tg_id FROM telegram_group_members WHERE chat_ref=? AND qualified_at IS NOT NULL').all(cfg.chatRef) as { inviter_tg_id: number }[];
+    for (const item of inviters) {
+      const inviter = db.prepare('SELECT id FROM players WHERE tg_id=?').get(item.inviter_tg_id) as { id: number } | undefined;
+      if (!inviter) continue;
+      const count = Number((db.prepare('SELECT COUNT(*) AS n FROM telegram_group_members WHERE chat_ref=? AND inviter_tg_id=? AND qualified_at IS NOT NULL').get(cfg.chatRef, item.inviter_tg_id) as { n: number }).n);
+      const tier = [...cfg.tiers].reverse().find((t) => count >= t.members); if (!tier) continue;
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const awarded = Number((db.prepare('SELECT COALESCE(MAX(days_total),0) AS n FROM telegram_group_rewards WHERE chat_ref=? AND inviter_tg_id=?').get(cfg.chatRef, item.inviter_tg_id) as { n: number }).n);
+        const delta = tier.days - awarded;
+        db.prepare(`INSERT INTO telegram_group_rewards(chat_ref,inviter_tg_id,members,days_total,at) VALUES(?,?,?,?,?)
+          ON CONFLICT(chat_ref,inviter_tg_id,members) DO UPDATE SET days_total=excluded.days_total,at=excluded.at`)
+          .run(cfg.chatRef, item.inviter_tg_id, tier.members, tier.days, now);
+        if (delta > 0) { for (const track of tracksOf('general')) extend(db, inviter.id, track, delta, now); issued += delta; }
+        db.exec('COMMIT');
+      } catch (e) { db.exec('ROLLBACK'); throw e; }
+    }
+  }
+  return issued;
+}

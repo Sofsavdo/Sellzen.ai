@@ -1,4 +1,4 @@
-import { clearServerPlans, dropXpQueue, getProfile, takeXpQueue } from './store';
+import { clearServerPlans, dropXpQueue, getProfile, syncServerXp, takeXpQueue } from './store';
 import { clearFinishedAttempts } from './examAttempt';
 import { getRef, touchFields } from './referral';
 import { onLogin, pushProgress, stageClear } from './cloud';
@@ -140,8 +140,9 @@ export async function syncNow(): Promise<void> {
   try {
     const q = takeXpQueue();
     if (q.length) {
-      const r = await call<{ done: string[] }>('/api/xp', { method: 'POST', headers: { 'content-type': 'application/json', 'x-token': a.token }, body: JSON.stringify({ events: q.slice(0, 50) }) });
+      const r = await call<{ done: string[]; xp: number }>('/api/xp', { method: 'POST', headers: { 'content-type': 'application/json', 'x-token': a.token }, body: JSON.stringify({ events: q.slice(0, 50) }) });
       dropXpQueue(r.done);
+      syncServerXp(r.xp);
     }
     if (p.streak !== lastStreak) {
       await call('/api/sync', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: a.token, streak: p.streak }) });

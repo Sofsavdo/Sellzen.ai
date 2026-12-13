@@ -3,7 +3,7 @@
 import { RotateCcw, Save, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { getAccount } from '../lib/account';
-import { fmtDate } from '../lib/pay';
+import { fmtDate, refreshPayConfig } from '../lib/pay';
 import { L } from '../i18n';
 import { PassPromoPanel } from './AdminPassPromo';
 
@@ -56,7 +56,11 @@ export function LimitsPanel() {
 
   const save = async (values: Record<string, number | null>) => {
     setBusy(true); setMsg(null);
-    try { setItems((await call<{ items: Item[] }>('/api/admin/settings', { method: 'PUT', body: JSON.stringify({ values }) })).items); setDraft({}); setMsg({ ok: true, text: L('Saqlandi. O‘zgarish darhol kuchga kirdi.') }); }
+    try {
+      setItems((await call<{ items: Item[] }>('/api/admin/settings', { method: 'PUT', body: JSON.stringify({ values }) })).items);
+      setDraft({}); void refreshPayConfig();
+      setMsg({ ok: true, text: L('Saqlandi. O‘zgarish darhol kuchga kirdi.') });
+    }
     catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
     finally { setBusy(false); }
   };

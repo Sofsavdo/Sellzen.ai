@@ -3,10 +3,11 @@
 //   --check: hech narsa o'zgartirmaydi, o'ralmagan matn qolsa ro'yxat chiqarib, 1 bilan tugaydi (CI qo'riqchisi).
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { TEXT_ATTRS, isJsxText, isUzTemplate, isUzText } from './detect';
 
-const ROOT = join(dirname(new URL(import.meta.url).pathname), '../..');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const SRC = join(ROOT, 'src');
 const CHECK = process.argv.includes('--check');
 
@@ -16,7 +17,7 @@ const files: string[] = [];
 const walk = (d: string) => {
   for (const f of readdirSync(d)) {
     const p = join(d, f);
-    if (statSync(p).isDirectory()) { if (!SKIP_DIRS.includes(relative(SRC, p).split('/')[0]!)) walk(p); }
+    if (statSync(p).isDirectory()) { if (!SKIP_DIRS.includes(relative(SRC, p).split(/[\\/]/)[0]!)) walk(p); }
     else if (/\.tsx?$/.test(f) && !/\.(test|d)\.tsx?$/.test(f) && !/vite-env/.test(f) && !readFileSync(p, 'utf8').includes('i18n-ignore-file')) files.push(p); // fayl ichidagi belgisi — o'ralmaydi (masalan PDF baytlari, inglizcha sertifikat)
   }
 };
