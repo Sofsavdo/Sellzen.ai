@@ -65,7 +65,7 @@ export default function Home({ preview = false }: { preview?: boolean }) {
         <div>
           <div className="row"><span className="eyebrow" style={{ whiteSpace: 'nowrap', marginBottom: 0 }}>{L('General English · IELTS · CEFR · SAT')}</span></div>
           <h1><HeroTitle text={L('Tilni [[o‘yin kabi]] o‘rganing')} /></h1>
-          <p className="lead">{L('Interfeys 6 tilda; ingliz tili A1–C2, IELTS, CEFR, SAT va boshqa til kurslari bitta joyda.')}</p>
+          <p className="lead">{L('Interfeys 6 tilda. AI ustoz ingliz tilini interfeys tilingizda o‘rgatadi. Nemis, koreys, rus va turk tillarida tayyor darslar hamda speaking/writing mashqlari bor.')}</p>
           <div className="cta">
             {!acc ? <>
               {/* Mehmon faqat landingni ko'radi: ro'yxatdan o'tish → maqsad va reja → daraja testi (natija darhol hisobda) */}
