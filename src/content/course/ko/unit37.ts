@@ -22,8 +22,8 @@ export const UNIT37: LangModule = {
     }),
     mk({
       id: 'ko.u37l3', titleUz: 'Ish so‘zlari', canDoUz: 'ish haqida oddiy so‘zlarni ishlata olasiz: 사장님, 동료, 월급, 휴가', minutes: 8,
-      blocks: [{ title: 'Ish so‘zlari', body: ['사장님 (boshliq), 동료 (hamkasb), 월급 (oylik), 휴가 (ta’til), 근무 (ish vaqti), 야근 (tungi smena), 출근 (ishga kelish), 퇴근 (ishdan ketish), 보너스 (mukofot).', '«출근해요» — ishga kelaman; «퇴근해요» — ishdan ketaman; «야근해요» — kech ishlayman.'] }],
-      cards: [['동료', 'hamkasb'], ['휴가', 'ta’til'], ['근무', 'ish, navbatchilik'], ['야근', 'kechki smena'], ['출근해요', 'Ishga kelaman.'], ['퇴근해요', 'Ishdan ketaman.'], ['야근해요', 'Kechgacha ishlayman.'], ['보너스', 'mukofot'], ['휴가예요', 'Ta’tildaman.'], ['오늘 야근해요', 'Bugun kechgacha ishlayman.'], ['동료가 있어요', 'Hamkasbim bor.']],
+      blocks: [{ title: 'Ish so‘zlari', body: ['사장님 (boshliq), 동료 (hamkasb), 월급 (oylik), 휴가 (ta’til), 근무 (ish vaqti), 야근 (kechki qo‘shimcha ish), 출근 (ishga kelish), 퇴근 (ishdan ketish), 보너스 (mukofot).', '«출근해요» — ishga kelaman; «퇴근해요» — ishdan ketaman; «야근해요» — kech ishlayman.'] }],
+      cards: [['동료', 'hamkasb'], ['휴가', 'ta’til'], ['근무', 'ish, navbatchilik'], ['야근', 'qo‘shimcha (kechki) ish'], ['출근해요', 'Ishga kelaman.'], ['퇴근해요', 'Ishdan ketaman.'], ['야근해요', 'Kechgacha ishlayman.'], ['보너스', 'mukofot'], ['휴가예요', 'Ta’tildaman.'], ['오늘 야근해요', 'Bugun kechgacha ishlayman.'], ['동료가 있어요', 'Hamkasbim bor.']],
       sentences: [['오늘 야근해요', ['오늘', '야근해요'], 'Bugun kechgacha ishlayman.'], ['동료가 있어요', ['동료가', '있어요'], 'Hamkasbim bor.']],
       dialog: [['A', '오늘 뭐 해요?', 'Bugun nima qilasiz?'], ['B', '오늘 야근해요', 'Bugun kechgacha ishlayman.'], ['A', '저는 퇴근해요', 'Men esa ishdan ketyapman.']],
       writing: [['Yozing: Bugun kechgacha ishlayman.', ['오늘 야근해요']], ['Yozing: Hamkasbim bor.', ['동료가 있어요']]],

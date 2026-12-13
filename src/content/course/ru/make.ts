@@ -10,7 +10,7 @@ export const acc = (s: string): string => s.replace(/([аеиоуыэюяАЕИ�
 /** G2P qamramagan so'zlar uchun qo'lda tuzatish (bitta manba; ru.test shuni tekshiradi). Kalit — urg'u belgisisiz, kichik harfli so'z. */
 export const READ_FIX: Record<string, string> = {
   'здравствуйте': 'zdrastvuyte', 'здравствуй': 'zdrastvuy', 'пожалуйста': 'pajalusta', 'что': 'shto', 'чтобы': 'shtobi', 'сегодня': 'sivodnya', 'конечно': 'kaneshna', 'скучно': 'skushna',
-  'солнце': 'sontse', 'сейчас': 'sichas', 'тебя': 'tibya', 'себя': 'sibya', 'меня': 'minya', 'чувствуете': 'chustvuyete', 'ничего': 'nichivo', 'чувствую': 'chustvuyu', 'чувствуешь': 'chustvuyesh',
+  'солнце': 'sontse', 'сейчас': 'sichas', 'тебя': 'tibya', 'легко': 'lixko', 'нелегко': 'nilixko', 'себя': 'sibya', 'меня': 'minya', 'чувствуете': 'chustvuyete', 'ничего': 'nichivo', 'чувствую': 'chustvuyu', 'чувствуешь': 'chustvuyesh',
   'пятьдесят': 'pidisyat',
   'шестьдесят': 'shizdisyat',
   'семьдесят': 'semdisit',

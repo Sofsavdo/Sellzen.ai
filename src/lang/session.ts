@@ -1,7 +1,7 @@
 // Kunlik sessiya: darsdagi kartalardan HAR SAFAR yangi mashqlar hosil qiladi (qat'iy savol banki emas — yodlab bo'lmaydi),
 // takrorlash (SRS) bilan aralashtiradi va javoblarni deterministik tekshiradi. Sof funksiyalar: tasodifiylik tashqaridan beriladi (testlanadi).
 import { isDue } from '../lib/srs';
-import { normalizeAnswer } from './answer';
+import { answerMatches, langOfId, normalizeAnswer } from './answer';
 import { decompose, readSyllable } from './hangul';
 import { getLang } from '../i18n';
 import { readFor } from './readScript';
@@ -242,12 +242,12 @@ export function grade(ex: Exercise, a: Answer): boolean {
     case 'learn': return true;
     case 'pick': return 'pick' in a && a.pick === ex.answer;
     case 'build': return 'tiles' in a && normalizeAnswer(a.tiles.join('')) === normalizeAnswer(ex.answer);
-    case 'type': return 'text' in a && normalizeAnswer(a.text) === normalizeAnswer(ex.answer);
+    case 'type': return 'text' in a && answerMatches(ex.answer, a.text, langOfId(ex.cardId));
     case 'match': return 'matched' in a && a.matched === ex.pairs.length && a.mistakes === 0;
     case 'trace': return false; // chizilgan iz interfeysda (trace.ts scoreInk) baholanadi
     case 'speak': return false; // tekshiruv interfeysda (compareKo): serverdan matn kelgandan keyin
     case 'talk': return false; // suhbat: xatolar sanog'i interfeysda
-    case 'write': return 'text' in a && ex.accept.some((x) => normalizeAnswer(x) === normalizeAnswer(a.text));
+    case 'write': return 'text' in a && ex.accept.some((x) => answerMatches(x, a.text, langOfId(ex.id)));
   }
 }
 

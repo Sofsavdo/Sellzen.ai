@@ -12,7 +12,7 @@ export const UNIT10: LangModule = {
       cards: [['der Kopf', 'bosh'], ['der Hals', 'bo‘yin; tomoq'], ['der Bauch', 'qorin'], ['der Rücken', 'orqa; bel'], ['die Hand', 'qo‘l (kaft)'], ['der Arm', 'qo‘l (tirsakli qism)'], ['das Bein', 'oyoq'], ['der Fuß', 'oyoq kafti'], ['das Auge', 'ko‘z'], ['der Zahn', 'tish'], ['das Ohr', 'quloq'], ['die Nase', 'burun']],
       sentences: [['Das ist mein Kopf.', ['Das', 'ist', 'mein', 'Kopf.'], 'Bu mening boshim.'], ['Das ist meine Hand.', ['Das', 'ist', 'meine', 'Hand.'], 'Bu mening qo‘lim.'], ['Das ist mein Fuß.', ['Das', 'ist', 'mein', 'Fuß.'], 'Bu mening oyog‘im.']],
       dialog: [['A', 'Was ist das?', 'Bu nima?'], ['B', 'Das ist meine Hand.', 'Bu mening qo‘lim.'], ['A', 'Und das?', 'Va bu-chi?'], ['B', 'Das ist mein Arm.', 'Bu mening qo‘lim (tirsakgacha).']],
-      writing: [['Nemischa «Bu mening boshim» deb yozing', 'Das ist mein Kopf'], ['Nemischa «Bu mening burunim» deb yozing', 'Das ist meine Nase']],
+      writing: [['Nemischa «Bu mening boshim» deb yozing', 'Das ist mein Kopf'], ['Nemischa «Bu mening burnim» deb yozing', 'Das ist meine Nase']],
     }),
     mk({
       id: 'de.u10l2', titleUz: 'Kasallik va og‘riq', canDoUz: 'o‘zingizni yomon his qilayotganingizni va nima og‘riyotganini ayta olasiz',
