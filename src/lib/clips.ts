@@ -1,7 +1,7 @@
 import { clipKey, lineKey } from './clipHash';
 import { L } from '../i18n';
 
-// Oldindan yaratilgan neyron ovoz fayllari (public/audio). Fayl bo'lmasa chaqiruvchi brauzer ovoziga o'tadi.
+// Oldindan yaratilgan neyron ovoz fayllari (public/audio). Fayl bo'lmasa chaqiruvchi matn ko'rinishidagi yoki boshqa server audiosiga o'tadi.
 interface Manifest { clips: Set<string>; listening: Record<string, { file: string; seconds: number }>; /** false — manifest yuklanmadi (tarmoq xatosi): mavjudligi noma'lum */ ok: boolean }
 let manifest: Promise<Manifest> | null = null;
 let loaded: Manifest | null = null; // yuklangach SINXRON o'qiladi: bosish paytida kutmaymiz (iOS/Telegram bosishdan keyingi kechikkan play()'ni rad etadi)

@@ -6,7 +6,7 @@ import { EL_MODELS, TUTOR_VOICE, type ElModel } from './elevenlabs';
 import type { Emotion } from '../src/content/roasts';
 
 // O'zbekcha ovoz. Ikki xizmat: Azure Speech (TTS_KEY + TTS_REGION) yoki ElevenLabs (TTS_PROVIDER=elevenlabs + ELEVENLABS_API_KEY).
-// Kalit faqat serverda. Sozlanmagan yoki chegarasi 0 bo'lsa xizmat o'chiq (fail-closed) va mijoz brauzer ovoziga o'tadi.
+// Kalit faqat serverda. Sozlanmagan yoki chegarasi 0 bo'lsa xizmat o'chiq (fail-closed); matn ekranda qoladi.
 export type TtsProvider = 'azure' | 'elevenlabs' | 'none';
 export interface TtsConfig {
   provider: TtsProvider; key: string; region: string; voice: string; cacheDir: string; fetchImpl?: typeof fetch;

@@ -39,7 +39,7 @@ export async function coachSay(body: { persona: PersonaId; mode: 'practice' | 'e
   } finally { clearTimeout(t); }
 }
 
-/** Voice prosody per emotion on top of the persona's base voice (browser speech synthesis; real emotional voices need a provider — R&D). */
+/** Emotion prosody values for a provider-backed voice. Browser speech synthesis is not used. */
 export function prosodyFor(base: { pitch: number; rate: number }, e: CoachEmotion): { pitch: number; rate: number; volume: number } {
   const d: Record<CoachEmotion, [number, number]> = { neutral: [0, 0], happy: [0.1, 0.03], laugh: [0.15, 0.06], angry: [-0.1, 0.12], disappointed: [-0.12, -0.08], impressed: [0.08, 0], serious: [-0.05, -0.03], sarcastic: [0.05, -0.05] };
   const [dp, dr] = d[e];

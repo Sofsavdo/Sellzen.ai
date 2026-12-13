@@ -232,7 +232,7 @@ export const waitSttStatus = (): Promise<void> => { if (serverOk === null || sta
 /** Server tanishi ishlatiladimi (kalit bor, brauzer yozib oladi, o'quvchi kirgan, limit/band bo'lmasa). */
 export const serverSttReady = (): boolean => serverOk === true && !blocked() && recorderSupported() && !!getAccount();
 
-/** Brauzer tanishi o'rniga: bitta mikrofon, aniq server tanishi. Limit tugasa — shu sessiyada brauzer tanishiga qaytiladi. */
+/** Bitta mikrofon yozuvi va server tanishi. Limit tugasa, chaqiruvchi yozma javob rejimiga o'tadi. */
 export async function serverTurn(o: TurnOptions): Promise<TurnResult> {
   const start = performance.now();
   o.onStatus?.('starting');
