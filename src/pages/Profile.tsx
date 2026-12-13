@@ -1,10 +1,10 @@
-// Profil (egasi, 2026-11-27: "profil bo'limi juda chalkash") — qayta tuzildi, hech bir funksiya olib tashlanmadi:
+// Profil (egasi, 2026-11-27: "profil bo'limi juda chalkash") — foydalanuvchi oqimi soddalashtirildi:
 //   1) tepada: ism, daraja, XP, chiqish (va kabinetlar);  2) hisob bog'lanmagan bo'lsa — bitta ixcham ogohlantirish + "Ulash";
 //   3) Natijalarim: ko'rsatkichlar, hafta, progress, yutuqlar, natijalar tarixi;  4) Obuna — bitta qator;
 //   5) Sozlamalar: til, kunlik maqsad, ovozli effektlar, daraja; bolalar rejimi (PIN) alohida (ustoz/xarakter tanlovi — Sellzen sahifasida);
-//   6) Ko'proq imkoniyatlar: sertifikat va o'qituvchi guruhiga qo'shilish; 7) hisobni o'chirish — eng pastda.
+//   6) Ko'proq imkoniyatlar: sertifikat; 7) hisobni o'chirish — eng pastda.
 // Sertifikat ma'lumoti "Sertifikat" tabida (takror emas).
-import { ArrowRight, Award, BarChart3, Baby, Lock, LogOut, ShieldAlert, Trophy, Users } from 'lucide-react';
+import { ArrowRight, Award, BarChart3, Baby, Lock, LogOut, ShieldAlert, Trophy } from 'lucide-react';
 import { UserAvatar } from '../components/UserAvatar';
 import { useEffect, useState } from 'react';
 import { eraseAccount, getAccount, onAccountChange } from '../lib/account';
@@ -26,7 +26,6 @@ import { PRing } from '../components/PRing';
 import { WeekBars } from '../components/WeekBars';
 import { LangPicker } from '../components/LangPicker';
 import { InviteCard } from '../components/InviteCard';
-import { JoinGroupCard } from '../components/JoinGroupCard';
 import { ResultList } from '../components/ResultList';
 import { L } from '../i18n';
 
@@ -157,7 +156,6 @@ export default function Profile() {
       <div className="section-title"><h2>{L('Ko‘proq imkoniyatlar')}</h2></div>
       <div className="card more-opts">
         <a className="more-link" href="#/certificates"><Award size={16} />  <span>{L('Sertifikatlarim')}</span><ArrowRight size={16} /></a>
-        <details className="fold"><summary><Users size={16} />  {L('O‘qituvchi guruhiga qo‘shilish')}</summary><JoinGroupCard /></details>
       </div>
 
       {/* Xavfli amal — sahifa oxirida */}
