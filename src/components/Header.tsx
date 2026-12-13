@@ -1,5 +1,5 @@
 import { Logo } from './Logo';
-import { BarChart3, Crown, Megaphone, Smartphone, Users, Flame, Languages, LogIn, LogOut, Menu, Pencil, Phone, Star, Target, User, X } from 'lucide-react';
+import { BarChart3, Crown, Smartphone, Flame, Languages, LogIn, LogOut, Menu, Pencil, Phone, Zap, Target, User, X } from 'lucide-react';
 import { isStandalone } from '../lib/install';
 import { getAccount, onAccountChange } from '../lib/account';
 import { SignOutDialog } from './SignOutDialog';
@@ -24,7 +24,7 @@ function Stats() {
   return (
     <div className="stats" aria-label={t('stat.title')}>
       <span className="stat" title={t('stat.streak')}><Flame color="#ff7a1a" fill="#ff7a1a" />{displayStreak(p, dayKey())}</span>
-      <span className="stat" title={`${lp.into}/${lp.span} XP`}><Star color="#f5b400" fill="#f5b400" />{lp.level}<span className="mini"><i style={{ width: `${lp.pct * 100}%` }} /></span></span>
+      <span className="stat" title={`${lp.into}/${lp.span} XP`}><Zap color="#f5b400" fill="#f5b400" />{lp.level}<span className="mini"><i style={{ width: `${lp.pct * 100}%` }} /></span></span>
       <span className="stat" title={t('stat.daily')}><Target color="#12b76a" />{Math.min(p.dailyXp, p.dailyGoal)}/{p.dailyGoal}<span className="mini"><i style={{ width: `${goal * 100}%`, background: goal >= 1 ? 'var(--ok)' : undefined }} /></span></span>
     </div>
   );
@@ -45,13 +45,11 @@ export function Header({ hash }: { hash: string }) {
     void fetch('/api/me', { headers: { 'x-token': acc.token } }).then((r) => (r.ok ? r.json() : null)).then((j: { role?: string | null } | null) => setRole(j?.role ?? null)).catch(() => setRole(null));
   }, [acc, roleTick]);
   const staff = role === 'admin' || role === 'methodologist';
-  // Rolga qarab qo'shimcha bo'limlar: admin — analitika, hamkor — hamkor kabineti, o'qituvchi — guruhlar
+  // Faqat ish uchun zarur kabinetlar menyuda; hamkor va o‘qituvchi sahifalari yo‘q qilinmagan.
   const extra = [
     ...(staff ? [{ href: '#/studio', icon: Pencil, label: L('Metodist kabineti') }] : []),
     ...(role === 'admin' ? [{ href: '#/admin', icon: BarChart3, label: L('Admin kabineti') }] : []),
-    ...(role === 'admin' || role === 'creator' ? [{ href: '#/creator', icon: Megaphone, label: L('Hamkor kabineti') }] : []),
     ...(role === 'sales' ? [{ href: '#/leads', icon: Phone, label: L('Lidlar') }] : []),
-    ...(role === 'admin' || role === 'teacher' ? [{ href: '#/groups', icon: Users, label: L('Guruhlarim') }] : []),
   ];
   const here = sectionOf(hash)?.section.id ?? null;
   useEffect(() => setOpen(false), [hash]);
@@ -97,7 +95,7 @@ export function Header({ hash }: { hash: string }) {
             </div>
             {/* Telefonda pastki footer yo'q (egasi, 2026-11-27: "mobil ilovalarda footer menyu ko'rmaganman") — havolalar shu yerda */}
             <nav className="dlegal" aria-label={L('Pastki havolalar')}>
-              <a href="#/partners">{L('Hamkorlik')}</a><a href={toolsHref(getLang())}>{L('Bepul vositalar')}</a><a href={legalHref('terms', getLang())}>{L('Foydalanish shartlari')}</a><a href={legalHref('privacy', getLang())}>{L('Maxfiylik siyosati')}</a>
+              <a href={toolsHref(getLang())}>{L('Bepul vositalar')}</a><a href={legalHref('terms', getLang())}>{L('Foydalanish shartlari')}</a><a href={legalHref('privacy', getLang())}>{L('Maxfiylik siyosati')}</a>
             </nav>
           </aside>
         </>

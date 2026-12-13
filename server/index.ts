@@ -63,7 +63,7 @@ import { leagueView } from './league';
 import { assessmentUsage, hasLangAccess, refundAssessment, requirePaidAi, useAssessment } from './entitle';
 import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, tgApi, tgUpload, verifyInitData, verifyWidget, webhookSecret } from './telegram';
 import { checkMember, CHANNEL, handleBot, type BotDeps } from './botFlow';
-import { createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, listTelegramGroups, reconcileTelegramGroupRewards, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
+import { createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, listTelegramGroups, reconcileTelegramGroupRewards, telegramReferralCampaign, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
 import { publicPacks } from './packs';
 import { ensureTasteTable, tasteView, tasteVoiceLeft } from './taste';
 import { ensurePayNotifyTable, notifyPayment, type PayEvent } from './payNotify';
@@ -613,7 +613,13 @@ const httpServer = createServer(async (req, res) => {
     // ---- Referal: taklif kodi va statistika ----
     if (req.method === 'GET' && url.pathname === '/api/referral') {
       const p = byToken(db, String(req.headers['x-token'] ?? ''));
-      return send(res, 200, { ...refStats(db, p.id), bot: botUsername });
+      const campaign = telegramReferralCampaign(db, p.id);
+      let groupInviteUrl: string | null = null;
+      const tgId = Number((db.prepare('SELECT tg_id FROM players WHERE id=?').get(p.id) as { tg_id: number | null }).tg_id ?? 0);
+      if (campaign && bot && tgId) {
+        try { groupInviteUrl = await createGroupInvite(db, (m, body) => tgApi(bot.token, m, body), tgId); } catch { /* guruh bot huquqlari berilmaguncha oddiy Sellzen havolasi ishlayveradi */ }
+      }
+      return send(res, 200, { ...refStats(db, p.id), campaign, groupInviteUrl, bot: botUsername });
     }
     // Qisqa havola: sellzen.uz/ilova → «Ilovani o'rnatish» sahifasi (bot, kanal, reklama). Faqat `src` belgisi saqlanadi (qaysi joydan kelgani).
     if ((req.method === 'GET' || req.method === 'HEAD') && /^\/ilova\/?$/.test(url.pathname)) {
@@ -1013,7 +1019,8 @@ const httpServer = createServer(async (req, res) => {
       const tk = String(req.headers['x-token'] ?? '');
       const out = submitXp(db, tk, b.events, Date.now(), knownContent(db));
       maybeRewardReferral(db, byToken(db, tk).id); // taklif qilingan o'quvchi birinchi darsni bajargan bo'lsa — ikkalasiga XP
-      return send(res, 200, out);
+      const serverXp = (db.prepare('SELECT xp FROM players WHERE id = ?').get(byToken(db, tk).id) as { xp: number }).xp;
+      return send(res, 200, { ...out, xp: serverXp });
     }
     if (url.pathname === '/api/progress') {
       const token = String(req.headers['x-token'] ?? '');

@@ -83,6 +83,16 @@ export function listTelegramGroups(db: DatabaseSync) {
     FROM telegram_groups g ORDER BY g.chat_ref`).all() as any[]).map((r) => ({ ...rowConfig(r), members: r.members, qualified: r.qualified }));
 }
 
+export function telegramReferralCampaign(db: DatabaseSync, playerId: number): { qualified: number; holdDays: number; tiers: { members: number; days: number }[]; chatRef: string; channelRef: string } | null {
+  const player = db.prepare('SELECT tg_id FROM players WHERE id=?').get(playerId) as { tg_id: number | null } | undefined;
+  if (!player?.tg_id) return null;
+  const raw = db.prepare('SELECT * FROM telegram_groups WHERE enabled=1 AND reward_enabled=1 ORDER BY chat_ref LIMIT 1').get() as any;
+  if (!raw) return null;
+  const cfg = rowConfig(raw);
+  const qualified = Number((db.prepare('SELECT COUNT(*) AS n FROM telegram_group_members WHERE chat_ref=? AND inviter_tg_id=? AND qualified_at IS NOT NULL').get(cfg.chatRef, player.tg_id) as { n: number }).n);
+  return { qualified, holdDays: cfg.holdDays, tiers: cfg.tiers, chatRef: cfg.chatRef, channelRef: cfg.channelRef };
+}
+
 export function updateTelegramGroup(db: DatabaseSync, patch: Record<string, unknown>, now = Date.now()): TelegramGroupConfig {
   const ref = normalizeChat(patch.chatRef ?? DEFAULT_GROUP);
   if (!/^@[A-Za-z][A-Za-z0-9_]{3,31}$/.test(ref) && !/^-100\d{5,20}$/.test(ref)) throw new ApiError(400, 'Guruh username yoki Telegram chat ID noto‘g‘ri');
@@ -232,11 +242,14 @@ export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: 
         if (!was && active) {
           const invite = String(memberUpdate.invite_link?.invite_link ?? '');
           const owner = invite ? db.prepare('SELECT inviter_tg_id FROM telegram_group_invite_links WHERE chat_ref=? AND invite_link=?').get(cfg.chatRef, invite) as { inviter_tg_id: number } | undefined : undefined;
+          const siteReferrer = db.prepare(`SELECT host.tg_id AS inviter_tg_id FROM players invited JOIN players host ON host.id=invited.referred_by
+            WHERE invited.tg_id=? AND host.tg_id IS NOT NULL`).get(userId) as { inviter_tg_id: number } | undefined;
+          const inviterTgId = owner?.inviter_tg_id ?? siteReferrer?.inviter_tg_id ?? null;
           db.prepare(`INSERT INTO telegram_group_members(chat_ref,user_tg_id,joined_at,left_at,inviter_tg_id,invite_link,qualified_at)
             VALUES(?,?,?,NULL,?,?,NULL) ON CONFLICT(chat_ref,user_tg_id) DO UPDATE SET joined_at=excluded.joined_at,left_at=NULL,
             inviter_tg_id=COALESCE(telegram_group_members.inviter_tg_id,excluded.inviter_tg_id),
             invite_link=COALESCE(telegram_group_members.invite_link,excluded.invite_link)`)
-            .run(cfg.chatRef, userId, now, owner?.inviter_tg_id ?? null, invite || null);
+            .run(cfg.chatRef, userId, now, inviterTgId, invite || null);
           if (cfg.requireSubscription && cfg.enabled) {
             await api('restrictChatMember', { chat_id: memberUpdate.chat.id, user_id: userId, permissions: NO_PERMISSIONS }).catch((e) => console.warn('[telegram-group] restrict member failed:', (e as Error).message));
             const joined = await isChannelMember(api, cfg.channelRef, userId, now);
@@ -309,7 +322,14 @@ export async function reconcileTelegramGroupRewards(db: DatabaseSync, api: (meth
   const groups = db.prepare('SELECT * FROM telegram_groups WHERE enabled=1 AND reward_enabled=1').all() as any[];
   let issued = 0;
   for (const raw of groups) {
-    const cfg = rowConfig(raw), eligible = db.prepare(`SELECT m.user_tg_id, m.inviter_tg_id, m.joined_at, p.id AS player_id
+    const cfg = rowConfig(raw);
+    db.prepare(`UPDATE telegram_group_members AS m SET inviter_tg_id=(
+      SELECT host.tg_id FROM players invited JOIN players host ON host.id=invited.referred_by
+      WHERE invited.tg_id=m.user_tg_id AND host.tg_id IS NOT NULL LIMIT 1)
+      WHERE m.chat_ref=? AND m.inviter_tg_id IS NULL AND EXISTS(
+        SELECT 1 FROM players invited JOIN players host ON host.id=invited.referred_by
+        WHERE invited.tg_id=m.user_tg_id AND host.tg_id IS NOT NULL)`).run(cfg.chatRef);
+    const eligible = db.prepare(`SELECT m.user_tg_id, m.inviter_tg_id, m.joined_at, p.id AS player_id
       FROM telegram_group_members m JOIN players p ON p.tg_id=m.user_tg_id
       JOIN xp_events x ON x.player_id=p.id AND x.accepted>0 AND x.source IN ('lesson','placement')
       WHERE m.chat_ref=? AND m.left_at IS NULL AND m.qualified_at IS NULL AND m.inviter_tg_id IS NOT NULL AND m.joined_at<=?
@@ -328,12 +348,14 @@ export async function reconcileTelegramGroupRewards(db: DatabaseSync, api: (meth
       if (!inviter) continue;
       const count = Number((db.prepare('SELECT COUNT(*) AS n FROM telegram_group_members WHERE chat_ref=? AND inviter_tg_id=? AND qualified_at IS NOT NULL').get(cfg.chatRef, item.inviter_tg_id) as { n: number }).n);
       const tier = [...cfg.tiers].reverse().find((t) => count >= t.members); if (!tier) continue;
-      const awarded = Number((db.prepare('SELECT COALESCE(MAX(days_total),0) AS n FROM telegram_group_rewards WHERE chat_ref=? AND inviter_tg_id=?').get(cfg.chatRef, item.inviter_tg_id) as { n: number }).n);
-      const delta = tier.days - awarded; if (delta <= 0) continue;
       db.exec('BEGIN IMMEDIATE');
       try {
-        const changes = Number(db.prepare('INSERT OR IGNORE INTO telegram_group_rewards(chat_ref,inviter_tg_id,members,days_total,at) VALUES(?,?,?,?,?)').run(cfg.chatRef, item.inviter_tg_id, tier.members, tier.days, now).changes);
-        if (changes) { for (const track of tracksOf('general')) extend(db, inviter.id, track, delta, now); issued += delta; }
+        const awarded = Number((db.prepare('SELECT COALESCE(MAX(days_total),0) AS n FROM telegram_group_rewards WHERE chat_ref=? AND inviter_tg_id=?').get(cfg.chatRef, item.inviter_tg_id) as { n: number }).n);
+        const delta = tier.days - awarded;
+        db.prepare(`INSERT INTO telegram_group_rewards(chat_ref,inviter_tg_id,members,days_total,at) VALUES(?,?,?,?,?)
+          ON CONFLICT(chat_ref,inviter_tg_id,members) DO UPDATE SET days_total=excluded.days_total,at=excluded.at`)
+          .run(cfg.chatRef, item.inviter_tg_id, tier.members, tier.days, now);
+        if (delta > 0) { for (const track of tracksOf('general')) extend(db, inviter.id, track, delta, now); issued += delta; }
         db.exec('COMMIT');
       } catch (e) { db.exec('ROLLBACK'); throw e; }
     }

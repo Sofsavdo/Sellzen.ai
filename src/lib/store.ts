@@ -104,6 +104,12 @@ export function addXp(amount: number, source?: string, ref?: string): void {
   r.unlocked.forEach((a) => { pushToast(L('Yutuq: {0}', [a.title]), 'ach'); if (!r.levelUp) { sfx('ach'); confetti(50); } });
 }
 
+/** XP ballining yagona balansi serverdan keladi; server limit qo‘llaganidan keyin lokal ko‘rinishni tekislaydi. */
+export function syncServerXp(xp: number): void {
+  if (!Number.isFinite(xp) || xp < 0 || Math.floor(xp) === state.xp) return;
+  commit({ ...state, xp: Math.floor(xp) });
+}
+
 /** Boss g'alabasi: hisoblagich (yutuqlar uchun) va XP bitta amalda — yutuq tekshiruvi yangi qiymatni ko'radi. */
 export function addBossWin(xp: number, ref?: string): void {
   commit({ ...state, bossWins: (state.bossWins ?? 0) + 1 });
