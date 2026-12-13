@@ -388,4 +388,18 @@ for (const lang of ['ko', 'de', 'ru', 'tr'] as const) {
     }
   }
 }
+
+// Yozma javob: turkcha harflarsiz (ş ç ğ ı ö ü) yozuv va ruscha ayol/erkak shakli qabul qilinadi; boshqa tillarga ta'sir qilmaydi.
+{
+  const w = (id: string, accept: string[]): Exercise => ({ kind: 'write', id, promptUz: '', accept });
+  assert.equal(grade(w('ru.u35l1.w1', ['Я не согла́сен.']), { text: 'Я не согласна' }), true, 'ru: ayol shakli');
+  assert.equal(grade(w('ru.x.w1', ['Я была дома.']), { text: 'я был дома' }), true, 'ru: erkak shakli');
+  assert.equal(grade(w('ru.x.w1', ['Я учился в Ташкенте.']), { text: 'Я училась в Ташкенте' }), true, 'ru: -лся/-лась');
+  assert.equal(grade(w('ru.x.w1', ['Он был дома.']), { text: 'Он была дома' }), false, 'ru: "я" siz gapda jins almashmaydi');
+  assert.equal(grade(w('tr.x.w1', ['Güzel bir şehir.']), { text: 'Guzel bir sehir' }), true, 'tr: harflarsiz yozuv');
+  assert.equal(grade(w('tr.x.w1', ['Kız çok akıllı.']), { text: 'kiz cok akilli' }), true, 'tr: ı → i');
+  assert.equal(grade(w('tr.x.w1', ['Kız']), { text: 'Kuz' }), false, 'tr: boshqa harf baribir xato');
+  assert.equal(grade(w('de.x.w1', ['Das ist schön.']), { text: 'Das ist schon' }), false, 'de: ö o\'rniga o qabul qilinmaydi');
+  assert.equal(grade({ kind: 'type', cardId: 'tr.u1l1.c1', promptUz: '', answer: 'teşekkürler' }, { text: 'tesekkurler' }), true, 'tr: type');
+}
 console.log('session.test (gap tuzish bo‘laklari, ko/de/ru/tr): OK');

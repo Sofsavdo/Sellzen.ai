@@ -60,9 +60,6 @@ export default function Pricing() {
       </div>
 
       {!ready ? <div className="card skel" role="status" aria-label={L('Yuklanmoqda…')} style={{ minHeight: 900 }} /> : <>
-      <PassOffer />
-      {live && <PackOffer packs={cfg?.packs ?? []} />}
-      <PromoRedeem />
       {disc && live && <div className="card promo-disc" role="status"><Sparkles size={18} aria-hidden="true" /> <span><b>{L('{0}% chegirma faol', [disc.percent])}</b> · {L('Istalgan tarifni arzonroq to‘lang — qolgan vaqt: {0}', [leftText(disc.until)])}</span></div>}
       <div className="plans5">
         {(['free', ...PLANS_ON_SALE.map((x) => x.id)] as ('free' | PlanId)[]).map((id) => {
@@ -97,6 +94,10 @@ export default function Pricing() {
         })}
       </div>
       <p className="muted p5-note">{L('Yuqori tarifda pastdagilarning hammasi bor. Rangli qiymat — oldingi tarifga nisbatan qo‘shimcha.')}</p>
+      {/* Oylik tariflar birinchi; qisqa muddatli ruxsat, paketlar va promo-kod — ulardan keyin (audit, 2026-12-13) */}
+      <PassOffer />
+      {live && <PackOffer packs={cfg?.packs ?? []} />}
+      <PromoRedeem />
 
       <div className="card">
         <p className="row" style={{ margin: '0 0 10px', gap: 8, alignItems: 'center' }}><MessageCircle size={16} aria-hidden="true" /> <span>{L('To‘lov bo‘yicha savol yoki muammo bormi?')}</span> <a className="btn" href="#/support">{L('Adminga yozish')}</a></p>

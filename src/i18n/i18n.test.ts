@@ -13,6 +13,7 @@ assert.equal(t('nav.exam'), 'Mock');
 assert.equal(L('{0} ta dars', [7]), '7 уроков');
 assert.equal(L('Yo‘q matn'), 'Yo‘q matn');
 
+
 // Ma'lumotlar: o'zbekcha maydonlar tarjima qilinadi, inglizcha misollar o'zgarmaydi
 const data = { titleUz: 'Darslar', examples: [{ en: 'I am a student.', uz: 'Darslar' }] };
 deepTranslate(data);
@@ -31,4 +32,12 @@ assert.equal(detectLang('xx', null, []), 'en');
 assert.equal(detectLang('xx', null, [], true), 'uz');
 assert.equal(LANGS.length, 6);
 assert.ok(LANGS.every((l) => LANG_NAMES[l]));
+// Ko'plik: {0:...} — songa mos shakl (ruscha one/few/many, inglizcha one/other)
+__setForTest('ru', { '{0} ta dars': '{0} {0:урок|урока|уроков}', '{0} / {1} dars': '{0} / {1} {1:урок|урока|уроков}' });
+assert.deepEqual([1, 2, 5, 11, 21, 22, 396, 1.5].map((n) => L('{0} ta dars', [n])), ['1 урок', '2 урока', '5 уроков', '11 уроков', '21 урок', '22 урока', '396 уроков', '1.5 урока']);
+assert.equal(L('{0} / {1} dars', [3, 21]), '3 / 21 урок');
+__setForTest('en', { '{0} ta dars': '{0} {0:lesson|lessons}' });
+assert.deepEqual([0, 1, 2].map((n) => L('{0} ta dars', [n])), ['0 lessons', '1 lesson', '2 lessons']);
+assert.equal(L('{0} ta dars', ['1 000']), '1 000 lessons', 'formatlangan son ham tushuniladi');
+assert.equal(L('{0} ta dars', ['x']), 'x lessons', 'son bo‘lmasa — oxirgi shakl, shablon ko‘rinmaydi');
 console.log('i18n.test: OK');

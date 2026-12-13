@@ -147,7 +147,7 @@ function testRoute(hash: string): ReactNode | null {
 
 /** Ommaviy sertifikat tekshirish: /certificate/<ID> (QR-kod) — hash yo'llaridan oldin, hisobsiz. */
 /** Bo'lim ichidagi ro'yxat sahifalari: tepada «orqaga» havolasi (yuqori menyu o'rniga) */
-const INNER = /^#\/(learn|ielts|cefr|sat|grammar|games|practice|mistakes|shadow|homework|results|tools|mocks|mocks\/cefr|mocks\/sat|mocks\/full-cefr|mocks\/full-sat|mocks\/cefr\/(writing|speaking)|certificates|pricing)$/;
+const INNER = /^#\/(learn|ielts|cefr|sat|grammar|games|practice|mistakes|shadow|homework|results|tools|mocks|mocks\/cefr|mocks\/sat|mocks\/full-cefr|mocks\/full-sat|mocks\/cefr\/(writing|speaking)|certificates)$/; // «Obuna» (pricing) — orqaga «Profil» havolasisiz: unga sarlavhadagi tugmadan ham kiriladi
 
 export default function App() {
   const certId = typeof location !== 'undefined' ? location.pathname.match(/^\/certificate\/([A-Za-z0-9-]{6,40})\/?$/)?.[1] : undefined;
@@ -163,7 +163,7 @@ function MainApp() {
   useEffect(() => onAccountChange(() => setAcc(!!getAccount())), []);
   // Har sahifada bitta h1 (ekran o'quvchilar uchun): bo'lim nomi menyudan
   const where = sectionOf(hash);
-  const section = where?.page;
+  const section = where?.exact ?? where?.page;
   // Menyu bosilganda yangi sahifa har doim tepadan boshlansin
   // Sahifa almashganda tepaga (o'quv xaritasi o'zi hozirgi dars joyini ochadi)
   useLayoutEffect(() => { if (hash !== '#/learn') window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); }, [hash]);

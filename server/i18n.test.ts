@@ -18,7 +18,7 @@ const fakeAi = (map: (s: string) => string) => async (_u: string, init?: { body?
 const RU: Record<string, string> = { Darslar: 'Уроки (ИИ)', '{0} ta dars': '{0} уроков', Topilmadi: 'Не найдено', 'Mashq qiling': 'Тренируйтесь' };
 const r = await translateMissing(db, cfg, 'ru', { call: { fetchImpl: fakeAi((s) => RU[s]!) as never } });
 assert.deepEqual({ ...r, batches: undefined }, { added: 4, remaining: 0, rejected: 0, batches: undefined });
-assert.equal(dictFor(db, 'ru').dict['{0} ta dars'], '{0} уроков');
+assert.equal(dictFor(db, 'ru').dict['{0} ta dars'], '{0} {0:урок|урока|уроков}'); // repodagi qo'lda tarjima (ko'plik shakllari bilan) ustun
 
 // Sifat darvozasi: kirilldagi o'zbekcha va lotinda qolgan o'zbekcha bazaga yozilmaydi
 assert.equal(await translateBatch(db, cfg, 'ky', ['Mashq qiling'], { fetchImpl: fakeAi(() => 'Машқ қилинг') as never }), 0);
@@ -38,6 +38,7 @@ assert.equal(listTranslations(db, 'ru', 'уро')[0]!.by, 'human');
 // Server xabarlari: aniq va shablon orqali
 assert.equal(trServer(db, 'ru', 'Topilmadi'), 'Не найдено');
 assert.equal(trServer(db, 'ru', '5 ta dars'), '5 уроков');
+assert.equal(trServer(db, 'ru', '21 ta dars'), '21 урок');
 assert.equal(trServer(db, 'uz', 'Topilmadi'), 'Topilmadi');
 assert.equal(trServer(db, undefined, 'Topilmadi'), 'Topilmadi');
 // Lug'at versiyasi o'zgarishda yangilanadi

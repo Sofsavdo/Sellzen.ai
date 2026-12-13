@@ -21,3 +21,18 @@ export function formatMoney(locale: string, amountMinor: number, currency: strin
 }
 /** Local calendar day key (YYYY-MM-DD) in an IANA time zone — used for daily limits and streaks. */
 export const dayKeyIn = (ts: number, timeZone: string): string => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(ts);
+
+const PLURAL_ORDER: Intl.LDMLPluralRule[] = ['zero', 'one', 'two', 'few', 'many'];
+/** Tarjimadagi {0:урок|урока|уроков} shakllaridan n ga mosini tanlaydi: shakllar tilning one/few/many... tartibida, ortiqchasi — other. */
+export function pluralPick(locale: string, n: number, forms: string[]): string {
+  let cats: Intl.LDMLPluralRule[] = []; let cat: Intl.LDMLPluralRule = 'other';
+  try { const pr = new Intl.PluralRules(locale); const all = pr.resolvedOptions().pluralCategories as Intl.LDMLPluralRule[]; cats = PLURAL_ORDER.filter((c) => all.includes(c)); cat = pr.select(n); } catch { /* Intl yo'q */ }
+  const i = cat === 'other' ? (forms.length > cats.length ? cats.length : Math.min(1, forms.length - 1)) : cats.indexOf(cat);
+  return forms[i] ?? forms[forms.length - 1]!;
+}
+/** {k:shakl1|shakl2|...} o'rinlarini to'ldiradi (son vars[k] dan; formatlangan "1 000" ham tushuniladi, son bo'lmasa — oxirgi shakl). */
+export const fillPlurals = (locale: string, s: string, get: (k: string) => unknown): string => s.replace(/\{(\w+):([^{}]+)\}/g, (_m, k: string, f: string) => {
+  const v = get(k); const forms = f.split('|');
+  const n = Number(String(v ?? '').replace(/[\s\u00a0\u202f,]/g, ''));
+  return v !== null && v !== undefined && v !== '' && Number.isFinite(n) ? pluralPick(locale, n, forms) : forms[forms.length - 1]!;
+});

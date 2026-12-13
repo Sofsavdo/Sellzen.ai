@@ -167,6 +167,8 @@ a.tile:hover .go { transform: rotate(0) scale(1.06); }
 .tabbar a { flex-direction: column; gap: 2px; height: 54px; min-width: 58px; padding: 0 8px; justify-content: center; border-radius: 22px; color: rgba(255,255,255,.72); font-size: 10.5px; font-weight: 700; line-height: 1.1; z-index: 0; }
 .tabbar a span { display: block; max-width: 72px; overflow: hidden; text-overflow: ellipsis; }
 .tabbar a.active { background: var(--peach); color: #14162b; padding: 0 8px; }
+/* 6 ta yorliq (Tillar qo'shildi): tor telefonda panel ekran kengligida, yorliqlar teng bo'linadi */
+@media (max-width: 460px) { .tabbar { left: 10px; right: 10px; transform: none; max-width: none; } .tabbar a, .tabbar a.active { min-width: 0; flex: 1 1 0; padding: 0 3px; } .tabbar a span { max-width: 100%; } }
 .tabbar a.active span { display: block; }
 .tabbar a.active::before { display: none; }
 .tabbar a.active svg { transform: none; }
@@ -263,6 +265,14 @@ svg.brandmark.talking { animation: bm-pulse 1.4s ease-in-out infinite; }
 .course.tall { grid-row: span 2; min-height: 350px; }
 .course.wide { grid-column: span 2; }
 @media (min-width: 820px) { .courses { grid-template-columns: repeat(4, 1fr); } .course.wide { grid-column: span 2; } }
+/* Ingliz tili kartasi: darajalar (bo'sh joy to'ladi); boshqa tillar kartasi — bayroqli havolalar */
+.course .lv-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; max-width: 70%; }
+.course .lv-chips i { font-style: normal; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 99px; background: rgba(255,255,255,.22); }
+.course.lang-course:hover { transform: none; box-shadow: none; }
+.lc-flags { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 8px; margin-top: auto; padding-top: 8px; }
+.lc-flags a { display: grid; justify-items: center; gap: 6px; padding: 10px 4px 8px; border-radius: 14px; background: rgba(255,255,255,.6); color: #14162b; text-decoration: none; transition: transform .18s; }
+.lc-flags a:hover, .lc-flags a:focus-visible { transform: translateY(-2px); background: rgba(255,255,255,.85); }
+.lc-flags b { font-size: 12.5px; line-height: 1.2; }
 @media (max-width: 400px) { .course { padding: 16px; min-height: 150px; } .course h3 { font-size: 17px; } .course .illo { width: 84px; height: 84px; } .course.tall { min-height: 314px; } }
 
 /* ---------- Bosh sahifa: qaytgan o'quvchi ---------- */
@@ -563,8 +573,9 @@ html, body { overflow-x: clip; }
   .app-header.guest .lang-pick.compact .lang-btn { height: 38px; padding: 0 10px; }
   .app-header.guest .lang-pick.compact .lang-menu { left: auto; right: 0; }
   .app-header.guest .header-right { margin-left: 0; }
-  .app-header.guest .header-right .stats { display: none; }
+  .app-header.guest .header-right .stats, .app-header.guest .header-right .guest-cta { display: none; }
 }
+.drawer .guest-cta { width: 100%; justify-content: center; margin: 4px 0 10px; }
 /* Juda tor ekran (320–360 px): logotip yozuvi va tanlagich ixchamlashadi — menyu tugmasi ekrandan chiqib ketmasin */
 @media (max-width: 379px) {
   .app-header.guest .container { gap: 8px; }

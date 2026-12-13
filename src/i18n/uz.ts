@@ -13,6 +13,7 @@ export const uz = {
   'nav.league': 'Reyting',
   'nav.duel': 'Duel',
   'nav.profile': 'Profil',
+  'nav.langs': 'Tillar',
   'nav.tools': 'Band kalkulyatori',
   'nav.practice': 'Gap tuzish',
   'nav.homework': 'Uyga vazifa',

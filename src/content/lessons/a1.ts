@@ -41,7 +41,7 @@ export const A1_U1: Unit = {
         ch('You ___ my teacher.', ['am', 'is', 'are'], 2, 'You bilan har doim are ishlatiladi — birlikda ham, ko‘plikda ham.'),
         ch('It ___ a nice day.', ['am', 'is', 'are'], 1, 'It bilan is.'),
         ch('Choose the correct short form: “I am” = ___', ['I’m', 'Im’', 'I’s'], 0, 'I am → I’m.'),
-        gap('Dilnoza and Aziza ___ sisters.', ['are', '’re', "'re"], 'Ikki odam — ko‘plik, shuning uchun are.'),
+        gap('Dilnoza and Aziza ___ sisters.', ['are'], 'Ikki odam — ko‘plik, shuning uchun are.'),
         gap('I ___ 18 years old.', ['am', '’m', "'m"], 'I bilan am. Yosh aytilganda ham “to be” ishlatiladi.'),
         ord(['is', 'Sardor', 'name', 'His'], 'His name is Sardor', 'His name (uning ismi) + is + ism.'),
       ],

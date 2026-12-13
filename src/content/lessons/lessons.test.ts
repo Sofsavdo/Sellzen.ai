@@ -178,4 +178,10 @@ console.log(`lessons.test: IELTS ${IELTS_UNITS.length} units, ${IELTS_LESSONS.le
     assert.ok(f < 0.5, `${lv}: to'g'ri javob ekranda birinchi ${Math.round(f * 100)}%`);
   }
 }
+// B1–C2: gap topshirig'ining qavsdagi ko'rsatmasi javobning o'zi bo'lmasin (aks holda mashq ko'chirishga aylanadi). Ko'rsatma — bosh harf (w…) yoki asos so'z (stay → staying).
+{
+  const leak = ALL_LESSONS.filter((x) => /^(b1|b2|c1|c2)-/.test(x.lesson.id)).flatMap((x) => [...x.lesson.practice, ...x.lesson.check].map((it) => ({ id: x.lesson.id, it })))
+    .filter(({ it }) => it.kind === 'gap' && (() => { const m = it.prompt.match(/\(([^()]*)\)\s*$/); return !!m && it.accept.some((a) => a.trim().toLowerCase() === m[1]!.trim().toLowerCase()); })());
+  assert.equal(leak.length, 0, `javob qavsda ko'rinib turibdi: ${leak.slice(0, 3).map((l) => l.id + ' ' + (l.it.kind === 'gap' ? l.it.prompt : '')).join(' | ')}`);
+}
 console.log(`lessons.test: OK (${UNITS.length} units, ${ALL_LESSONS.length} lessons, ${ALL_LESSONS.reduce((s, x) => s + x.lesson.practice.length + x.lesson.check.length, 0)} items)`);
