@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { WebSocket, WebSocketServer } from 'ws';
 import { attachLive, ensureLiveTable, liveConfigFromEnv } from './live';
-import { agentConfigFromEnv, agentEngine, agentLanguage, AGENT_BREVITY, AGENT_MODEL, AGENT_NAME, TURN_GAP_MS, resolveAgent, signedUrl, type AgentConfig } from './liveAgent';
+import { agentConfigFromEnv, agentEngine, agentLanguage, AGENT_BREVITY, AGENT_MODEL, AGENT_NAME, TURN_GAP_MS, cleanAgentResponse, resolveAgent, signedUrl, type AgentConfig } from './liveAgent';
 
 // Sozlama: agent ID va kalit bo'lsa yoqiq; LIVE_ENGINE=gemini — eski yo'l; kalit ELEVENLABS_API_KEY'dan ham olinadi
 assert.equal(agentConfigFromEnv({}), null);
@@ -14,6 +14,8 @@ assert.equal(agentConfigFromEnv({ ELEVENLABS_AGENT_ID: 'agent_x', ELEVENLABS_API
 assert.equal(agentConfigFromEnv({ ELEVENLABS_AGENT_ID: 'agent_x', ELEVENLABS_API_KEY: 'sk', LIVE_ENGINE: 'gemini' }), null, 'LIVE_ENGINE=gemini — eski yo‘l');
 assert.equal(agentConfigFromEnv({ ELEVENLABS_AGENT_ID: 'agent_x', ELEVENLABS_API_KEY: 'sk', LIVE_AGENT_FALLBACK: '0' })!.fallback, false);
 assert.equal(agentConfigFromEnv({ ELEVENLABS_API_KEY: 'sk', LIVE_ENGINE: 'elevenlabs' })!.agentId, '', 'ID’siz ham yoqiladi — agent o‘zi topiladi/yaratiladi');
+assert.equal(cleanAgentResponse('<Dilzoda>Salom, qalaysiz?</Dilzoda>'), 'Salom, qalaysiz?');
+assert.equal(cleanAgentResponse('<speaker_id_0>Hello!</speaker_id_0>'), 'Hello!');
 assert.equal(agentLanguage('ru'), 'ru'); assert.equal(agentLanguage('tg'), 'tg'); assert.equal(agentLanguage('en'), 'uz', 'ingliz interfeysi — o‘zbekcha (standart)');
 
 // Soxta ElevenLabs: imzolangan manzil (HTTP) + agent WebSocket'i
@@ -26,7 +28,7 @@ const elHttp = createServer((q, s) => {
   signedKeys.push(String(q.headers['xi-api-key'] ?? ''));
   const u = new URL(q.url ?? '/', 'http://x');
   const json = (o: unknown, code = 200) => { s.statusCode = code; s.setHeader('content-type', 'application/json'); s.end(JSON.stringify(o)); };
-  if (u.pathname === '/v2/voices') { json({ voices: [{ voice_id: 'female_default', name: 'Female tutor', labels: { gender: 'female' } }] }); return; }
+  if (u.pathname === '/v2/voices') { const gender = u.searchParams.get('gender'); json({ voices: [{ voice_id: `${gender}_default`, name: `${gender} tutor`, labels: { gender } }] }); return; }
   if (q.method === 'POST' && u.pathname === '/v1/convai/agents/create') {
     let b = ''; q.on('data', (c) => { b += c; }); q.on('end', () => {
       const body = JSON.parse(b); created.push(body);
@@ -40,7 +42,7 @@ const elHttp = createServer((q, s) => {
   }
   if (u.pathname === '/v1/convai/agents') { json({ agents: [...known].filter((a) => a !== 'agent_test').map((a) => ({ agent_id: a, name: AGENT_NAME })), has_more: false }); return; }
   const m = /^\/v1\/convai\/agents\/([^/]+)$/.exec(u.pathname);
-  if (m) { if (known.has(m[1]!)) json({ agent_id: m[1], conversation_config: { turn: { turn_timeout: 10, soft_timeout_config: { timeout_seconds: 1.5, message: 'Hmm...' } } }, platform_settings: { overrides: { conversation_config_override: { agent: { first_message: true } } } } }); else json({ detail: { code: 'document_not_found' } }, 404); return; }
+  if (m) { if (known.has(m[1]!)) json({ agent_id: m[1], conversation_config: { turn: { turn_timeout: 10, soft_timeout_config: { timeout_seconds: 1.5, message: 'Hmm...' } }, tts: { voice_id: 'male_default', supported_voices: [{ label: 'Dilzoda' }] } }, platform_settings: { overrides: { conversation_config_override: { agent: { first_message: true } } } } }); else json({ detail: { code: 'document_not_found' } }, 404); return; }
   if (u.pathname === '/v1/convai/conversation/get-signed-url') {
     const id = u.searchParams.get('agent_id') ?? '';
     if (!known.has(id)) { json({ detail: { code: 'document_not_found' } }, 404); return; }
@@ -160,10 +162,12 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   await wait(30);
   assert.equal(ended.length, 1); assert.equal(ended[0]!.model, AGENT_MODEL); assert.equal(ended[0]!.pid, 7);
   assert.ok(logs.some((l) => l.includes('conv_1')), 'jurnalda suhbat raqami');
-  assert.ok(logs.some((l) => l.includes('ayol ovozi topildi')), 'ayol ovozi startupda accountdan topiladi');
+  assert.ok(logs.some((l) => l.includes('female ovozi topildi')), 'ayol ovozi startupda accountdan topiladi');
   assert.equal(agentPatch.conversation_config.turn.turn_timeout, 10, 'existing agent config preserved');
   assert.equal(agentPatch.conversation_config.turn.soft_timeout_config.timeout_seconds, -1, 'existing agent filler disabled');
   assert.equal(agentPatch.platform_settings.overrides.conversation_config_override.turn.soft_timeout_config.timeout_seconds, true, 'existing agent permits runtime soft-timeout setting');
+  assert.equal(agentPatch.conversation_config.tts.voice_id, 'male_default', 'existing agent default voice preserved');
+  assert.equal(agentPatch.conversation_config.tts.supported_voices, undefined, 'label that leaked into transcript is removed from existing agent');
 }
 
 // 2) O'quvchi ustozni to'xtatadi (barge): mijozga `interrupted`, shu javobning qolgan ovozi tashlanadi
