@@ -454,13 +454,11 @@
  "A shahri B shahriga qaraganda uch barobar ko‘p chiqindi chiqargan.": "Город A произвёл в три раза больше отходов, чем город B.",
  "A … is a + ot + which + fe’l.": "A … is a + существительное + which + глагол.",
  "A1 dan C2 gacha": "От A1 до C2",
- "A1 dan C2 gacha darslar xaritasi": "Карта уроков от A1 до C2",
  "A1 daraja tayyorligi": "Готовность к уровню A1",
  "A1 darajasiga tayyorsiz!": "Вы готовы к уровню A1!",
  "A1 tugadi — barakalla!": "A1 пройден — молодец!",
  "A1 — boshlang‘ich daraja: tanishuv, sanash, do‘kon, yo‘l va ish joyidagi eng zarur gaplar. Rasmiy imtihon (EPS-TOPIK) uchun keyingi bosqichlar ham kerak bo‘ladi.": "A1 — начальный уровень: знакомство, счёт, магазин, дорога и самые нужные фразы на работе. Для официального экзамена (EPS-TOPIK) понадобятся и следующие уровни.",
  "A1–A2 da 4–6 oddiy gap yetarli: kim, qancha vaqt, nima qilasiz, nega yoqadi.": "На A1–A2 достаточно 4–6 простых предложений: кто, как долго, что делаете, почему нравится.",
- "Interfeys 6 tilda. AI ustoz ingliz tilini interfeys tilingizda o‘rgatadi. Nemis, koreys, rus va turk tillarida tayyor darslar hamda speaking/writing mashqlari bor.": "Интерфейс на 6 языках. ИИ-репетитор обучает английскому на языке интерфейса. Для немецкого, корейского, русского и турецкого доступны готовые уроки и практика говорения и письма.",
  "A2 daraja tayyorligi": "Готовность к уровню A2",
  "A2 darajasiga tayyorsiz!": "Вы готовы к уровню A2!",
  "A2 darajasini ochish uchun {0} ta do‘stingizni taklif qiling yoki oyiga {1} so‘m to‘lang.": "Чтобы открыть уровень A2, пригласите {0} {0:друга|друзей|друзей} или платите {1} сум в месяц.",
@@ -17176,5 +17174,7 @@
  "callbackUrl 8–300 belgi": "callbackUrl должен содержать 8–300 символов",
  "callbackUrl xavfsiz HTTPS manzili bo‘lsin": "callbackUrl должен быть безопасным HTTPS-адресом",
  "🏆 Sellzen haftalik til bellashuvi {0} Javobni tanlang — natija va reyting shu xabarda yangilanadi. Har bir ishtirokchi bir marta javob bera oladi.": "🏆 Еженедельная языковая викторина Sellzen {0} Выберите ответ — результаты и рейтинг будут обновляться в этом сообщении. Каждый участник может ответить один раз.",
- "🏆 Sellzen haftalik til bellashuvi {0} ✅ To‘g‘ri javoblar: {1} · Ishtirokchilar: {2} Reyting: {3}": "🏆 Еженедельная языковая викторина Sellzen {0} ✅ Правильные ответы: {1} · Участники: {2} Рейтинг: {3}"
+ "🏆 Sellzen haftalik til bellashuvi {0} ✅ To‘g‘ri javoblar: {1} · Ishtirokchilar: {2} Reyting: {3}": "🏆 Еженедельная языковая викторина Sellzen {0} ✅ Правильные ответы: {1} · Участники: {2} Рейтинг: {3}",
+ "5 ta til kursi · Ingliz tili A1–C2 · AI ustoz": "5 языковых курсов · Английский A1–C2 · ИИ-репетитор",
+ "A1–C2 darslari": "Уроки A1–C2"
 }

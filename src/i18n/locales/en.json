@@ -454,13 +454,11 @@
  "A shahri B shahriga qaraganda uch barobar ko‘p chiqindi chiqargan.": "City A produced three times as much waste as city B.",
  "A … is a + ot + which + fe’l.": "A … is a + noun + which + verb.",
  "A1 dan C2 gacha": "From A1 to C2",
- "A1 dan C2 gacha darslar xaritasi": "Map of lessons from A1 to C2",
  "A1 daraja tayyorligi": "A1 level readiness",
  "A1 darajasiga tayyorsiz!": "You're ready for level A1!",
  "A1 tugadi — barakalla!": "A1 complete — well done!",
  "A1 — boshlang‘ich daraja: tanishuv, sanash, do‘kon, yo‘l va ish joyidagi eng zarur gaplar. Rasmiy imtihon (EPS-TOPIK) uchun keyingi bosqichlar ham kerak bo‘ladi.": "A1 is the beginner level: introductions, counting, shops, directions and the most essential phrases at work. For an official exam (EPS-TOPIK) you will need the next levels too.",
  "A1–A2 da 4–6 oddiy gap yetarli: kim, qancha vaqt, nima qilasiz, nega yoqadi.": "At A1–A2, 4–6 simple sentences are enough: who, how long, what you do, why you like it.",
- "Interfeys 6 tilda. AI ustoz ingliz tilini interfeys tilingizda o‘rgatadi. Nemis, koreys, rus va turk tillarida tayyor darslar hamda speaking/writing mashqlari bor.": "Interface in 6 languages. The AI tutor teaches English in your interface language. German, Korean, Russian, and Turkish have guided lessons with speaking and writing practice.",
  "A2 daraja tayyorligi": "A2 level readiness",
  "A2 darajasiga tayyorsiz!": "You're ready for level A2!",
  "A2 darajasini ochish uchun {0} ta do‘stingizni taklif qiling yoki oyiga {1} so‘m to‘lang.": "To unlock level A2, invite {0} {0:friend|friends} or pay {1} UZS a month.",
@@ -17176,5 +17174,7 @@
  "callbackUrl 8–300 belgi": "callbackUrl must be 8–300 characters",
  "callbackUrl xavfsiz HTTPS manzili bo‘lsin": "callbackUrl must be a secure HTTPS address",
  "🏆 Sellzen haftalik til bellashuvi {0} Javobni tanlang — natija va reyting shu xabarda yangilanadi. Har bir ishtirokchi bir marta javob bera oladi.": "🏆 Sellzen weekly language challenge {0} Choose an answer — results and rankings update in this message. Each participant can answer once.",
- "🏆 Sellzen haftalik til bellashuvi {0} ✅ To‘g‘ri javoblar: {1} · Ishtirokchilar: {2} Reyting: {3}": "🏆 Sellzen weekly language challenge {0} ✅ Correct answers: {1} · Participants: {2} Leaderboard: {3}"
+ "🏆 Sellzen haftalik til bellashuvi {0} ✅ To‘g‘ri javoblar: {1} · Ishtirokchilar: {2} Reyting: {3}": "🏆 Sellzen weekly language challenge {0} ✅ Correct answers: {1} · Participants: {2} Leaderboard: {3}",
+ "5 ta til kursi · Ingliz tili A1–C2 · AI ustoz": "5 language courses · English A1–C2 · AI tutor",
+ "A1–C2 darslari": "A1–C2 lessons"
 }
