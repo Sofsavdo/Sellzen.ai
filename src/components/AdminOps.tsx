@@ -65,7 +65,7 @@ export function UsersPanel() {
     <section className="card">
       {msg && <p className="notice" role="status">{msg}</p>}
       <AdminTable rows={data?.users ?? null} total={data?.total} loading={loading} cols={cols} rowKey={(u) => u.id} csv="sellzen-users"
-        search={{ placeholder: L('Laqab bo‘yicha qidirish'), value: q, onChange: setQ }}
+        search={{ placeholder: L('Ism bo‘yicha qidirish'), value: q, onChange: setQ }}
         filters={[
           { id: 'filter', label: L('Kimlar'), value: filter, onChange: setFilter, options: [{ value: 'all', label: L('Hammasi') }, { value: 'subscribed', label: L('Obunasi faol') }, { value: 'paying', label: L('To‘lov qilgan') }, { value: 'free', label: L('Bepul') }, { value: 'new7', label: L('Yangi (7 kun)') }, { value: 'staff', label: L('Xodimlar') }] },
           { id: 'sort', label: L('Tartib'), value: sort, onChange: setSort, options: [{ value: 'new', label: L('Eng yangi') }, { value: 'active', label: L('Oxirgi faol') }, { value: 'xp', label: L('XP bo‘yicha') }, { value: 'paid', label: L('To‘lov summasi') }] },
@@ -121,7 +121,7 @@ export function PaymentsPanel() {
       <div className="a-chips" role="tablist" aria-label={L('Holat')}>{chips.map(([k, label, n]) => <button key={k} type="button" role="tab" aria-selected={group === k} className={`a-chip${group === k ? ' on' : ''}`} onClick={() => setGroup(k)}>{label}{n !== undefined && <b>{n}</b>}</button>)}</div>
       <AdminTable rows={data?.payments ?? null} total={data?.total} loading={loading} cols={cols} rowKey={(p) => p.id} csv="sellzen-payments" initialSort={{ key: 'time', dir: 'desc' }}
         rowClass={(p) => (p.claimed_at && p.status !== 'success' ? 'row-warn' : undefined)}
-        search={{ placeholder: L('Laqab bo‘yicha qidirish'), value: q, onChange: setQ }}
+        search={{ placeholder: L('Ism bo‘yicha qidirish'), value: q, onChange: setQ }}
         filters={[
           { id: 'track', label: L('Tarif'), value: track, onChange: setTrack, options: [{ value: '', label: L('Hamma tariflar') }, ...['all', 'premium', 'general', 'exam', 'grammar', 'mocks', 'voice', 'lang'].map((k) => ({ value: k, label: TRACK_UZ[k]! }))] },
           { id: 'days', label: L('Davr'), value: days, onChange: setDays, options: [{ value: '30', label: L('30 kun') }, { value: '1', label: L('Bugun') }, { value: '7', label: L('7 kun') }, { value: '90', label: L('90 kun') }, { value: '0', label: L('Hamma vaqt') }] },
@@ -146,20 +146,20 @@ export function StaffPanel() {
   const rows = (list ?? []).filter((x) => !role || x.role === role);
   return (
     <section className="card">
-      <PanelHead title={L('Rollar')} sub={L('Xodim avval saytda hisob ochadi, so‘ng rolni tanlab, laqabini yozing. Metodist — darslar, hamkor — referal, o‘qituvchi — guruhlar, operator — lidlar.')} />
+      <PanelHead title={L('Rollar')} sub={L('Xodim avval saytda hisob ochadi, so‘ng rolni tanlab, ismini kiriting. Metodist — darslar, hamkor — referal, o‘qituvchi — guruhlar, operator — lidlar.')} />
       <form className="a-form" onSubmit={(e) => { e.preventDefault(); if (nick.trim().length >= 2) void setRole(nick.trim(), true); }}>
         <label>{L('Rol')}<select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>{(['methodologist', 'creator', 'teacher', 'sales'] as const).map((r) => <option key={r} value={r}>{ROLE_UZ[r]}</option>)}</select></label>
-        <label style={{ flex: '1 1 180px' }}>{L('Laqab')}<input value={nick} onChange={(e) => setNick(e.target.value)} placeholder={L('Laqab')} /></label>
+        <label style={{ flex: '1 1 180px' }}>{L('Ism')}<input value={nick} onChange={(e) => setNick(e.target.value)} placeholder={L('Ism')} /></label>
         <button className="btn sm primary" type="submit" disabled={nick.trim().length < 2}>{L('Rol berish')}</button>
       </form>
       {msg && <p className="notice">{msg}</p>}
       <div style={{ marginTop: 12 }}>
         <AdminTable rows={list === null ? null : rows} cols={[
-          { key: 'n', label: L('Laqab'), primary: true, value: (x) => x.nickname, render: (x) => <b>{x.nickname}</b> },
+          { key: 'n', label: L('Ism'), primary: true, value: (x) => x.nickname, render: (x) => <b>{x.nickname}</b> },
           { key: 'r', label: L('Rol'), value: (x) => ROLE_UZ[x.role] ?? x.role, render: (x) => <Tone tone={x.role === 'admin' ? 'bad' : 'info'}>{ROLE_UZ[x.role] ?? x.role}</Tone> },
           { key: 'a', label: '', noCsv: true, render: (x) => (x.role !== 'admin' ? <button className="btn sm" onClick={() => void setRole(x.nickname, false)}>{L('Olib tashlash')}</button> : null) },
         ]} rowKey={(x) => x.nickname} empty={L('Hali xodim yo‘q.')}
-          search={{ placeholder: L('Laqab bo‘yicha qidirish'), text: (x) => x.nickname }}
+          search={{ placeholder: L('Ism bo‘yicha qidirish'), text: (x) => x.nickname }}
           filters={[{ id: 'role', label: L('Rol'), value: role, onChange: setRoleF, options: [{ value: '', label: L('Hamma rollar') }, ...Object.entries(ROLE_UZ).map(([k, v]) => ({ value: k, label: v }))] }]} />
       </div>
     </section>
@@ -197,7 +197,7 @@ export function LeadsPanel() {
       {msg && <p className="notice">{msg}</p>}
       <div className="a-chips" role="tablist" aria-label={L('Holat')}>{[['', L('Hammasi')] as const, ...Object.entries(LEAD_UZ)].map(([k, v]) => <button key={k} type="button" role="tab" aria-selected={status === k} className={`a-chip${status === k ? ' on' : ''}`} onClick={() => setStatus(k)}>{v} <b>{count(k)}</b></button>)}</div>
       <AdminTable rows={list === null ? null : rows} cols={cols} rowKey={(l) => l.playerId} csv="sellzen-leads" empty={L('Hali lid yo‘q.')}
-        search={{ placeholder: L('Laqab, telefon yoki izoh'), text: (l) => `${l.nickname} ${l.phone} ${l.note ?? ''}` }}
+        search={{ placeholder: L('Ism, telefon yoki izoh'), text: (l) => `${l.nickname} ${l.phone} ${l.note ?? ''}` }}
         filters={[
           { id: 'goal', label: L('Maqsad'), value: goal, onChange: setGoal, options: [{ value: '', label: L('Hamma maqsadlar') }, ...Object.entries(GOAL_UZ).map(([k, v]) => ({ value: k, label: v }))] },
           { id: 'src', label: L('Manba'), value: source, onChange: setSource, options: [{ value: '', label: L('Hammasi') }, { value: 'telegram', label: 'Telegram' }, { value: 'site', label: L('Sayt') }] },
@@ -309,9 +309,9 @@ export function OnlinePanel() {
           </div>
           {d.total === 0 && <p className="atable-empty">{L('Hozir hech kim yo‘q.')}</p>}
           {d.list.length > 0 && <AdminTable rows={d.list.filter((u) => !sec || u.section === sec)} rowKey={(u) => u.playerId} initialSort={{ key: 'on', dir: 'desc' }}
-            search={{ placeholder: L('Laqab bo‘yicha qidirish'), text: (u) => `${u.nickname} ${u.route}` }}
+            search={{ placeholder: L('Ism bo‘yicha qidirish'), text: (u) => `${u.nickname} ${u.route}` }}
             cols={[
-              { key: 'n', label: L('Laqab'), primary: true, value: (u) => u.nickname, render: (u) => <b>{u.nickname}</b> },
+              { key: 'n', label: L('Ism'), primary: true, value: (u) => u.nickname, render: (u) => <b>{u.nickname}</b> },
               { key: 's', label: L('Bo‘lim'), value: (u) => SECTION_UZ[u.section] ?? u.section, render: (u) => <>{SECTION_UZ[u.section] ?? u.section}<span className="a-sub">{u.route}</span></> },
               { key: 'r', label: L('Shu bo‘limda'), value: (u) => u.inRouteFor, render: (u) => dur(u.inRouteFor) },
               { key: 'on', label: L('Onlayn'), value: (u) => u.onlineFor, render: (u) => dur(u.onlineFor) },

@@ -58,7 +58,7 @@ export default function Studio() {
   };
 
   if (!acc) return <div><div className="card"><h2>{L('Metodist kabineti')}</h2><p>{L('Kabinetga kirish uchun hisobingizga kiring.')}</p></div><JoinForm onJoined={setAcc} /></div>;
-  if (denied) return <div className="card"><h2>{L('Metodist kabineti')}</h2><p>{L('Bu bo‘lim faqat metodist va adminlar uchun. Ruxsat olish uchun administratorga laqabingizni yuboring:')} <b>{acc.nickname}</b>.</p></div>;
+  if (denied) return <div className="card"><h2>{L('Metodist kabineti')}</h2><p>{L('Bu bo‘lim faqat metodist va adminlar uchun. Ruxsat olish uchun administratorga ismingizni yuboring:')} <b>{acc.nickname}</b>.</p></div>;
   if (!units) return <div className="card"><p className="muted"><Loader2 className="spin" size={16} />  {L('Yuklanmoqda…')}</p>{err && <p className="notice">{err}</p>}</div>;
 
   if (edit) return <LessonEditor lesson={edit} onClose={() => setEdit(null)} onSaved={async (m) => { await load(); setMsg(m); setEdit(null); }} />;

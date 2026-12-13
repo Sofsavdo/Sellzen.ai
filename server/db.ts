@@ -236,13 +236,13 @@ const NICK_RE = /^[\p{L}\p{N}_.\- ]{2,20}$/u;
 
 export function join(db: DatabaseSync, nickname: string, now = Date.now()): { token: string; nickname: string } {
   const nick = (nickname ?? '').trim().replace(/\s+/g, ' ');
-  if (!NICK_RE.test(nick)) throw new ApiError(400, 'Laqab 2–20 belgi: harf, raqam, bo‘shliq, _ . -');
+  if (!NICK_RE.test(nick)) throw new ApiError(400, 'Ism 2–20 belgi: harf, raqam, bo‘shliq, _ . -');
   let id: number;
   try {
     id = Number(db.prepare('INSERT INTO players (token, nickname, created_at, updated_at) VALUES (?, ?, ?, ?)').run(placeholder(), nick, now, now).lastInsertRowid);
   } catch (e) {
     if (!/UNIQUE/i.test(String((e as Error)?.message))) throw e; // qulf/disk xatosi "laqab band" deb ko'rsatilmasin
-    throw new ApiError(409, 'Bu laqab band');
+    throw new ApiError(409, 'Bu ism band');
   }
   return { token: newSession(db, id, now), nickname: nick };
 }

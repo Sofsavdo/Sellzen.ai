@@ -157,7 +157,7 @@ export function FinancePanel() {
       <section className="card">
         <h3 style={{ marginTop: 0 }}>{L('AI xarajat: kim qancha sarflayapti')}</h3>
         <div className="atool">
-          <label className="atool-search"><Search size={16} aria-hidden="true" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('Laqab bo‘yicha qidirish')} aria-label={L('Laqab bo‘yicha qidirish')} /></label>
+          <label className="atool-search"><Search size={16} aria-hidden="true" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('Ism bo‘yicha qidirish')} aria-label={L('Ism bo‘yicha qidirish')} /></label>
           <label className={`atool-f${plan !== 'all' ? ' on' : ''}`}><span>{L('Foydalanuvchi turi')}</span><select value={plan} onChange={(e) => setPlan(e.target.value as typeof plan)}><option value="all">{L('Hammasi')}</option><option value="free">{L('Faqat bepul (to‘lamagan)')}</option><option value="paid">{L('Faqat to‘lovchilar')}</option></select></label>
           <label className={`atool-f${feature ? ' on' : ''}`}><span>{L('Funksiya')}</span><select value={feature} onChange={(e) => setFeature(e.target.value)}><option value="">{L('Hamma funksiyalar')}</option>{(costs?.allFeatures ?? []).map((f) => <option key={f} value={f}>{featName(f)}</option>)}</select></label>
         </div>
@@ -167,7 +167,7 @@ export function FinancePanel() {
           <Kpi label={L('Bepul foydalanuvchilar xarajati (zarar)')} value={`${usd(costs.totals.freeCost)} · ${costs.totals.freeSharePct}%`} tone={costs.totals.freeCost > 0 ? 'var(--bad)' : undefined} />
         </div>}
         <AdminTable rows={costs ? costs.users : null} rowKey={(u) => `${u.playerId}:${u.nickname}`} csv="sellzen-ai-costs" initialSort={{ key: 'p', dir: 'desc' }} cols={[
-          { key: 'n', label: L('Laqab'), primary: true, value: (u) => u.nickname, render: (u) => <><b>{u.nickname}</b> <span className={`tone tone-${u.paid ? 'ok' : 'mute'}`}>{u.paid ? L('to‘lovchi') : L('bepul')}</span></> },
+          { key: 'n', label: L('Ism'), primary: true, value: (u) => u.nickname, render: (u) => <><b>{u.nickname}</b> <span className={`tone tone-${u.paid ? 'ok' : 'mute'}`}>{u.paid ? L('to‘lovchi') : L('bepul')}</span></> },
           { key: 't', label: L('Bugun'), align: 'right', value: (u) => u.today, render: (u) => usd(u.today) },
           { key: 'w', label: L('7 kun'), align: 'right', hideMobile: true, value: (u) => u.week, render: (u) => usd(u.week) },
           { key: 'm', label: L('30 kun'), align: 'right', hideMobile: true, value: (u) => u.month, render: (u) => usd(u.month) },

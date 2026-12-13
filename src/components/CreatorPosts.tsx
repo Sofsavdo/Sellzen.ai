@@ -66,7 +66,7 @@ export function CreatorPosts() {
       )}
       <section className="card">
         <h3 style={{ marginTop: 0 }}><Trophy size={18} style={{ verticalAlign: -3 }} />  {L('Hamkorlar reytingi')}</h3>
-        <label className="evidence" style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={prof?.rankOptIn ?? false} onChange={(e) => void api('/api/creator/profile', { method: 'POST', body: JSON.stringify({ rankOptIn: e.target.checked }) }).then(load).catch((x: Error) => setErr(x.message))} /> {L('Laqabim va agregat ko‘rsatkichlarim reytingda ko‘rinsin')}</label>
+        <label className="evidence" style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={prof?.rankOptIn ?? false} onChange={(e) => void api('/api/creator/profile', { method: 'POST', body: JSON.stringify({ rankOptIn: e.target.checked }) }).then(load).catch((x: Error) => setErr(x.message))} /> {L('Ismim va umumiy ko‘rsatkichlarim reytingda ko‘rinsin')}</label>
         {err && <p className="notice" role="alert">{err}</p>}
         {rk && rankLabels.map(([k, label]) => (rk[k]?.length ?? 0) > 0 && <div key={k}><h4 className="list-h">{label}</h4><ol>{rk[k]!.map((e) => <li key={e.nickname}>{e.nickname} — {e.value}</li>)}</ol></div>)}
         {rk && rankLabels.every(([k]) => (rk[k]?.length ?? 0) === 0) && <p className="muted">{L('Reytingda hozircha hech kim yo‘q (faqat ruxsat bergan hamkorlar ko‘rinadi).')}</p>}

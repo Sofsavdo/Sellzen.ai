@@ -108,7 +108,7 @@ function Results({ info }: { info: DuelInfo }) {
   return (
     <div className="card">
       <div className="table-scroll"><table className="data" style={{ width: '100%' }}>
-        <thead><tr><th>#</th><th>{L('Laqab')}</th><th>{L('Ball')}</th><th>{L('To‘g‘ri')}</th><th>{L('Vaqt')}</th></tr></thead>
+        <thead><tr><th>#</th><th>{L('Ism')}</th><th>{L('Ball')}</th><th>{L('To‘g‘ri')}</th><th>{L('Vaqt')}</th></tr></thead>
         <tbody>
           {info.players.map((p) => (
             <tr key={p.nickname} style={p.me ? { background: 'rgba(255,77,61,.12)', fontWeight: 700 } : undefined}>

@@ -25,7 +25,7 @@ export const newTurnId = (): string => `t-${Date.now().toString(36)}-${Math.rand
 /** One coach turn. The same turnId may be retried safely: the server never calls the AI provider twice for it. */
 export async function coachSay(body: { persona: PersonaId; mode: 'practice' | 'exam'; adult: boolean; level: string | null; history: { role: 'learner' | 'coach'; text: string }[]; text: string; turnId: string }, timeoutMs = 30_000): Promise<CoachReply> {
   const a = getAccount();
-  if (!a) throw new Error(L('Avval laqab tanlang'));
+  if (!a) throw new Error(L('Avval ismingizni tanlang'));
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), timeoutMs);
   try {

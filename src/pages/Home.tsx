@@ -1,8 +1,7 @@
 import { Accent, Rich } from '../components/Accent';
 import { InstallBanner } from '../components/InstallBanner';
-import { LangCard, TILES } from '../components/LangCard';
-import { Flag } from '../components/Flags';
-import { ArrowRight, BookOpenCheck, Check, Compass, Flame, Headphones, Megaphone, Plus, Send } from 'lucide-react';
+import { LangCard } from '../components/LangCard';
+import { ArrowRight, BookOpenCheck, Check, Compass, Flame, Headphones, Plus, Send } from 'lucide-react';
 import { UserAvatar } from '../components/UserAvatar';
 import { useEffect, useState } from 'react';
 import { authConfig, getAccount } from '../lib/account';
@@ -65,8 +64,8 @@ export default function Home({ preview = false }: { preview?: boolean }) {
       <section className="w-hero">
         <div>
           <div className="row"><span className="eyebrow" style={{ whiteSpace: 'nowrap', marginBottom: 0 }}>{L('General English · IELTS · CEFR · SAT')}</span></div>
-          <h1><HeroTitle text={L('Ingliz tilini [[o‘yin kabi]] o‘rganing')} /></h1>
-          <p className="lead">{L('A1–C2 darslar, bepul mock testlar va o‘zbekcha tushuntiradigan Sellzen.')}</p>
+          <h1><HeroTitle text={L('Tilni [[o‘yin kabi]] o‘rganing')} /></h1>
+          <p className="lead">{L('5 ta til kursi · Ingliz tili A1–C2 · AI ustoz')}</p>
           <div className="cta">
             {!acc ? <>
               {/* Mehmon faqat landingni ko'radi: ro'yxatdan o'tish → maqsad va reja → daraja testi (natija darhol hisobda) */}
@@ -97,18 +96,13 @@ export default function Home({ preview = false }: { preview?: boolean }) {
 
       <div className="section-title" style={{ marginTop: 26 }}><h2><Accent text={L('Nimani *o‘rganasiz?*')} /></h2></div>
       <div className="courses">
-        <a className="course c-coral tall" href="#/learn"><h3>{L('Ingliz tili')}</h3><p>{L('A1 dan C2 gacha darslar xaritasi')}</p><span className="go"><ArrowRight size={17} /></span><span className="lv-chips" aria-hidden="true">{['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((lv) => <i key={lv}>{lv}</i>)}</span><span className="tag">{L('Boshlash bepul')}</span><Illo kind="books" /></a>
+        <a className="course c-coral" href="#/learn"><h3>{L('Ingliz tili')}</h3><p>{L('A1–C2 darslari')}</p><span className="go"><ArrowRight size={17} /></span><span className="tag">{L('Boshlash bepul')}</span><Illo kind="books" /></a>
         <a className="course c-butter" href="#/exam" onClick={() => openExamTab('ielts')}><h3>{L('IELTS')}</h3><p>{L('4 ko‘nikma, AI baho')}</p><span className="go"><ArrowRight size={17} /></span><Illo kind="target" /></a>
         <a className="course c-mint" href="#/exam" onClick={() => openExamTab('cefr')}><h3>{L('CEFR')}</h3><p>{L('Multilevel')}</p><span className="go"><ArrowRight size={17} /></span><Illo kind="cap" /></a>
         <a className="course c-sky" href="#/exam" onClick={() => openExamTab('sat')}><h3>{L('SAT')}</h3><p>{L('Reading & Writing')}</p><span className="go"><ArrowRight size={17} /></span><Illo kind="pencil" /></a>
         <a className="course c-pink" href="#/coach"><h3>{L('Sellzen')}</h3><p>{L('Ovozli suhbat')}</p><span className="go"><ArrowRight size={17} /></span><Illo kind="chat" /></a>
-        <a className="course c-sky wide" href="#/shadow"><h3>{L('Shadowing')}</h3><p>{L('Eshit va takrorla: sahnalar, ovoz va subtitr')}</p><span className="go"><ArrowRight size={17} /></span><Illo kind="headphones" /></a>
+        <a className="course c-sky" href="#/shadow"><h3>{L('Shadowing')}</h3><p>{L('Eshit va takrorla: sahnalar, ovoz va subtitr')}</p><span className="go"><ArrowRight size={17} /></span><Illo kind="headphones" /></a>
         <a className="course c-lilac wide" href="#/exam" onClick={() => openExamTab('ielts')}><h3>{L('Mock Arena')}</h3><p>{tests}  {L('ta test, taymer va izohlar')}</p><span className="go"><ArrowRight size={17} /></span><span className="tag">{L('Bepul')}</span><Illo kind="clock" /></a>
-        {/* Boshqa til kurslari: bosh sahifada ingliz tilidan tashqari kurslar ham ko'rinsin (audit, 2026-12-13) */}
-        <div className="course c-peach wide lang-course">
-          <h3>{L('Boshqa tillar')}</h3><p>{L('Noldan B2 gacha darslar')}</p>
-          <div className="lc-flags">{TILES.filter((x) => x.code !== 'en' && !(x.code === 'ru' && getLang() === 'ru')).map((x) => <a key={x.code} href={x.href}><Flag code={x.code} /><b>{x.name()}</b></a>)}</div>
-        </div>
       </div>
 
       {!acc && (
@@ -143,12 +137,6 @@ export default function Home({ preview = false }: { preview?: boolean }) {
           <ArrowRight size={18} />
         </a>
       )}
-
-      <a className="card partner-promo" href="#/partners">
-        <span className="blob"><Megaphone /></span>
-        <div><h3 style={{ margin: 0 }}>{L('Bloger yoki o‘qituvchimisiz?')}</h3><p className="muted" style={{ margin: '4px 0 0' }}>{L('Sellzen haqida video qiling — har bir video uchun to‘lov, ko‘rishlar va kelgan o‘quvchilar uchun bonus oling.')}</p></div>
-        <ArrowRight size={18} />
-      </a>
 
       <div className="section-title"><h2>{L('Savollar')}</h2></div>
       <div className="faq">
