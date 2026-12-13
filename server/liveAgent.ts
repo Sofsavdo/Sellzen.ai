@@ -221,7 +221,7 @@ export function agentLanguage(lang: string): string {
 }
 
 /** Ovozli agent uchun qo'shimcha: javoblar qisqa bo'lsin (kechikish ham, xarajat ham qisqaradi). */
-export const AGENT_BREVITY = 'VOICE AGENT NOTE: this call runs on a low-latency voice pipeline. Keep EVERY reply short — usually 1 to 3 short sentences (about 15–40 words) — then hand the turn back with one question or one small speaking task. Never read lists or long explanations aloud.';
+export const AGENT_BREVITY = 'VOICE AGENT NOTE: Aim for 8–24 spoken words in a normal turn. Answer the learner fully first, then add at most one useful correction, joke, or follow-up. Use an open question only when it naturally advances the conversation; never reduce a meaningful answer to “yes/no”, and never pad the reply with greetings, repeated praise, filler, or a second explanation. Go longer only when the learner asks for an explanation, story, or example. Keep the selected character unmistakable within this length.';
 
 /** Bosib-gapirish rejimida tugma qo'yilgach agentga jimlik yuboriladi (100 ms, 16 kHz PCM16 = 3200 bayt): navbat tugashi tez aniqlanadi. */
 const SILENCE = Buffer.alloc(3200);
@@ -260,7 +260,7 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
   // Ustoz javobi: agentning event_id raqamlari. dropUpTo — shu raqamgacha bo'lgan ovoz tashlanadi (o'quvchi to'xtatdi / noto'g'ri til)
   let speaking = false, lastAudioId = -1, dropUpTo = -1, emo: LiveEmotion = 'neutral', wrongCount = 0;
   let releasedAt = 0, playEnd = 0, conversationId = '';
-  const st = { acts: 0, taps: 0, replies: 0, audioSec: 0, emo: {} as Record<string, number>, waits: [] as number[], asrMs: [] as number[], gaps: 0, leadMs: 0, srvGaps: 0, interrupts: 0 };
+  const st = { acts: 0, taps: 0, replies: 0, replyWords: 0, maxReplyWords: 0, replyChars: 0, audioSec: 0, emo: {} as Record<string, number>, waits: [] as number[], asrMs: [] as number[], gaps: 0, leadMs: 0, srvGaps: 0, interrupts: 0 };
   const started = Date.now();
 
   const up = (o: Record<string, unknown>) => { if (upstream?.readyState === WebSocket.OPEN) upstream.send(JSON.stringify(o)); };
@@ -280,7 +280,8 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
     const secs = ready ? (Date.now() - started) / 1000 : 0;
     if (secs > 0) d.onEnd(who.id, secs, AGENT_MODEL, undefined, !who.staff && !who.plan);
     if (turns.filter((t) => t.who === 'learner').length >= 3) { try { d.onTranscript?.(who.id, turns, lang); } catch { /* xotira ixtiyoriy */ } }
-    log(`[live] ${who.id} ${secs.toFixed(0)}s ${AGENT_MODEL}${conversationId ? ` ${conversationId}` : ''} (${why}) javob=${st.replies} hissiyot=${Object.entries(st.emo).map(([k, v]) => `${k}:${v}`).join(',') || '-'}${wrongCount ? ` til-xato:${wrongCount}` : ''}${ptt ? ` navbat=${st.acts} tegish=${st.taps} ${st.audioSec.toFixed(0)}s` : ''}${st.interrupts ? ` bo‘lindi=${st.interrupts}` : ''}${statLine(st)}`);
+    const avgWords = st.replies ? (st.replyWords / st.replies).toFixed(1) : '0';
+    log(`[live] ${who.id} ${secs.toFixed(0)}s ${AGENT_MODEL}${conversationId ? ` ${conversationId}` : ''} (${why}) javob=${st.replies} so‘z=${st.replyWords} o‘rtacha=${avgWords} max=${st.maxReplyWords} belgi=${st.replyChars} audio=${st.audioSec.toFixed(1)}s hissiyot=${Object.entries(st.emo).map(([k, v]) => `${k}:${v}`).join(',') || '-'}${wrongCount ? ` til-xato:${wrongCount}` : ''}${ptt ? ` navbat=${st.acts} tegish=${st.taps}` : ''}${st.interrupts ? ` bo‘lindi=${st.interrupts}` : ''}${statLine(st)}`);
   };
   /** Agent tayyor bo'lmasdan ishlamay qoldi: shu mijoz Gemini yo'liga beriladi (o'quvchi qayta ulanmaydi). */
   const handOver = (why: string) => {
@@ -315,7 +316,7 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
   /** Ustoz ovozi tugadi (oxirgi bo'lakdan keyin jimlik): mijozga `turn` — u buferdagi ovozni o'ynab bo'ladi. */
   const endTurn = () => {
     if (!speaking) return;
-    speaking = false; playEnd = 0; st.replies++; emo = 'neutral'; learnerBuf = '';
+    speaking = false; playEnd = 0; emo = 'neutral'; learnerBuf = '';
     send({ type: 'turn' });
     if (capDue) { if (capWait) clearTimeout(capWait); capNow(); }
   };
@@ -376,6 +377,7 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
           if (releasedAt) { st.waits.push(Date.now() - releasedAt); releasedAt = 0; }
           speaking = true;
           const pcm = Buffer.from(String(ev.audio_base_64), 'base64');
+          st.audioSec += pcm.length / 2 / 24000;
           const now = Date.now(); if (!playEnd) playEnd = now + 200; else if (now > playEnd) { st.srvGaps++; playEnd = now + 200; } playEnd += (pcm.length / 2 / 24000) * 1000;
           if (client.readyState === WebSocket.OPEN) client.send(pcm);
           armTurnEnd(TURN_GAP_MS);
@@ -393,6 +395,11 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
             say(`(System: your last reply was in a forbidden language — the learner's audio was misheard. Speak ONLY English or ${nat}. Now say ONE short line in ${nat}, in your style, that you did not catch that and ask them to say it again (do not tell them to speak louder).)`);
             return;
           }
+          const words = text.split(/\s+/u).filter(Boolean).length;
+          st.replyWords += words;
+          st.maxReplyWords = Math.max(st.maxReplyWords, words);
+          st.replyChars += text.length;
+          st.replies++;
           send({ type: 'out', text }); addText('coach', text);
           const e = emotionOf(text);
           if (e !== 'neutral' && e !== emo) { emo = e; st.emo[e] = (st.emo[e] ?? 0) + 1; send({ type: 'emotion', value: e }); }

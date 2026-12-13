@@ -130,6 +130,13 @@ console.log('coach.test: OK');
   assert.doesNotMatch(blp({ ...base, native: 'English', style: 1 }), /FOLLOW THE CONVERSATION/, 'ona tili inglizcha bo‘lsa til almashtirish qoidasi kerak emas');
   assert.match(blp({ ...base, adult: true, style: 2 }), /Complete turns/);
   assert.doesNotMatch(blp({ ...base, adult: true, style: 2 }), /Very short turns/);
+  const gentle = blp({ ...base, style: 0 });
+  const comic = blp({ ...base, style: 1 });
+  const banter = blp({ ...base, adult: true, style: 2 });
+  const jallod = blp({ ...base, adult: true, style: 3 });
+  assert.match(gentle, /Gentle mentor/); assert.match(comic, /Comedy friend/);
+  assert.match(banter, /Sellzen banter/); assert.match(jallod, /JALLOD \/ ROAST MODE/);
+  assert.doesNotMatch(blp({ ...base, adult: false, style: 3 }), /JALLOD \/ ROAST MODE/, 'jallod faqat voyaga yetgan foydalanuvchida');
   // Ona tili o'zbek emas — qoida shu tilda (o'zbekcha so'z/namuna yo'q)
   const ru = blp({ ...base, native: 'Russian', style: 0, ptt: true });
   assert.match(ru, /talk Russian for the WHOLE thought/); assert.doesNotMatch(ru.replace('NOT Uzbek: never say a single Uzbek word', ''), /Uzbek/, 'o‘zbekcha ko‘rsatma faqat taqiq sifatida');
