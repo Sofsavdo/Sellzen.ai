@@ -163,7 +163,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   assert.ok(logs.some((l) => l.includes('ayol ovozi topildi')), 'ayol ovozi startupda accountdan topiladi');
   assert.equal(agentPatch.conversation_config.turn.turn_timeout, 10, 'existing agent config preserved');
   assert.equal(agentPatch.conversation_config.turn.soft_timeout_config.timeout_seconds, -1, 'existing agent filler disabled');
-  assert.equal(agentPatch.platform_settings.overrides.conversation_config_override.turn.soft_timeout_config, true, 'existing agent permits runtime setting');
+  assert.equal(agentPatch.platform_settings.overrides.conversation_config_override.turn.soft_timeout_config.timeout_seconds, true, 'existing agent permits runtime soft-timeout setting');
 }
 
 // 2) O'quvchi ustozni to'xtatadi (barge): mijozga `interrupted`, shu javobning qolgan ovozi tashlanadi

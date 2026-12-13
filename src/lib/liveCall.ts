@@ -267,7 +267,9 @@ export async function startLive(o: { token: string; adult: boolean; level: strin
         resumed = false;
         talking = true; started = false; voicedMs = 0; heldMs = 0; pre = []; preLen = 0; rs.reset();
         if (speaking) { // ustozni to'xtatish faqat TAP_MS bosib turilganda (tasodifiy tegish gapni kesmaydi); shu orada ovozi pasayadi
-          out.gain.value = 0.35;
+          // Half-duplex PTT: mute tutor playback immediately while the learner holds Space.
+          // Keeping it audible here fed the tutor's own voice back into the captured speech.
+          out.gain.value = 0;
           hold = setTimeout(() => { hold = null; out.gain.value = 1; if (!talking || ended) return; stopPlayback(); muteIn = true; begin(true); }, TAP_MS);
           return;
         }
