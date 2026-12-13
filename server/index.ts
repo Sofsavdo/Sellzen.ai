@@ -55,7 +55,7 @@ import { aiDraftLessons, extractText, isVideo, MAX_VIDEO, saveMedia } from './im
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { voiceLesson } from './content';
 import { elevenLabsFromEnv, synthesize as elSynthesize } from './elevenlabs';
-import { agentConfigFromEnv, agentEngine, AGENT_MODEL } from './liveAgent';
+import { agentConfigFromEnv, agentEngine, resolveAgent, AGENT_MODEL } from './liveAgent';
 import { writeFileSync as writeFile, mkdirSync as mkdir } from 'node:fs';
 import { archive, knownContent, contentVersion, createLesson, createUnit, history, publish, publishedUnits, reorder, restore, saveLesson, saveUnit, seedContent, studioTree } from './content';
 import { awardXp, submitXp } from './xp';
@@ -106,6 +106,8 @@ const liveAgent = agentConfigFromEnv();
 // Gemini kaliti bo'lmasa ham agent ishlaydi (zaxirasiz): limitlar va sessiya sozlamalari shu config'dan olinadi
 const liveGeminiKey = ai.provider === 'gemini' ? ai.key : null;
 if (liveAgent && !liveGeminiKey && !(process.env.GEMINI_LIVE_KEY ?? '').trim()) liveAgent.fallback = false;
+// agentni oldindan topish/yaratish (kalit boshqa ElevenLabs hisobiga almashtirilgan bo'lsa — shu hisobda yaratiladi)
+if (liveAgent) resolveAgent(liveAgent).then((id) => console.log(`[live] ElevenLabs agent tayyor: ${id}`), (e: Error) => console.log(`[live] ElevenLabs agent topilmadi: ${e.message.slice(0, 160)} — suhbatlar Gemini'da`));
 const live = liveConfigFromEnv(liveGeminiKey ?? (liveAgent ? 'agent-only' : null)); // Gemini Live: ovozdan-ovozga Sellzen // ovozli suhbat uchun tez model (Gemini: Flash-Lite birinchi) // ElevenLabs Scribe (Sellzen uchun nutqni tanish); bo'lmasa brauzer tanishi
 const COACH_DAILY_LIMIT = () => settingValue('AI_COACH_DAILY_LIMIT');
 const HOST = process.env.HOST ?? (process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1');

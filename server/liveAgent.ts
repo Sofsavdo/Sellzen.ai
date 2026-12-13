@@ -4,6 +4,8 @@
 // Afzalligi: nutqni tanish oqimda (scribe_v3_live, navbat tugashini kutmaydi), o'zbekcha ovoz (Mirzaev), navbat aniqlash tez — "qotib qolish" yo'q.
 // Agent ulana olmasa (kalit, kredit, tarmoq, 8 s ichida tayyor bo'lmasa) — shu mijoz eski Gemini Live yo'liga o'tkaziladi (o'quvchi sezmaydi).
 // Sozlash: ELEVENLABS_AGENT_ID (+ ELEVENLABS_AGENT_KEY yoki ELEVENLABS_API_KEY). LIVE_ENGINE=gemini — eski yo'lga qaytarish.
+// Kalit boshqa ElevenLabs hisobiga almashtirilsa ham ishlaydi: server agentni ID bo'yicha, topilmasa nomi bo'yicha qidiradi,
+// u hisobda yo'q bo'lsa o'zi yaratadi (AGENT_TEMPLATE). Shuning uchun Railway'da faqat kalitni almashtirish yetarli.
 import { WebSocket, type RawData } from 'ws';
 import { emotionOf, clampStyle, type LiveEmotion } from './coach';
 import {
@@ -27,15 +29,19 @@ export interface AgentConfig {
   /** false — agent ishlamasa Gemini'ga o'tilmaydi (xato ko'rsatiladi) */
   fallback: boolean;
   fetchImpl?: typeof fetch;
+  /** shu kalit uchun topilgan/yaratilgan agent ID (ichki kesh) */
+  resolved?: Promise<string> | null;
+  resolveFailedAt?: number;
+  resolveError?: Error;
 }
 
-/** ELEVENLABS_AGENT_ID va kalit bo'lsa — yoqiq; LIVE_ENGINE=gemini o'chiradi. */
+/** Kalit va (ELEVENLABS_AGENT_ID yoki LIVE_ENGINE=elevenlabs) bo'lsa — yoqiq; LIVE_ENGINE=gemini o'chiradi. */
 export function agentConfigFromEnv(env: NodeJS.ProcessEnv = process.env): AgentConfig | null {
   const engine = (env.LIVE_ENGINE ?? '').trim().toLowerCase();
   if (engine === 'gemini') return null;
   const agentId = (env.ELEVENLABS_AGENT_ID ?? '').trim();
   const key = ((env.ELEVENLABS_AGENT_KEY ?? '').trim() || (env.ELEVENLABS_API_KEY ?? '').trim());
-  if (!agentId || !key) return null;
+  if (!key || (!agentId && engine !== 'elevenlabs')) return null;
   return {
     key, agentId,
     voiceMale: (env.ELEVENLABS_AGENT_VOICE ?? '').trim() || null,
@@ -50,13 +56,100 @@ export function agentConfigFromEnv(env: NodeJS.ProcessEnv = process.env): AgentC
 /** Agent uchun xarajat yozuvidagi "model" nomi (onEnd'da provayderni ajratish uchun). */
 export const AGENT_MODEL = 'elevenlabs-agent';
 
+/** Agent nomi: kalit boshqa hisobga almashtirilganda shu nom bo'yicha topiladi. */
+export const AGENT_NAME = 'Sellzen ustoz (ovozli suhbat)';
+const RESOLVE_RETRY_MS = 60_000;
+
+/** Yangi hisobda yaratiladigan agent sozlamasi (2026-12-13'da qo'lda sozlangan agentning nusxasi). Ko'rsatma har suhbatda server tomonidan almashtiriladi. */
+export const AGENT_TEMPLATE = {
+  name: AGENT_NAME,
+  tags: ['sellzen', 'tutor'],
+  conversation_config: {
+    agent: {
+      first_message: '',
+      language: 'uz',
+      prompt: {
+        prompt: 'You are Sellzen, a friendly English tutor for learners from Central Asia inside the Sellzen app. You speak ONLY English and the learner\'s own language (Uzbek by default). Keep every reply short: one to three sentences, then hand the turn back with one question or one small speaking task. React to what the learner actually said first, fix at most one English mistake per turn (say the correct version, explain why in one sentence in their language, let them say it again), and adapt to their level. Never call yourself an AI unless asked. Note: the Sellzen server replaces this prompt at the start of every call with the full lesson-aware tutor prompt; this text is only a fallback.',
+        llm: 'gemini-3.5-flash', temperature: 0.5, max_tokens: 300, reasoning_effort: 'minimal', timezone: 'Asia/Samarkand',
+      },
+    },
+    tts: {
+      model_id: 'eleven_v4_turbo', voice_id: 'RaNVfTYq3HYeFPLng6XN',
+      supported_voices: [{ label: 'Dilzoda', voice_id: 'dQR1p9Ft6NUixxE7xn1l', description: 'Ayol ovozi (voice=f)' }],
+      agent_output_audio_format: 'pcm_24000', optimize_streaming_latency: 3, stability: 0.5, similarity_boost: 0.75, speed: 1,
+    },
+    asr: { quality: 'high', provider: 'scribe_v3_live', user_input_audio_format: 'pcm_16000' },
+    turn: {
+      turn_timeout: 10, turn_eagerness: 'eager', speculative_turn: true,
+      soft_timeout_config: { timeout_seconds: 1.5, message: 'Hmm...', disable_until_first_user_message: true },
+    },
+    conversation: { max_duration_seconds: 600, client_events: ['audio', 'interruption', 'agent_response', 'user_transcript', 'agent_response_correction', 'agent_tool_response'] },
+  },
+  platform_settings: {
+    overrides: {
+      conversation_config_override: {
+        agent: { first_message: true, language: true, prompt: { prompt: true } },
+        tts: { voice_id: true },
+        asr: { keywords: true },
+        conversation: { max_duration_seconds: true, text_only: true },
+      },
+    },
+  },
+};
+
+type Fetch = typeof fetch;
+const elGet = (cfg: AgentConfig, path: string, timeoutMs = 5000) => (cfg.fetchImpl ?? fetch)(`${cfg.baseUrl}${path}`, { headers: { 'xi-api-key': cfg.key }, signal: AbortSignal.timeout(timeoutMs) });
+const elErr = async (what: string, r: Awaited<ReturnType<Fetch>>) => new Error(`${what} HTTP ${r.status}: ${(await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 160)}`);
+
+async function findOrCreateAgent(cfg: AgentConfig, log: (m: string) => void): Promise<string> {
+  if (cfg.agentId) {
+    const r = await elGet(cfg, `/v1/convai/agents/${encodeURIComponent(cfg.agentId)}`);
+    if (r.ok) return cfg.agentId;
+    if (r.status !== 404 && r.status !== 400 && r.status !== 403) throw await elErr('agent', r); // kredit/tarmoq xatosida yangisini yaratmaymiz
+    log(`[live] agent ${cfg.agentId} bu kalit hisobida yo'q (HTTP ${r.status}) — nomi bo'yicha qidirilmoqda`);
+  }
+  const l = await elGet(cfg, `/v1/convai/agents?page_size=100&search=${encodeURIComponent(AGENT_NAME)}`);
+  if (!l.ok) throw await elErr('agents list', l);
+  const found = ((await l.json()) as { agents?: { agent_id: string; name: string }[] }).agents?.find((a) => a.name === AGENT_NAME);
+  if (found) { log(`[live] agent nomi bo'yicha topildi: ${found.agent_id}`); return found.agent_id; }
+  const create = (body: unknown) => (cfg.fetchImpl ?? fetch)(`${cfg.baseUrl}/v1/convai/agents/create`, {
+    method: 'POST', headers: { 'xi-api-key': cfg.key, 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000),
+  });
+  let c = await create(AGENT_TEMPLATE);
+  if (!c.ok && c.status >= 400 && c.status < 500 && c.status !== 401 && c.status !== 402) {
+    // ovoz yoki yangi maydon bu hisobda qabul qilinmasa — standart ovoz bilan qayta urinamiz
+    log(`[live] agent yaratish rad etildi (${(await elErr('create', c)).message}) — standart ovoz bilan qayta urinish`);
+    const { voice_id: _v, supported_voices: _s, ...tts } = AGENT_TEMPLATE.conversation_config.tts;
+    c = await create({ ...AGENT_TEMPLATE, conversation_config: { ...AGENT_TEMPLATE.conversation_config, tts } });
+  }
+  if (!c.ok) throw await elErr('agent create', c);
+  const id = ((await c.json()) as { agent_id?: string }).agent_id;
+  if (!id) throw new Error('agent create: javobda agent_id yo‘q');
+  log(`[live] yangi ElevenLabs agent yaratildi: ${id} (Railway'da ELEVENLABS_AGENT_ID'ni shunga almashtirish mumkin, shart emas)`);
+  return id;
+}
+
+/** Shu kalit hisobidagi agent ID: berilgan ID → nomi bo'yicha → yangisini yaratish. Natija keshlanadi; xatodan keyin 60 s kutiladi. */
+export function resolveAgent(cfg: AgentConfig, log: (m: string) => void = console.log): Promise<string> {
+  if (cfg.resolved) return cfg.resolved;
+  if (cfg.resolveFailedAt && Date.now() - cfg.resolveFailedAt < RESOLVE_RETRY_MS && cfg.resolveError) return Promise.reject(cfg.resolveError);
+  const p = findOrCreateAgent(cfg, log);
+  cfg.resolved = p;
+  p.catch((e: Error) => { if (cfg.resolved === p) { cfg.resolved = null; cfg.resolveFailedAt = Date.now(); cfg.resolveError = e; } });
+  return p;
+}
+
 /** Server kalit bilan bir martalik imzolangan WebSocket manzilini oladi (kalit brauzerga ham, WS manziliga ham tushmaydi). */
-export async function signedUrl(cfg: AgentConfig, timeoutMs = 5000): Promise<string> {
-  const r = await (cfg.fetchImpl ?? fetch)(`${cfg.baseUrl}/v1/convai/conversation/get-signed-url?agent_id=${encodeURIComponent(cfg.agentId)}`, { headers: { 'xi-api-key': cfg.key }, signal: AbortSignal.timeout(timeoutMs) });
-  if (!r.ok) { const body = await r.text().catch(() => ''); throw new Error(`signed-url HTTP ${r.status}: ${body.replace(/\s+/g, ' ').slice(0, 160)}`); }
-  const j = await r.json() as { signed_url?: string };
-  if (!j.signed_url || !/^wss?:\/\//.test(j.signed_url)) throw new Error('signed-url: javobda manzil yo‘q');
-  return j.signed_url;
+export async function signedUrl(cfg: AgentConfig, timeoutMs = 5000, log: (m: string) => void = console.log): Promise<string> {
+  for (let attempt = 0; ; attempt++) {
+    const id = await resolveAgent(cfg, log);
+    const r = await elGet(cfg, `/v1/convai/conversation/get-signed-url?agent_id=${encodeURIComponent(id)}`, timeoutMs);
+    if (r.status === 404 && attempt === 0) { cfg.resolved = null; if (id === cfg.agentId) cfg.agentId = ''; continue; } // agent o'chirilgan — qayta topamiz/yaratamiz
+    if (!r.ok) throw await elErr('signed-url', r);
+    const j = await r.json() as { signed_url?: string };
+    if (!j.signed_url || !/^wss?:\/\//.test(j.signed_url)) throw new Error('signed-url: javobda manzil yo‘q');
+    return j.signed_url;
+  }
 }
 
 /** O'quvchi interfeysi tili → agent tili (ASR/TTS). Ingliz interfeysi — o'zbekcha (Sellzen standarti, NATIVE_STT_CODE bilan bir xil). */
@@ -176,7 +269,7 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
 
   const connect = async () => {
     let wsUrl: string;
-    try { wsUrl = await signedUrl(cfg); } catch (e) { handOver((e as Error).message.slice(0, 120)); return; }
+    try { wsUrl = await signedUrl(cfg, 5000, log); } catch (e) { handOver((e as Error).message.slice(0, 120)); return; }
     if (closed) return;
     const ws = new WebSocket(wsUrl);
     upstream = ws;
