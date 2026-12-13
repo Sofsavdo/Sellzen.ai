@@ -168,7 +168,6 @@ a.tile:hover .go { transform: rotate(0) scale(1.06); }
 .tabbar a span { display: block; max-width: 72px; overflow: hidden; text-overflow: ellipsis; }
 .tabbar a.active { background: var(--peach); color: #14162b; padding: 0 8px; }
 /* 6 ta yorliq (Tillar qo'shildi): tor telefonda panel ekran kengligida, yorliqlar teng bo'linadi */
-@media (max-width: 460px) { .tabbar { left: 10px; right: 10px; transform: none; max-width: none; } .tabbar a, .tabbar a.active { min-width: 0; flex: 1 1 0; padding: 0 3px; } .tabbar a span { max-width: 100%; } }
 .tabbar a.active span { display: block; }
 .tabbar a.active::before { display: none; }
 .tabbar a.active svg { transform: none; }
@@ -272,7 +271,7 @@ svg.brandmark.talking { animation: bm-pulse 1.4s ease-in-out infinite; }
 .lc-flags { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 8px; margin-top: auto; padding-top: 8px; }
 .lc-flags a { display: grid; justify-items: center; gap: 6px; padding: 10px 4px 8px; border-radius: 14px; background: rgba(255,255,255,.6); color: #14162b; text-decoration: none; transition: transform .18s; }
 .lc-flags a:hover, .lc-flags a:focus-visible { transform: translateY(-2px); background: rgba(255,255,255,.85); }
-.lc-flags b { font-size: 12.5px; line-height: 1.2; }
+.lc-flags b { font-size: 12.5px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
 @media (max-width: 400px) { .course { padding: 16px; min-height: 150px; } .course h3 { font-size: 17px; } .course .illo { width: 84px; height: 84px; } .course.tall { min-height: 314px; } }
 
 /* ---------- Bosh sahifa: qaytgan o'quvchi ---------- */
@@ -1149,7 +1148,7 @@ h2 { font-size: clamp(22px, 2.6vw, 28px); }
 
 /* Pastki menyu: yengil, shishasimon, past bo'yli (avvalgi og'ir qora "kapsula" o'rniga) */
 @media (max-width: 979px) {
-  .tabbar { left: 0; right: 0; bottom: 0; transform: none; width: 100%; max-width: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); border-radius: 0; background: color-mix(in srgb, var(--surface) 86%, transparent); border-top: 1px solid var(--line); box-shadow: 0 -8px 24px -18px rgba(20, 22, 43, .35); backdrop-filter: saturate(180%) blur(18px); -webkit-backdrop-filter: saturate(180%) blur(18px); }
+  .tabbar { left: 0; right: 0; bottom: 0; transform: none; width: 100%; max-width: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); border-radius: 0; background: color-mix(in srgb, var(--surface) 86%, transparent); border-top: 1px solid var(--line); box-shadow: 0 -8px 24px -18px rgba(20, 22, 43, .35); backdrop-filter: saturate(180%) blur(18px); -webkit-backdrop-filter: saturate(180%) blur(18px); }
   .tabbar a { position: relative; height: 50px; min-width: 0; padding: 0 2px; gap: 3px; border-radius: 12px; color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: -.01em; background: none; }
   .tabbar a svg { width: 21px; height: 21px; stroke-width: 1.9; }
   .tabbar a.active { background: none; color: var(--ink); padding: 0 2px; }
