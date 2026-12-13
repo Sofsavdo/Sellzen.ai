@@ -8,6 +8,7 @@ interface GroupConfig {
   tiers: { members: number; days: number }[]; quizQuestions: { prompt: string; options: string[]; answerIndex: number; explanation: string }[]; members?: number; qualified?: number;
   botGroupAdmin?: boolean; canDeleteMessages?: boolean; canRestrictMembers?: boolean; canInviteUsers?: boolean; botChannelAdmin?: boolean;
 }
+interface WebhookStatus { checked: boolean; configured: boolean; pendingUpdates: number; lastError: string | null; allowedUpdates: string[] }
 
 async function call<T>(init?: RequestInit): Promise<T> {
   const res = await fetch('/api/admin/telegram-groups', { ...init, headers: { 'x-token': getAccount()?.token ?? '', 'content-type': 'application/json' } });
@@ -18,6 +19,7 @@ async function call<T>(init?: RequestInit): Promise<T> {
 
 export function AdminTelegramGroups() {
   const [group, setGroup] = useState<GroupConfig | null>(null);
+  const [webhook, setWebhook] = useState<WebhookStatus | null>(null);
   const [words, setWords] = useState('');
   const [tiers, setTiers] = useState('10:30\n25:90\n50:180\n100:365');
   const [quizText, setQuizText] = useState('[]');
@@ -26,10 +28,10 @@ export function AdminTelegramGroups() {
 
   const load = async () => {
     try {
-      const data = await call<{ groups: GroupConfig[] }>();
+      const data = await call<{ groups: GroupConfig[]; webhook: WebhookStatus | null }>();
       const active = data.groups[0];
       if (!active) throw new Error(L('Guruh sozlamasi topilmadi.'));
-      setGroup(active); setWords(active.blockedWords.join('\n')); setTiers(active.tiers.map((t) => `${t.members}:${t.days}`).join('\n')); setQuizText(JSON.stringify(active.quizQuestions, null, 2));
+      setGroup(active); setWebhook(data.webhook); setWords(active.blockedWords.join('\n')); setTiers(active.tiers.map((t) => `${t.members}:${t.days}`).join('\n')); setQuizText(JSON.stringify(active.quizQuestions, null, 2));
     } catch (e) { setMessage({ ok: false, text: (e as Error).message }); }
   };
   useEffect(() => { void load(); }, []);
@@ -74,6 +76,11 @@ export function AdminTelegramGroups() {
       <p className="muted">{L('Guruh va kanal username’i yoki Telegram chat ID’si. Bot ikkalasida admin bo‘lishi kerak.')}</p>
       <p className="notice">{L('Botga guruhda xabar o‘chirish, a’zoni cheklash va taklif havolasi yaratish huquqlarini bering. Kanal a’zoligini tekshirish uchun bot kanal admini ham bo‘lsin.')}</p>
       <p className="muted">{L('Bot ruxsatlari holati')}: {L('Guruh admini')} {group.botGroupAdmin ? '✅' : '❌'} · {L('Xabar o‘chirish')} {group.canDeleteMessages ? '✅' : '❌'} · {L('A’zoni cheklash')} {group.canRestrictMembers ? '✅' : '❌'} · {L('Taklif qilish')} {group.canInviteUsers ? '✅' : '❌'} · {L('Kanal admini')} {group.botChannelAdmin ? '✅' : '❌'}</p>
+      {webhook && <p className={webhook.checked && webhook.configured && !webhook.lastError ? 'notice ok' : 'notice'}>
+        {L('Webhook holati')}: {!webhook.checked ? L('Telegram holatini olib bo‘lmadi') : webhook.configured ? L('Ulangan') : L('Ulanmagan')} · {L('Kutayotgan yangilanishlar')}: {webhook.pendingUpdates}
+        {webhook.lastError && <> · {L('Oxirgi xato')}: {webhook.lastError}</>}
+        {webhook.checked && <><br />{L('Qabul qilinadigan yangilanishlar')}: {webhook.allowedUpdates.join(', ') || '—'}</>}
+      </p>}
       <div className="limit-rows">
         <label className="limit-row"><b>{L('Guruh')}</b><input value={group.chatRef} readOnly aria-readonly="true" /></label>
         <label className="limit-row"><b>{L('Majburiy obuna kanali')}</b><input value={group.channelRef} onChange={(e) => setGroup({ ...group, channelRef: e.target.value })} /></label>
