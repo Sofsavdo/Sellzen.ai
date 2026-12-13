@@ -527,7 +527,14 @@ const httpServer = createServer(async (req, res) => {
       const me = requireRole(db, String(req.headers['x-token'] ?? ''), []);
       if (req.method === 'GET') {
         const groups = listTelegramGroups(db);
+        let webhook: { checked: boolean; configured: boolean; pendingUpdates: number; lastError: string | null; allowedUpdates: string[] } | null = null;
         if (bot) {
+          try {
+            const info = await tgApi<{ url: string; pending_update_count?: number; last_error_message?: string; allowed_updates?: string[] }>(bot.token, 'getWebhookInfo', {});
+            webhook = { checked: true, configured: !!info.url, pendingUpdates: Number(info.pending_update_count ?? 0), lastError: info.last_error_message ?? null, allowedUpdates: info.allowed_updates ?? [] };
+          } catch (e) {
+            webhook = { checked: false, configured: false, pendingUpdates: 0, lastError: (e as Error).message.slice(0, 300), allowedUpdates: [] };
+          }
           try {
             const botId = (await tgApi<{ id: number }>(bot.token, 'getMe', {})).id;
             for (const g of groups) {
@@ -543,7 +550,7 @@ const httpServer = createServer(async (req, res) => {
             }
           } catch { /* Telegram holati vaqtincha olinmasa sozlama paneli baribir ochiladi */ }
         }
-        return send(res, 200, { groups });
+        return send(res, 200, { groups, webhook });
       }
       if (req.method === 'PUT') {
         const body = await readJson(req, 16_384);
@@ -551,6 +558,19 @@ const httpServer = createServer(async (req, res) => {
         audit(db, me.id, 'telegram.group.update', group.chatRef, { enabled: group.enabled, requireSubscription: group.requireSubscription, rewardEnabled: group.rewardEnabled });
         return send(res, 200, { groups: listTelegramGroups(db) });
       }
+    }
+    if (req.method === 'POST' && url.pathname === '/api/admin/telegram-groups/webhook') {
+      const me = requireRole(db, String(req.headers['x-token'] ?? ''), []);
+      if (!bot || !bot.publicUrl) throw new ApiError(503, 'Telegram bot yoki PUBLIC_URL sozlanmagan');
+      await tgApi(bot.token, 'setWebhook', {
+        url: `${bot.publicUrl}/api/telegram/webhook`,
+        secret_token: webhookSecret(bot.token),
+        allowed_updates: ['message', 'callback_query', 'chat_member', 'my_chat_member'],
+        drop_pending_updates: false,
+      });
+      const info = await tgApi<{ url: string; pending_update_count?: number; last_error_message?: string; allowed_updates?: string[] }>(bot.token, 'getWebhookInfo', {});
+      audit(db, me.id, 'telegram.webhook.refresh', 'sellzenbot', { configured: !!info.url, pendingUpdates: Number(info.pending_update_count ?? 0) });
+      return send(res, 200, { webhook: { checked: true, configured: !!info.url, pendingUpdates: Number(info.pending_update_count ?? 0), lastError: info.last_error_message ?? null, allowedUpdates: info.allowed_updates ?? [] } });
     }
     // ---- Jalb qilish manbasi (UTM): mijoz birinchi va oxirgi teginishni yuboradi (hisob ochilgach / kirgach) ----
     if (req.method === 'POST' && url.pathname === '/api/acq') {
