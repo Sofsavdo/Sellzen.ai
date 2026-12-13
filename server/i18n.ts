@@ -9,6 +9,7 @@ import { complete, AiError, type AiConfig, type CompleteOpts } from './ai';
 import { isUzContent } from '../scripts/i18n/detect';
 import { rejectReason } from './i18nQuality';
 import { englishOnly } from '../scripts/i18n/english';
+import { fillPlurals } from '../src/i18n/format';
 
 export const TARGETS = ['en', 'ru', 'kk', 'ky', 'tg'] as const;
 export type Target = (typeof TARGETS)[number];
@@ -250,7 +251,7 @@ export function trServer(db: DatabaseSync, lang: string | undefined, msg: string
     let re = patternCache.get(src);
     if (!re) { re = new RegExp('^' + src.split(/\{\d+\}/).map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.+?)') + '$'); patternCache.set(src, re); }
     const m = msg.match(re);
-    if (m) return tr.replace(/\{(\d+)\}/g, (_, k: string) => m[Number(k) + 1] ?? '');
+    if (m) return fillPlurals(lang, tr, (k) => m[Number(k) + 1]).replace(/\{(\d+)\}/g, (_, k: string) => m[Number(k) + 1] ?? '');
   }
   return msg;
 }

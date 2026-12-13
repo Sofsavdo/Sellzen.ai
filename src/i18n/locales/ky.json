@@ -17100,5 +17100,6 @@
  "batchId 8–64 belgi": "batchId 8–64 белги болушу керек",
  "callbackUrl https bo‘lsin": "callbackUrl https болушу керек",
  "webhookSecret 16–128 belgi": "webhookSecret 16–128 белги болушу керек",
- "kamaytirib aytish.": "кичирейтип айтуу."
+ "kamaytirib aytish.": "кичирейтип айтуу.",
+ "{0} ta bepul test": "{0} акысыз тест"
 }

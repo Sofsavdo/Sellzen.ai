@@ -12,4 +12,5 @@ export const LEGAL_HREF: Record<'privacy' | 'terms', Record<Lang, string>> = {
 };
 export const legalHref = (kind: 'privacy' | 'terms', lang: Lang): string => LEGAL_HREF[kind][lang];
 /** Bepul vositalar faqat o'zbek va rus tilida: boshqa interfeys tillarida ruscha versiya. */
-export const toolsHref = (lang: Lang): string => (lang === 'uz' ? '/vositalar/' : '/ru/vositalar/');
+/** Ochiq vositalar sahifalari faqat o'zbek va rus tilida bor; boshqa tillarda — ilova ichidagi tarjima qilingan vositalar sahifasi. */
+export const toolsHref = (lang: Lang): string => (lang === 'uz' ? '/vositalar/' : lang === 'ru' ? '/ru/vositalar/' : '#/tools');

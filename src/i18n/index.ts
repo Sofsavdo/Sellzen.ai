@@ -2,6 +2,7 @@
 // Usul (gettext): kalit — o'zbekcha manba matnning o'zi. L('Darslar') tanlangan tildagi tarjimani qaytaradi, topilmasa — o'zbekchani.
 // Tarjimalar serverda saqlanadi (/api/i18n/:lang, Metodist kabineti → Tarjimalar), brauzerda keshlanadi va ilova modullari
 // yuklanishidan OLDIN o'qiladi (main.tsx), shuning uchun modul darajasidagi L() chaqiruvlari ham to'g'ri tilda bo'ladi.
+import { fillPlurals } from './format';
 import { useSyncExternalStore } from 'react';
 import { uz, type Key } from './uz';
 
@@ -66,7 +67,8 @@ export const hasDict = (): boolean => lang === 'uz' || Object.keys(dict).length 
 if (typeof document !== 'undefined') document.documentElement.lang = lang;
 
 type Vars = (string | number | null | undefined)[] | Record<string, string | number | null | undefined>;
-const fill = (s: string, vars?: Vars): string => (vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => { const v = (vars as Record<string, unknown>)[k]; return v === undefined || v === null ? m : String(v); }) : s);
+const fill = (s: string, vars?: Vars): string => (vars ? fillPlurals(lang, s, (k) => (vars as Record<string, unknown>)[k])
+  .replace(/\{(\w+)\}/g, (m, k: string) => { const v = (vars as Record<string, unknown>)[k]; return v === undefined || v === null ? m : String(v); }) : s);
 
 /** Tarjima: manba (o'zbekcha) matn → joriy tildagi matn. {0}, {n} kabi o'rinlar to'ldiriladi. */
 export function L(src: string, vars?: Vars): string {
@@ -106,7 +108,9 @@ export async function initI18n(fetchImpl: typeof fetch = fetch): Promise<void> {
     enabled = ['uz', ...j.langs.filter(isLang).filter((l) => l !== 'uz')];
     try { store()?.setItem(ENABLED_KEY, JSON.stringify(enabled)); } catch { /* joy yo'q */ }
   }).catch(() => undefined);
-  if (wanted !== 'uz') { await langsReq; lang = enabled.includes(wanted) ? wanted : 'uz'; dict = readCache(lang); if (typeof document !== 'undefined') document.documentElement.lang = lang; }
+  // Til va uning lug'ati keshda bo'lsa — serverni kutmaymiz (til almashtirilganda oq ekran bo'lmasin); ro'yxat fonda yangilanadi
+  const ready = wanted !== 'uz' && enabled.includes(wanted) && Object.keys(readCache(wanted)).length > 0;
+  if (wanted !== 'uz' && !ready) { await langsReq; lang = enabled.includes(wanted) ? wanted : 'uz'; dict = readCache(lang); if (typeof document !== 'undefined') document.documentElement.lang = lang; }
   // Avto-aniqlangan til eslab qolinadi: mehmon ro'yxatdan o'tgach (hisob paydo bo'lgach) til o'zgarib ketmasin
   try { if (!store()?.getItem(KEY)) store()?.setItem(KEY, lang); } catch { /* ruxsat yo'q */ }
   if (lang === 'uz') return;
@@ -128,7 +132,16 @@ export async function initI18n(fetchImpl: typeof fetch = fetch): Promise<void> {
 export function setLang(l: string): void {
   if (!isLang(l) || l === lang || !enabled.includes(l)) return;
   try { store()?.setItem(KEY, l); } catch { /* ruxsat yo'q */ }
-  if (typeof location !== 'undefined' && typeof window !== 'undefined') location.reload();
+  if (typeof location !== 'undefined' && typeof window !== 'undefined') {
+    // Lug'atni avval yuklab olamiz (eski sahifa ko'rinib turadi), keyin qayta yuklaymiz — yangi til darhol, oq ekransiz chiqadi
+    if (l === 'uz' || Object.keys(readCache(l)).length) { location.reload(); return; }
+    if (typeof document !== 'undefined') document.documentElement.style.cursor = 'progress';
+    fetch(`/api/i18n/${l}`, { signal: AbortSignal.timeout(6000) })
+      .then((r) => (r.ok ? (r.json() as Promise<{ v: string; dict: Dict }>) : null))
+      .then((j) => { if (j?.dict) store()?.setItem(CACHE(l), JSON.stringify({ v: j.v, dict: j.dict })); })
+      .catch(() => undefined)
+      .finally(() => location.reload());
+  }
   else { lang = l; dict = readCache(l); listeners.forEach((f) => f()); }
 }
 

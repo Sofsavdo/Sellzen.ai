@@ -18,12 +18,18 @@ import { dayKey, displayStreak, levelProgress } from '../lib/game';
 import { loadProgress, nextLesson } from '../lib/lessons';
 import { openExamTab } from '../lib/examTab';
 import { loadAnswers } from '../lib/onboarding';
-import { L } from '../i18n';
+import { L, getLang } from '../i18n';
+import { formatNumber } from '../i18n/format';
+
 import { FREE_INFO, PLANS_ON_SALE, type PlanId } from '../config';
 import { planRows } from '../lib/planRows';
 import { fmtSum } from '../lib/pay';
 import { QuickLinks } from '../components/QuickLinks';
 import { track } from '../lib/track';
+
+/** Raqam alohida ko'rsatilganda unga mos so'z: "396 уроков", "1 lesson" (o'zbekchada — qisqa nom). */
+const unitOf = (n: number, withNum: string, bare: string): string => (getLang() === 'uz' ? bare : withNum.replace(String(n), '').replace(/\s+/g, ' ').trim());
+const num = (n: number): string => formatNumber(getLang(), n);
 
 /** Ro'yxatdan o'tish → shaxsiy reja (maqsad) → daraja testi: mehmon uchun yagona yo'l. */
 const SIGNUP = `#/login?next=${encodeURIComponent('#/start')}`;
@@ -80,9 +86,9 @@ export default function Home({ preview = false }: { preview?: boolean }) {
         <div className="w-foot">
           <LangCard />
           <div className="w-proof card">
-            <div><b>{ALL_LESSONS.length}</b><span>{L('dars')}</span></div>
-            <div><b>{tests}</b><span>{L('bepul test')}</span></div>
-            <div><b>{vocab.length}</b><span>{L('so‘z')}</span></div>
+            <div><b>{num(ALL_LESSONS.length)}</b><span>{unitOf(ALL_LESSONS.length, L('{0} ta dars', [ALL_LESSONS.length]), L('dars'))}</span></div>
+            <div><b>{num(tests)}</b><span>{unitOf(tests, L('{0} ta bepul test', [tests]), L('bepul test'))}</span></div>
+            <div><b>{num(vocab.length)}</b><span>{unitOf(vocab.length, L('{0} so‘z', [vocab.length]), L('so‘z'))}</span></div>
             <div><b>{L('3 daq')}</b><span>{L('daraja testi')}</span></div>
           </div>
         </div>
