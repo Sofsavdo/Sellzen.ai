@@ -11,7 +11,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,4 +19,5 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run test:ci   # typecheck + build + 24 existing suites + backup suite. No secrets, no network to providers.
+      - run: npx playwright install --with-deps chromium   # smoke testi (e2e/smoke.ts) uchun brauzer
+      - run: npm run test:ci   # i18n + typecheck + build + smoke + unit suites + backup suite. No secrets, no network to providers.
