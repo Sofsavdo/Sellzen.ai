@@ -443,7 +443,7 @@ export const A1_U9: Unit = {
         ch('Choose the correct sentence.', ['He has got brown hairs.', 'He has got brown hair.', 'He is brown hair.'], 1, 'hair -s olmaydi va have got bilan keladi.'),
         lch('My best friend is short and he has got curly red hair.', 'Listen. What hair has the friend got?', ['curly red hair', 'long black hair', 'short straight hair'], 0, 'Eshitildi: curly red hair — jingalak malla soch.'),
         gap('___ she got blue eyes? — Yes, she has.', ['Has'], 'Savol: Has + she + got…?'),
-        gap('My brothers ___ very tall. (be)', ['are', '’re', "'re"], 'brothers — ko‘plik: are.'),
+        gap('My brothers ___ very tall. (be)', ['are'], 'brothers — ko‘plik: are.'),
         ord(['glasses', 'wears', 'My', 'teacher'], 'My teacher wears glasses', 'Ko‘zoynak — wear: wears glasses.'),
       ],
       writing: {
@@ -549,7 +549,7 @@ export const A1_U10: Unit = {
         ch('Here is your ___ and your change. — Thank you.', ['receipt', 'recipe', 'receive'], 0, 'Xarid cheki — receipt. recipe — ovqat retsepti.'),
         ch('The shop assistant asks “Cash or card?”. You want to pay with money. What do you say?', ['Cash, please.', 'Card, please.', 'Change, please.'], 0, 'Naqd pul — cash.'),
         lch('A coffee and a sandwich? That’s seven pounds fifty, please.', 'Listen. How much is it?', ['£7.50', '£17.50', '£7.15'], 0, 'seven pounds fifty — £7.50.'),
-        gap('This T-shirt is ten pounds and the shoes ___ forty pounds. (be)', ['are', '’re', "'re"], 'shoes — ko‘plik: are.'),
+        gap('This T-shirt is ten pounds and the shoes ___ forty pounds. (be)', ['are'], 'shoes — ko‘plik: are.'),
         gap('Can I ___ by card? — Yes, of course.', ['pay'], 'pay by card — karta bilan to‘lamoq.'),
         ord(['are', 'these', 'How', 'much', 'shoes'], 'How much are these shoes', 'Ko‘plik: How much are these…?'),
       ],
