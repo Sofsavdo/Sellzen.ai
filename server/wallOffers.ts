@@ -26,8 +26,8 @@ export function dueOffers(db: DatabaseSync, now: number, limit = OFFER_BATCH): D
 
 const fmt = (n: number): string => n.toLocaleString('ru-RU').replace(/ | /g, ' ');
 
-export function offerMessage(d: DueOffer, appUrl: string, db: DatabaseSync, now: number, tr: (s: string) => string = (s) => s): Record<string, unknown> {
-  const passes = promoOpen(db, now) ? activePasses() : [];
+export function offerMessage(d: DueOffer, appUrl: string, db: DatabaseSync, now: number, tr: (s: string) => string = (s) => s, env: NodeJS.ProcessEnv = process.env): Record<string, unknown> {
+  const passes = promoOpen(db, now, env) ? activePasses(env) : [];
   const lines = passes.map((p) => `• ${p.kind === 'day' ? tr('1 kunga faollashtirish') : tr('7 kunga faollashtirish')} — ${fmt(p.price)} ${tr('so‘m')}`);
   return {
     chat_id: d.tgId,
@@ -36,12 +36,13 @@ export function offerMessage(d: DueOffer, appUrl: string, db: DatabaseSync, now:
   };
 }
 
-export async function runWallOffers(db: DatabaseSync, send: (body: Record<string, unknown>) => Promise<void>, appUrl: string, now = Date.now(), tr: (lang: string | null, s: string) => string = (_l, s) => s): Promise<number> {
+export async function runWallOffers(db: DatabaseSync, send: (body: Record<string, unknown>) => Promise<void>, appUrl: string, now = Date.now(), tr: (lang: string | null, s: string) => string = (_l, s) => s, env: NodeJS.ProcessEnv = process.env): Promise<number> {
+  if (!promoOpen(db, now, env) || activePasses(env).length === 0) return 0;
   let n = 0;
   for (const d of dueOffers(db, now)) {
     db.prepare('INSERT OR IGNORE INTO wall_offers (player_id, day, at) VALUES (?, ?, ?)').run(d.id, tzDay(now), now); // avval belgilaymiz: xato bo'lsa ham qayta yozilmaydi
     db.prepare('UPDATE players SET last_bot_msg = ? WHERE id = ?').run(now, d.id);
-    try { await send(offerMessage(d, appUrl, db, now, (t) => tr(d.lang, t))); n++; }
+    try { await send(offerMessage(d, appUrl, db, now, (t) => tr(d.lang, t), env)); n++; }
     catch (e) { if (/403|blocked|deactivated|chat not found/i.test((e as Error).message)) db.prepare('UPDATE players SET remind = 0 WHERE id = ?').run(d.id); }
     await new Promise((r) => setTimeout(r, 40));
   }

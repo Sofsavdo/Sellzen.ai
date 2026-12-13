@@ -61,9 +61,9 @@ import { archive, knownContent, contentVersion, createLesson, createUnit, histor
 import { awardXp, submitXp } from './xp';
 import { leagueView } from './league';
 import { assessmentUsage, hasLangAccess, refundAssessment, requirePaidAi, useAssessment } from './entitle';
-import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, tgApi, tgUpload, verifyInitData, verifyWidget, webhookSecret } from './telegram';
+import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, syncTelegramGroupCommands, tgApi, tgUpload, verifyInitData, verifyWidget, webhookSecret } from './telegram';
 import { checkMember, CHANNEL, handleBot, type BotDeps } from './botFlow';
-import { createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, listTelegramGroups, reconcileTelegramGroupRewards, telegramReferralCampaign, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
+import { activeTelegramReferralTerms, createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, listTelegramGroups, reconcileTelegramGroupRewards, telegramReferralCampaign, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
 import { publicPacks } from './packs';
 import { ensureTasteTable, tasteView, tasteVoiceLeft } from './taste';
 import { ensurePayNotifyTable, notifyPayment, type PayEvent } from './payNotify';
@@ -199,6 +199,10 @@ const payNotice = (event: PayEvent, id: string): void => {
 onPaymentPaid((id) => payNotice('paid', id));
 if (bot) setupBot(bot, fetch, { onUsername: (u) => { botUsername = u; } }).then(async (u) => {
   console.log('Telegram bot: @%s (sozlash tugadi%s)', u, bot.publicUrl ? '' : ', PUBLIC_URL yo‘q');
+  if (bot.publicUrl) {
+    const results = await Promise.allSettled(listTelegramGroups(db).map((g) => syncTelegramGroupCommands(bot.token, g.chatRef, g.enabled)));
+    for (const r of results) if (r.status === 'rejected') console.warn('[telegram-group] buyruq menyusi sozlanmadi:', (r.reason as Error).message);
+  }
   // Bot rasmi (public/brand/bot-avatar.jpg): rasm yoki bot o'zgargandagina yuklanadi (Telegram rasmni qayta ishlatishga yo'l qo'ymaydi)
   try {
     const file = new URL('../public/brand/bot-avatar.jpg', import.meta.url).pathname;
@@ -510,6 +514,7 @@ const httpServer = createServer(async (req, res) => {
         supportReply: (m) => handleAdminReply(db, supportDeps(), m as never),
         supportTopic: async (m) => (await handleGroupSetup(db, supportDeps(), m as never, isAdminTg(db, Number((m as { from?: { id?: number } }).from?.id ?? 0)))) || handleTopicMessage(db, supportDeps(), m as never),
         groupInvite: (id) => createGroupInvite(db, api, id),
+        groupCampaign: () => activeTelegramReferralTerms(db),
         groupVerify: (id) => verifyGroupSubscription(db, api, id),
         statText: async () => {
           let members: number | null = null;
@@ -555,6 +560,7 @@ const httpServer = createServer(async (req, res) => {
       if (req.method === 'PUT') {
         const body = await readJson(req, 16_384);
         const group = updateTelegramGroup(db, (body.group ?? {}) as Record<string, unknown>);
+        if (bot) await syncTelegramGroupCommands(bot.token, group.chatRef, group.enabled).catch((e) => console.warn('[telegram-group] buyruq menyusi sozlanmadi:', (e as Error).message));
         audit(db, me.id, 'telegram.group.update', group.chatRef, { enabled: group.enabled, requireSubscription: group.requireSubscription, rewardEnabled: group.rewardEnabled });
         return send(res, 200, { groups: listTelegramGroups(db) });
       }
@@ -565,7 +571,7 @@ const httpServer = createServer(async (req, res) => {
       await tgApi(bot.token, 'setWebhook', {
         url: `${bot.publicUrl}/api/telegram/webhook`,
         secret_token: webhookSecret(bot.token),
-        allowed_updates: ['message', 'callback_query', 'chat_member', 'my_chat_member'],
+        allowed_updates: ['message', 'edited_message', 'callback_query', 'chat_member', 'my_chat_member'],
         drop_pending_updates: false,
       });
       const info = await tgApi<{ url: string; pending_update_count?: number; last_error_message?: string; allowed_updates?: string[] }>(bot.token, 'getWebhookInfo', {});

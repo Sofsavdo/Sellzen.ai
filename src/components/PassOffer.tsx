@@ -31,9 +31,16 @@ export function usePromo(cfg: PayConfig | null): { open: boolean; endsIn: number
 
 export function PassOffer({ compact = false }: { compact?: boolean }) {
   const [cfg, setCfg] = useState<PayConfig | null>(null);
-  useEffect(() => { void payConfig().then(setCfg); }, []);
+  useEffect(() => {
+    const load = () => { void payConfig().then(setCfg); };
+    load();
+    const timer = setInterval(load, 30_000);
+    const onFocus = () => { if (document.visibilityState === 'visible') { void payConfig().then(setCfg); } };
+    document.addEventListener('visibilitychange', onFocus);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onFocus); };
+  }, []);
   const promo = usePromo(cfg);
-  const passes = cfg?.enabled && promo.open ? cfg.limits?.passes : undefined;
+  const passes = cfg?.enabled && promo.open && cfg.limits?.passes?.enabled ? cfg.limits.passes : undefined;
   if (!passes || hasPaidPlan()) return null;
   const items = (['day', 'week'] as Kind[]).filter((k) => passes[k]?.price > 0);
   if (!items.length) return null;

@@ -79,7 +79,7 @@ export interface ServerLimits {
   free: typeof FREE_INFO;
   plans: Record<PlanId, { voiceMin: number; writing: number; speaking: number; voiceDaily?: number }>;
   /** Aksiya: Kun/Hafta pass (narx 0 — o'chiq) */
-  passes?: Record<'day' | 'week', { price: number; voiceMin: number }>;
+  passes?: { enabled: boolean; day: { price: number; voiceMin: number }; week: { price: number; voiceMin: number } };
   /** «Tillar»: paywall holati (0 — hammasi bepul, 1 — oldindan e'lon, 2 — A2+ pullik) */
   lang?: { paywall: number; freeModules?: number; a1Friends?: number; a1Price?: number; a2Friends?: number; a2Price?: number };
 }

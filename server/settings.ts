@@ -70,7 +70,8 @@ export const SETTINGS: SettingDef[] = [
   { key: 'LANG_A2_FRIENDS', group: 'prices', label: 'Tillar: A2+ ni ochish uchun faol do‘stlar', hint: 'Har til alohida; do‘st bilan ochilgani doimiy', def: 5, min: 1, max: 100 },
   { key: 'LANG_A2_PRICE', group: 'prices', label: 'Tillar: A2+ narxi (oyiga, bitta til)', hint: '0 — to‘lov bilan ochish o‘chiq', def: 49_000, min: 0, max: 10_000_000, unit: 'uzs' },
   // Aksiya: Kun pass / Hafta pass (narx 0 — o'chiq). Ovoz daqiqasi cheklangan, shu bilan xarajat nazorat qilinadi.
-  { key: 'PASS_ALWAYS_ON', group: 'prices', label: 'Kun/Hafta ruxsat: doim yoqiq', hint: '1 — aksiya sanasiga qaramaydi (har doim sotuvda); 0 — faqat quyidagi aksiya oynasida', def: 1, min: 0, max: 1 },
+  { key: 'PASS_SALES_ENABLED', group: 'prices', label: 'Kun/Hafta ruxsatlarini sotish', hint: 'O‘chiq bo‘lsa taklif, Telegram xabari va to‘lov yo‘li yashiriladi', def: 0, min: 0, max: 1 },
+  { key: 'PASS_ALWAYS_ON', group: 'prices', label: 'Kun/Hafta ruxsat: doim sotuvda', hint: 'Faqat “Kun/Hafta ruxsatlarini sotish” yoqilganida ishlaydi. 0 bo‘lsa, sana kiritilmagan aksiya o‘chiq turadi.', def: 1, min: 0, max: 1 },
   { key: 'PASS_DAY_PRICE', group: 'prices', label: '1 kunlik ruxsat narxi', hint: '0 — o‘chiq', def: 9_900, min: 0, max: 1_000_000, unit: 'uzs' },
   { key: 'PASS_DAY_VOICE_MIN', group: 'prices', label: '1 kunlik ruxsat: ovozli suhbat', def: 6, min: 0, max: 600, unit: 'min' },
   { key: 'PASS_WEEK_PRICE', group: 'prices', label: '7 kunlik ruxsat narxi', hint: '0 — o‘chiq', def: 29_900, min: 0, max: 5_000_000, unit: 'uzs' },
@@ -112,8 +113,9 @@ export const PRICING_V2: Record<string, number> = {
 };
 export function applyPricingV2(db: DatabaseSync, env: NodeJS.ProcessEnv = process.env, now = Date.now()): string[] {
   if (db.prepare("SELECT 1 FROM app_settings WHERE key = '_pricing_v2'").get()) return [];
-  const have = new Set((db.prepare('SELECT key FROM app_settings').all() as { key: string }[]).map((r) => r.key));
-  const patch = Object.fromEntries(Object.entries(PRICING_V2).filter(([k]) => have.has(k)));
+  const saved = new Map((db.prepare('SELECT key, value FROM app_settings').all() as { key: string; value: number }[]).map((r) => [r.key, r.value]));
+  // Nolinchi pass narxi — admin ataylab o‘chirgan degani; bir martalik tarif migratsiyasi uni qayta yoqmasin.
+  const patch = Object.fromEntries(Object.entries(PRICING_V2).filter(([k]) => saved.has(k) && !(k.startsWith('PASS_') && k.endsWith('_PRICE') && saved.get(k) === 0)));
   if (Object.keys(patch).length) updateSettings(db, patch, null, now, env);
   db.prepare("INSERT INTO app_settings (key, value, updated_at, updated_by) VALUES ('_pricing_v2', 1, ?, NULL)").run(now);
   return Object.keys(patch);
@@ -168,7 +170,7 @@ export function publicLimits(env: NodeJS.ProcessEnv = process.env) {
       all: { voiceMin: v('PLAN_ALL_VOICE_MINUTES'), writing: v('PLAN_ALL_WRITING'), speaking: v('PLAN_ALL_SPEAKING') },
       premium: { voiceMin: v('PREMIUM_DAILY_MINUTES') * 30, voiceDaily: v('PREMIUM_DAILY_MINUTES'), writing: v('PLAN_PREMIUM_WRITING'), speaking: v('PLAN_PREMIUM_SPEAKING') },
     },
-    passes: { day: { price: v('PASS_DAY_PRICE'), voiceMin: v('PASS_DAY_VOICE_MIN') }, week: { price: v('PASS_WEEK_PRICE'), voiceMin: v('PASS_WEEK_VOICE_MIN') } },
+    passes: { enabled: v('PASS_SALES_ENABLED') === 1, day: { price: v('PASS_DAY_PRICE'), voiceMin: v('PASS_DAY_VOICE_MIN') }, week: { price: v('PASS_WEEK_PRICE'), voiceMin: v('PASS_WEEK_VOICE_MIN') } },
     referral: { xp: v('REF_XP') },
     coach: { textPerDay: v('AI_COACH_DAILY_LIMIT') },
     lang: { paywall: v('LANG_PAYWALL'), freeModules: v('LANG_FREE_MODULES'), a1Friends: v('LANG_A1_FRIENDS'), a1Price: v('LANG_A1_PRICE'), a2Friends: v('LANG_A2_FRIENDS'), a2Price: v('LANG_A2_PRICE') },

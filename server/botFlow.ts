@@ -45,6 +45,8 @@ export interface BotDeps {
   supportTopic?: (m: unknown) => Promise<boolean>;
   /** /taklif: Sellzen guruhiga foydalanuvchiga xos Telegram taklif havolasi. */
   groupInvite?: (tgId: number) => Promise<string>;
+  /** Joriy admin boshqaradigan guruh kampaniyasi shartlari. */
+  groupCampaign?: () => { holdDays: number; channelRef: string; tiers: { members: number; days: number }[] } | null;
   groupVerify?: (tgId: number) => Promise<boolean>;
 }
 
@@ -159,7 +161,9 @@ export function helpMsg(chatId: number, tr: Tr): Record<string, unknown> {
     text: [
       tr('Buyruqlar:'),
       `/start — ${tr('boshlash')}`, `/app — ${tr('ilovani ochish')}`, `/ilova — ${tr('ilovani telefonga o‘rnatish')}`, `/level — ${tr('darajani aniqlash')}`, `/mock — ${tr('bepul mock test')}`, `/coach — ${tr('Sellzen')}`, `/korean — ${tr('koreys tili kursi')}`,
+      `/til — ${tr('bot tilini tanlash')}`, `/taklif — ${tr('guruhga do‘st taklif qilish')}`, `/guruh — ${tr('kanal obunasini tekshirish')}`,
       `/remind — ${tr('kunlik eslatmani yoqish')}`, `/stop — ${tr('eslatmani o‘chirish')}`, `/parol — ${tr('parolni tiklash (telefon raqam bilan kirsangiz)')}`,
+      '', tr('Guruhda admin bo‘lsangiz: /quiz — haftalik musobaqani boshlash.'),
       '', tr('Savol bo‘lsa, shu yerga yozing — jamoamiz javob beradi.'),
     ].join('\n'),
   };
@@ -274,7 +278,12 @@ export async function handleBot(update: unknown, d: BotDeps): Promise<void> {
   if (name === 'taklif' && d.groupInvite) {
     try {
       const link = await d.groupInvite(from.id);
-      await d.api('sendMessage', { chat_id: chatId, text: `Do‘stlaringizni Sellzen guruhiga taklif qiling:\n${link}\n\nHisobga faqat yangi a’zo guruhda kamida 7 kun qolib, kanalga obuna bo‘lsa va Sellzen’da dars bajarsa olinadi. Mukofotlar: 10 ta — 1 oy Starter, 25 ta — 3 oy, 50 ta — 6 oy, 100 ta — 12 oy.` });
+      const campaign = d.groupCampaign?.();
+      const tiers = campaign?.tiers.map((t) => `${t.members} ta — ${t.days} kun Starter`).join('\n') ?? '';
+      const terms = campaign
+        ? `\n\nMukofot sharti: yangi a’zo guruhda ${campaign.holdDays} kun qolishi, ${campaign.channelRef} kanaliga obuna bo‘lishi va Sellzen’da dars bajarishi kerak.\n${tiers ? `Pog‘onalar:\n${tiers}` : ''}`
+        : '\n\nHozir guruh takliflari uchun faol Starter kampaniyasi yo‘q.';
+      await d.api('sendMessage', { chat_id: chatId, text: `Do‘stlaringizni Sellzen guruhiga taklif qiling:\n${link}${terms}` });
     } catch (e) { await d.api('sendMessage', { chat_id: chatId, text: `Taklif havolasi yaratilmadi. Sellzenbot guruhda admin va «A’zolarni taklif qilish» huquqiga ega ekanini tekshiring. (${String((e as Error).message).slice(0, 100)})` }); }
     return;
   }

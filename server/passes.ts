@@ -18,6 +18,7 @@ export function passInfo(kind: PassKind, env: NodeJS.ProcessEnv = process.env): 
 }
 /** Faqat yoqilgan (narxi > 0) passlar. */
 export function activePasses(env: NodeJS.ProcessEnv = process.env): { kind: PassKind; price: number; voiceMin: number; days: number }[] {
+  if (settingValue('PASS_SALES_ENABLED', env) !== 1) return [];
   return (['day', 'week'] as PassKind[]).map((kind) => ({ kind, ...passInfo(kind, env) })).filter((p) => p.price > 0);
 }
 
@@ -104,8 +105,10 @@ export function setPromo(db: DatabaseSync, startsAt: unknown, endsAt: unknown): 
 }
 /** Aksiya hozir yoqiqmi (oyna sozlanmagan bo'lsa — har doim). */
 export function promoOpen(db: DatabaseSync, now: number, env: NodeJS.ProcessEnv = process.env): boolean {
+  if (settingValue('PASS_SALES_ENABLED', env) !== 1) return false;
   if (settingValue('PASS_ALWAYS_ON', env) === 1) return true; // egasi, 2026-12-08: kun/hafta ruxsat doim sotuvda
   const w = getPromo(db);
+  if (w.startsAt === null && w.endsAt === null) return false; // doim yoqiq o‘chiq va sana belgilanmagan — pass sotilmaydi
   return (w.startsAt === null || now >= w.startsAt) && (w.endsAt === null || now < w.endsAt);
 }
 
