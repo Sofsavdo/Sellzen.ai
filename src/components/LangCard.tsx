@@ -11,16 +11,24 @@ export const TILES: { code: FlagCode; href: string; name: () => string }[] = [
   { code: 'tr', href: '#/til/tr', name: () => L('Turkcha') },
 ];
 export function LangCard() {
+  const group = (copy = false) => (
+    <div className={`ls-group${copy ? ' ls-group-copy' : ''}`} aria-hidden={copy || undefined}>
+      {TILES.map((t) => (
+        <a key={t.code} className="ls-tile" href={t.href} tabIndex={copy ? -1 : undefined}>
+          <Flag code={t.code} />
+          <b>{t.name()}</b>
+        </a>
+      ))}
+    </div>
+  );
   return (
     <section className="card lang-strip" aria-labelledby="ls-h">
       <div className="ls-head"><h3 id="ls-h">{L('Tillar')}</h3><a href="#/til">{L('Hammasi')} <ArrowRight size={14} aria-hidden="true" /></a></div>
-      <div className="ls-row">
-        {TILES.map((t) => (
-          <a key={t.code} className="ls-tile" href={t.href}>
-            <Flag code={t.code} />
-            <b>{t.name()}</b>
-          </a>
-        ))}
+      <div className="ls-row" role="group" aria-label={L('Til kursini tanlang')}>
+        <div className="ls-track">
+          {group()}
+          {group(true)}
+        </div>
       </div>
     </section>
   );

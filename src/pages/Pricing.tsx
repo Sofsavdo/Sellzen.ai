@@ -1,5 +1,5 @@
 import { Accent } from '../components/Accent';
-import { Crown, Gift, Info, MessageCircle, Sparkles, Target, Bot, Mic } from 'lucide-react';
+import { Crown, Gift, Info, Sparkles, Target, Bot, Mic } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { PLANS_ON_SALE, SALE_PERIODS, SALE_PLANS, periodPrice, type PlanId } from '../config';
 import { planFor, planRows } from '../lib/planRows';
@@ -100,7 +100,6 @@ export default function Pricing() {
       <PromoRedeem />
 
       <div className="card">
-        <p className="row" style={{ margin: '0 0 10px', gap: 8, alignItems: 'center' }}><MessageCircle size={16} aria-hidden="true" /> <span>{L('To‘lov bo‘yicha savol yoki muammo bormi?')}</span> <a className="btn" href="#/support">{L('Adminga yozish')}</a></p>
         <details className="fold"><summary>{L('To‘lov qanday ishlaydi')}</summary>
         <ul className="plain">
           <li>{L('To‘lov bank kartasiga o‘tkazma orqali: ilova aniq summa va karta raqamini ko‘rsatadi, o‘tkazma qilingach obuna bir necha soniyada o‘zi yoqiladi.')}</li>

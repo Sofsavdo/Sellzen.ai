@@ -17189,5 +17189,10 @@
  "Ism 2–20 belgi: harf, raqam, bo‘shliq, _ . -": "Имя: 2–20 символов — буквы, цифры, пробел, _ . -",
  "Parol shart emas. Ismingiz reyting va duellarda ko‘rinadi.": "Пароль не нужен. Ваше имя будет видно в рейтинге и дуэлях.",
  "Reytingda qatnashish uchun hisobingizga kiring. Ismingiz reytingda ko‘rinadi.": "Войдите, чтобы участвовать в рейтинге. Ваше имя будет в таблице.",
- "Bu bo‘lim faqat metodist va adminlar uchun. Ruxsat olish uchun administratorga ismingizni yuboring:": "Этот раздел доступен только методистам и администраторам. Отправьте администратору своё имя, чтобы запросить доступ:"
+ "Bu bo‘lim faqat metodist va adminlar uchun. Ruxsat olish uchun administratorga ismingizni yuboring:": "Этот раздел доступен только методистам и администраторам. Отправьте администратору своё имя, чтобы запросить доступ:",
+ "Til kursini tanlang": "Выберите языковой курс",
+ "Haftada {0}/{1} dars": "За неделю: {0}/{1} уроков",
+ "Yana {0} ta vazifa": "Ещё заданий: {0}",
+ "Kamroq ko‘rsatish": "Показать меньше",
+ "Sotib olish": "Купить"
 }
