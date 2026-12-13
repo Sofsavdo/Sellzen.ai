@@ -81,7 +81,9 @@ export const AGENT_TEMPLATE = {
     asr: { quality: 'high', provider: 'scribe_v3_live', user_input_audio_format: 'pcm_16000' },
     turn: {
       turn_timeout: 10, turn_eagerness: 'eager', speculative_turn: true,
-      soft_timeout_config: { timeout_seconds: 1.5, message: 'Hmm...', disable_until_first_user_message: true },
+      // “Hmm…” at 1.5s sounded like a deliberate thinking pause. Disable the filler;
+      // the per-call override below applies this to agents that already exist too.
+      soft_timeout_config: { timeout_seconds: -1, message: 'Hmm...', disable_until_first_user_message: true },
     },
     conversation: { max_duration_seconds: 600, client_events: ['audio', 'interruption', 'agent_response', 'user_transcript', 'agent_response_correction', 'agent_tool_response'] },
   },
@@ -92,6 +94,7 @@ export const AGENT_TEMPLATE = {
         tts: { voice_id: true },
         asr: { keywords: true },
         conversation: { max_duration_seconds: true, text_only: true },
+        turn: { soft_timeout_config: true },
       },
     },
   },
@@ -129,11 +132,71 @@ async function findOrCreateAgent(cfg: AgentConfig, log: (m: string) => void): Pr
   return id;
 }
 
+/** Female selection must not silently reuse the agent's default male voice. Prefer a configured ID;
+ * otherwise resolve a female voice available to this API account once during startup. */
+async function resolveFemaleVoice(cfg: AgentConfig, log: (m: string) => void): Promise<void> {
+  if (cfg.voiceFemale) {
+    const check = await elGet(cfg, `/v1/voices/${encodeURIComponent(cfg.voiceFemale)}`).catch(() => null);
+    if (check?.ok) return;
+    if (check?.status !== 404) { log('[live] sozlangan ayol ovozi tekshirilmadi; mavjud ID saqlanadi'); return; }
+    log('[live] sozlangan ayol ovozi bu hisobda yo‘q; standart ayol ovozi qidirilmoqda');
+    cfg.voiceFemale = null;
+  }
+  try {
+    const r = await elGet(cfg, '/v2/voices?voice_type=default&gender=female&use_cases=conversational&page_size=100&include_total_count=false');
+    if (!r.ok) throw await elErr('voices', r);
+    const voices = ((await r.json()) as { voices?: { voice_id?: string; name?: string; labels?: Record<string, string>; sharing?: { labels?: Record<string, string> } }[] }).voices ?? [];
+    const voice = voices.find((v) => v.voice_id && String(v.labels?.gender ?? v.sharing?.labels?.gender ?? '').toLowerCase() === 'female') ?? voices.find((v) => !!v.voice_id);
+    if (!voice?.voice_id) { log('[live] ElevenLabs hisobida female voice topilmadi; ayol ovozi tanlovi ishlamasligi mumkin'); return; }
+    cfg.voiceFemale = voice.voice_id;
+    log(`[live] ayol ovozi topildi: ${String(voice.name ?? voice.voice_id).slice(0, 60)}`);
+  } catch (e) { log(`[live] ayol ovozi avtomatik topilmadi: ${(e as Error).message.slice(0, 120)}`); }
+}
+
+/** Existing agents were created before soft-timeout overrides were allowed. Migrate their setting and
+ * override allowlist while preserving the rest of the account's current agent configuration. */
+async function ensureAgentNoThinkingFiller(cfg: AgentConfig, agentId: string, log: (m: string) => void): Promise<void> {
+  try {
+    const get = await elGet(cfg, `/v1/convai/agents/${encodeURIComponent(agentId)}`);
+    if (!get.ok) throw await elErr('agent config', get);
+    const current = await get.json() as Record<string, any>;
+    const conversation = current.conversation_config ?? {};
+    const turn = conversation.turn ?? {};
+    const soft = turn.soft_timeout_config ?? {};
+    const platform = current.platform_settings ?? {};
+    const overrides = platform.overrides ?? {};
+    const callOverrides = overrides.conversation_config_override ?? {};
+    const turnOverrides = callOverrides.turn ?? {};
+    if (Number(soft.timeout_seconds) <= 0 && turnOverrides.soft_timeout_config === true) return;
+    const updatedConversation = {
+      ...conversation,
+      turn: { ...turn, soft_timeout_config: { ...soft, timeout_seconds: -1 } },
+    };
+    const updatedPlatform = {
+      ...platform,
+      overrides: {
+        ...overrides,
+        conversation_config_override: {
+          ...callOverrides,
+          turn: { ...turnOverrides, soft_timeout_config: true },
+        },
+      },
+    };
+    const patch = await (cfg.fetchImpl ?? fetch)(`${cfg.baseUrl}/v1/convai/agents/${encodeURIComponent(agentId)}`, {
+      method: 'PATCH', headers: { 'xi-api-key': cfg.key, 'content-type': 'application/json' },
+      body: JSON.stringify({ conversation_config: updatedConversation, platform_settings: updatedPlatform }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!patch.ok) throw await elErr('agent config update', patch);
+    log('[live] existing agent updated: thinking filler disabled');
+  } catch (e) { log(`[live] existing agent filler sozlamasi yangilanmadi: ${(e as Error).message.slice(0, 120)}`); }
+}
+
 /** Shu kalit hisobidagi agent ID: berilgan ID → nomi bo'yicha → yangisini yaratish. Natija keshlanadi; xatodan keyin 60 s kutiladi. */
 export function resolveAgent(cfg: AgentConfig, log: (m: string) => void = console.log): Promise<string> {
   if (cfg.resolved) return cfg.resolved;
   if (cfg.resolveFailedAt && Date.now() - cfg.resolveFailedAt < RESOLVE_RETRY_MS && cfg.resolveError) return Promise.reject(cfg.resolveError);
-  const p = findOrCreateAgent(cfg, log);
+  const p = findOrCreateAgent(cfg, log).then(async (id) => { await Promise.all([ensureAgentNoThinkingFiller(cfg, id, log), resolveFemaleVoice(cfg, log)]); return id; });
   cfg.resolved = p;
   p.catch((e: Error) => { if (cfg.resolved === p) { cfg.resolved = null; cfg.resolveFailedAt = Date.now(); cfg.resolveError = e; } });
   return p;
@@ -179,7 +242,6 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
   const adult = url.searchParams.get('adult') === '1';
   const style = clampStyle(url.searchParams.get('style') ?? (adult ? 2 : 0), adult);
   const female = url.searchParams.get('voice') === 'f';
-  const voiceId = female ? cfg.voiceFemale : cfg.voiceMale;
   const cont = url.searchParams.get('cont') === '1';
   // asr: true — agentga o'quvchi gapi matn bo'lib boradi (ElevenLabs o'zi tanidi), ko'rsatma shunga mos
   const systemText = `${d.prompt({ adult, native: d.native(lang), level: url.searchParams.get('level'), firstCall: ctx.firstCall, memory: ctx.memory, style, ptt, asr: true })}\n\n${AGENT_BREVITY}`;
@@ -271,6 +333,7 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
     let wsUrl: string;
     try { wsUrl = await signedUrl(cfg, 5000, log); } catch (e) { handOver((e as Error).message.slice(0, 120)); return; }
     if (closed) return;
+    const voiceId = female ? cfg.voiceFemale : cfg.voiceMale;
     const ws = new WebSocket(wsUrl);
     upstream = ws;
     ws.on('open', () => {
@@ -279,6 +342,7 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
         conversation_config_override: {
           agent: { prompt: { prompt: systemText }, first_message: '', language: agentLanguage(lang) },
           ...(voiceId ? { tts: { voice_id: voiceId } } : {}),
+          turn: { soft_timeout_config: { timeout_seconds: -1 } },
           conversation: { max_duration_seconds: Math.ceil(allowance) + 30 },
         },
         dynamic_variables: { sellzen_player: String(who.id), sellzen_lang: lang },

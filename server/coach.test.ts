@@ -117,7 +117,7 @@ console.log('coach.test: OK');
   assert.match(p, /FOLLOW THE CONVERSATION/); assert.match(p, /Never switch language in the middle of a sentence or a thought/);
   assert.match(p, /Roast ONLY real English mistakes/); assert.match(p, /not for being hard to understand or for a speech-recognition error/); assert.match(p, /the problem is on your side/);
   for (const st of [0, 1, 2, 3] as const) assert.doesNotMatch(blp({ ...base, style: st, ptt: true }), /g'o'ldirayapsan|Aniqroq gapir/, 'tushunmaslikda o‘quvchini ayblovchi namuna qator yo‘q');
-  assert.match(p, /COMPLETE THOUGHTS/); assert.match(p, /ALWAYS finish your thought/);
+  assert.match(p, /Keep spoken replies concise: usually one or two short sentences/); assert.match(p, /Finish the thought/);
   assert.doesNotMatch(p, /SHORT TURNS|at most 2 short spoken sentences/, 'fikrni qisqartiruvchi eski qoida yo‘q');
   assert.match(p, /YOUR ROLE/); assert.match(p, /LEARNER CONTEXT/); assert.match(p, /Teach by voice/); assert.match(p, /ONE task at a time/); assert.match(p, /the app opens it automatically/);
   assert.doesNotMatch(p, /Lessons section of the Sellzen app/, 'eski "darslar bo‘limida" qoidasi yo‘q — ustoz o‘zi o‘rgatadi va yo‘naltiradi');

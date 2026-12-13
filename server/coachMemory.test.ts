@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { enqueueMemoryJob, ensureMemoryTable, getMemory, memoryForPrompt, mergeMemory, parseSummary, runMemoryJobs, saveMemory, summaryPrompt, MAX_MISTAKES } from './coachMemory';
-import { buildLivePrompt, clampStyle, emotionOf, liveKickoff, reactionWords, KICKOFF_MOVES } from './coach';
+import { buildLivePrompt, clampStyle, emotionOf, liveKickoff, reactionWords } from './coach';
 
 // AI javobini qat'iy tekshirish: shaxsiy ma'lumot, bo'sh/teng juftlar, buzuq JSON — tashlanadi
 const p = parseSummary('Here: {"mistakes":[{"wrong":"I am agree","right":"I agree"},{"wrong":"he go","right":"he goes"},{"wrong":"call me 998901234567","right":"x"},{"wrong":"same","right":"same"}],"topics":["football","email me a@b.uz"]} ok');
@@ -38,8 +38,7 @@ for (const t of [first, again]) {
   assert.ok(t.includes('Your name is "Sellzen" — never add "AI" to it') && !/Sellzen AI/.test(t), 'ism: Sellzen, "AI" so‘zisiz');
   assert.ok(/Accented or broken English is NORMAL/.test(t) && /Never ask them to speak louder or repeat just because of an accent/.test(t), 'aksent uchun qayta so‘ramaydi');
   assert.ok(/Never do this twice in a row/.test(t), 'qayta so‘rash ketma-ket emas');
-  // 2026-11-24 (egasi, Preppy tahlili): ustoz fikrni oxirigacha aytishi kerak — avvalgi "2 ta qisqa gap" qoidasi o'rniga "to'liq fikr (2–5 gap)"
-  assert.ok(/COMPLETE THOUGHTS/.test(t) && /ALWAYS finish your thought/.test(t) && !/at most 2 short spoken sentences/.test(t), 'to‘liq fikr, kesilmaydi');
+  assert.ok(/Keep spoken replies concise: usually one or two short sentences/.test(t) && /Finish the thought/.test(t), 'jonli javoblar qisqa va tugallangan');
   // Til: suhbat tiliga ergashadi, fikrni bitta tilda tugatadi; almashtirish — ataylab va e'lon qilib; tuzatish izohi ona tilida to'liq gap bilan
   assert.ok(/FOLLOW THE CONVERSATION/.test(t) && /for the WHOLE thought/.test(t) && /Never switch language in the middle of a sentence or a thought/.test(t), 'tilni o‘rtada almashtirmaydi');
   assert.ok(/explain why in Uzbek in one complete sentence/.test(t), 'izoh ona tilida, faqat inglizcha emas');
@@ -94,8 +93,8 @@ assert.equal(emotionOf('Hello! How are you today?'), 'neutral', 'salom — jahl 
 assert.ok(buildLivePrompt({ adult: false, native: 'English' }).includes('Speak ONLY English'));
 assert.ok(first.includes('UZBEK QUALITY') && first.includes('adabiy') && !buildLivePrompt({ adult: false, native: 'Russian' }).includes('UZBEK QUALITY'), 'o‘zbekcha — adabiy til, shevasiz');
 assert.match(liveKickoff({ firstCall: true, hasMemory: false }), /Introduce yourself once/);
-assert.match(liveKickoff({ firstCall: false, hasMemory: true }), /Do NOT introduce yourself.*MEMORY/);
-assert.match(liveKickoff({ firstCall: false, hasMemory: false }), /Do NOT introduce yourself or say your name/);
+assert.match(liveKickoff({ firstCall: false, hasMemory: true }), /returned for another call.*do not force a saved mistake/);
+assert.match(liveKickoff({ firstCall: false, hasMemory: false }), /returned for another call.*tell you what is on their mind/);
 
 // 2026-11-25 (egasi: "hatolarni eslab qolib shu bo'yicha ishlash, fikrlash, bir xil ssenariy zeriktiradi")
 // Boy xotira: tuzatilgan xatolar, kuzatuv savoli, o'quvchi haqida eslatma
@@ -112,8 +111,8 @@ assert.equal(m3b.mistakes.find((x) => x.wrong === 'he go')!.count, 3); assert.eq
 const m4 = mergeMemory(m3, { mistakes: [], topics: [] }, 5000);
 assert.equal(m4.followUp, undefined); assert.equal(m4.note, rich.note); assert.deepEqual(m4.mastered, ['he goes']);
 const mp3 = memoryForPrompt(m3);
-assert.ok(mp3.startsWith('MEMORY from previous calls') && mp3.includes('already fixed') && mp3.includes('"he goes"') && mp3.includes('Follow up from last time: Ask how the football') && mp3.includes('avoids past tense'));
-assert.ok(mp3.includes('remind them that they made it before') && mp3.includes('praise that specific improvement'), 'takroriy xatoni eslatadi, tuzatilganini maqtaydi');
+assert.ok(mp3.startsWith('MEMORY from previous calls') && mp3.includes('already fixed') && mp3.includes('"he goes"') && mp3.includes('A possible follow-up from a previous call: Ask how the football') && mp3.includes('avoids past tense'));
+assert.ok(mp3.includes('Do not make one of these the opening topic') && mp3.includes('Avoid drilling the same item in consecutive calls'), 'xotira takroriy ssenariyni majburlamaydi');
 assert.ok(summaryPrompt([{ who: 'learner', text: 'he goes home' }], 'Uzbek', m2).system.includes('KNOWN MISTAKES from earlier calls: "he go" → "he goes"'), 'tuzatilganini aniqlash uchun eski xatolar beriladi');
 
 // Xotira navbati: AI band bo'lsa yo'qolmaydi — keyinroq qayta uriniladi, 5-xatodan keyin tashlanadi; muvaffaqiyatda yozuv o'chadi
@@ -139,16 +138,15 @@ assert.ok(summaryPrompt([{ who: 'learner', text: 'he goes home' }], 'Uzbek', m2)
 
 // Fikrlash va xilma-xillik: ustoz har javobdan oldin o'ylaydi, harakatlarni almashtiradi
 for (const t of [first, again]) {
-  assert.ok(t.includes('THINK BEFORE YOU SPEAK') && t.includes('the most useful to fix right now') && t.includes('React to the CONTENT first'), 'fikrlash bo‘limi');
+  assert.ok(t.includes('THINK BEFORE YOU SPEAK') && t.includes('answer the point directly') && t.includes('React to the detail'), 'bevosita javob berish');
   assert.ok(t.includes('mistakes they make in THIS call') && t.includes('make the next question harder'), 'qo‘ng‘iroq ichida xatoga qaytadi, qiyinlikni moslaydi');
   assert.ok(t.includes('CONVERSATION MOVES') && t.includes('role-play') && t.includes('Never use the same move twice in a row'), 'bir xil ssenariy emas');
 }
 // Kickoff har safar boshqacha; kuzatuv savoli birinchi
-const kicks = new Set(KICKOFF_MOVES.map((_, i) => liveKickoff({ firstCall: false, hasMemory: false, rnd: () => (i + 0.5) / KICKOFF_MOVES.length })));
-assert.equal(kicks.size, KICKOFF_MOVES.length, 'har xil ochilish');
-for (const k of kicks) assert.ok(k.startsWith('(The learner') && /Do NOT introduce yourself or say your name/.test(k));
+const k = liveKickoff({ firstCall: false, hasMemory: true, plan: 'LEARNER CONTEXT: level B1.' });
+assert.ok(k.startsWith('(The learner returned') && k.includes('Follow their lead') && !/either-or question|today.s focus/i.test(k), 'qaytgan o‘quvchiga bir xil reja majburlanmaydi');
 const kf = liveKickoff({ firstCall: false, hasMemory: true, followUp: 'Ask how the football match went', rnd: () => 0 });
-assert.match(kf, /Do NOT introduce yourself.*First ask about this from last time: Ask how the football match went.*MEMORY/);
+assert.match(kf, /returned for another call.*A previous call mentioned this: Ask how the football match went.*only if it feels timely/);
 assert.ok(!liveKickoff({ firstCall: true, hasMemory: false, followUp: 'x' }).includes('last time'), 'birinchi qo‘ng‘iroqda kuzatuv yo‘q');
 // 2026-11-25 (egasi: "juda ko'p inglizcha gapiryapti, 0 yoki A1 dan kirgan odam qiynaladi; tushuntirishlar ham inglizchada")
 {
@@ -170,7 +168,7 @@ assert.ok(!liveKickoff({ firstCall: true, hasMemory: false, followUp: 'x' }).inc
   const k1 = liveKickoff({ firstCall: true, hasMemory: false, level: 'A1', native: 'Uzbek (Latin script)' });
   assert.ok(/Introduce yourself once/.test(k1) && k1.includes('easy question in Uzbek') && !k1.includes('in English.'), 'boshlovchi birinchi qo‘ng‘iroq — o‘zbekcha');
   const k2 = liveKickoff({ firstCall: false, hasMemory: false, level: 'A2', native: 'Uzbek (Latin script)', rnd: () => 0 });
-  assert.ok(/Do NOT introduce yourself or say your name/.test(k2) && k2.includes('Speak Uzbek (this learner is a beginner)') && !k2.includes('Speak English.'));
+  assert.ok(k2.includes('Speak Uzbek (this learner is a beginner)') && !k2.includes('Speak English.'));
   assert.ok(liveKickoff({ firstCall: false, hasMemory: false, level: 'C1', native: 'Uzbek (Latin script)', rnd: () => 0 }).includes('Speak English.'));
 }
 // 2026-11-25 (egasi: "ko'p hollarda voy tovba deb qaytaryapti, so'z boyligini ko'paytir")
@@ -193,13 +191,12 @@ console.log('coachMemory: OK');
 // 2026-12-05 (egasi: "har kuni bir xil narsa so'rayapti, dars shaklida bo'lsin, robot bilan gaplashayotgandek his qilmasin, talaffuz aralashib ketyapti")
 {
   const t = buildLivePrompt({ adult: false, native: 'Uzbek (Latin script)', level: 'B1', rnd: () => 0.3 });
-  assert.ok(t.includes('SESSION FLOW') && t.includes('LESSON MODE') && t.includes('FREE TALK MODE') && t.includes('LESSON INVITATION'), 'dars oqimi: taklif → dars yoki erkin suhbat');
-  assert.ok(t.includes('REAL CONVERSATION') && t.includes('Stay on the topic THEY chose') && t.includes('sympathy'), 'jonli suhbat: hamdardlik, mavzuda qolish');
+  assert.ok(t.includes('TEACH NATURALLY') && t.includes('offer a mini-lesson only when it fits naturally') && /do not announce a daily focus/i.test(t), 'erkin va tabiiy o‘qitish');
+  assert.ok(t.includes('REAL CONVERSATION') && t.includes('Stay with the learner’s topic') && t.includes('sympathy'), 'jonli suhbat: hamdardlik, mavzuda qolish');
   assert.ok(t.includes('PRONUNCIATION AND LANGUAGE SEPARATION') && t.includes('its OWN short sentence'), 'talaffuz: inglizcha ibora alohida gapda');
   assert.ok(t.includes('TOPIC IDEAS') && /skip daily-routine stock questions/.test(t), 'mavzu banki');
   const a = buildLivePrompt({ adult: false, native: 'Uzbek (Latin script)', rnd: () => 0.1 }), b = buildLivePrompt({ adult: false, native: 'Uzbek (Latin script)', rnd: () => 0.8 });
   assert.notEqual(a.match(/TOPIC IDEAS[^\n]*/)?.[0], b.match(/TOPIC IDEAS[^\n]*/)?.[0], 'har qo‘ng‘iroqda boshqa mavzular');
   const k = liveKickoff({ firstCall: false, hasMemory: true, rnd: () => 0 });
-  assert.ok(/either-or question: a short voice lesson/.test(k) && /no stock questions about breakfast, tea or coffee/.test(k), 'qo‘ng‘iroq boshida dars/erkin suhbat tanlovi');
-  assert.ok(!/tea or coffee, mountains or sea/.test(KICKOFF_MOVES.join(' ')), 'eski doimiy savollar yo‘q');
+  assert.ok(/respond to what they say/.test(k) && !/either-or question|today.s focus/i.test(k), 'qo‘ng‘iroq boshida mavzu tanlashni majburlamaydi');
 }
