@@ -62,7 +62,8 @@ import { awardXp, submitXp } from './xp';
 import { leagueView } from './league';
 import { assessmentUsage, hasLangAccess, refundAssessment, requirePaidAi, useAssessment } from './entitle';
 import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, tgApi, tgUpload, verifyInitData, verifyWidget, webhookSecret } from './telegram';
-import { checkMember, CHANNEL, handleBot } from './botFlow';
+import { checkMember, CHANNEL, handleBot, type BotDeps } from './botFlow';
+import { createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, listTelegramGroups, reconcileTelegramGroupRewards, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
 import { publicPacks } from './packs';
 import { ensureTasteTable, tasteView, tasteVoiceLeft } from './taste';
 import { ensurePayNotifyTable, notifyPayment, type PayEvent } from './payNotify';
@@ -140,6 +141,7 @@ function botLangOf(tgId: number): string | undefined {
   try { return (db.prepare('SELECT lang FROM players WHERE tg_id = ?').get(tgId) as { lang?: string | null } | undefined)?.lang ?? undefined; } catch { return undefined; }
 }
 ensureSettings(db); // admin paneldagi limitlar va narxlar (Railway qiymatidan ustun)
+ensureTelegramGroupTables(db); // Sellzen Telegram guruh moderatsiyasi va taklif kampaniyasi
 startAutoBackup(DB_FILE); // kunlik zaxira nusxa: <DB papkasi>/backups, 14 kun
 expireIdleSessions(db); setInterval(() => expireIdleSessions(db), 86_400_000).unref(); purgeCreatorData(db); setInterval(() => purgeCreatorData(db), 86_400_000).unref(); // creator click/barmoq izi saqlash muddati
 // Mukofotni avtomatik hisoblash: yoqilgan qoida bo'lsagina; yozuvlar faqat "kutilmoqda" (admin tasdiqlamaguncha hech narsa o'tmaydi). Har 6 soatda; kutish davri (hold) o'tgan hodisalar olinadi.
@@ -210,6 +212,18 @@ if (bot) setupBot(bot, fetch, { onUsername: (u) => { botUsername = u; } }).then(
     console.log('Telegram bot rasmi yangilandi');
   } catch (e) { console.error('Telegram bot rasmi:', (e as Error).message); }
 }).catch((e) => console.error('Telegram bot sozlanmadi:', (e as Error).message));
+if (bot) {
+  let groupRewardBusy = false;
+  const tickGroupRewards = async () => {
+    if (groupRewardBusy) return;
+    groupRewardBusy = true;
+    try { const days = await reconcileTelegramGroupRewards(db, (m, b) => tgApi(bot.token, m, b)); if (days) console.log('[telegram-group] Starter mukofoti berildi: %d kun', days); }
+    catch (e) { console.error('[telegram-group] reward reconcile:', (e as Error).message); }
+    finally { groupRewardBusy = false; }
+  };
+  setTimeout(() => void tickGroupRewards(), 60_000).unref();
+  setInterval(() => void tickGroupRewards(), 6 * 3_600_000).unref();
+}
 const tts = ttsConfigFromEnv(process.env.TTS_CACHE_DIR ?? `${dirname(DB_FILE)}/tts-cache`);
 
 let shuttingDown = false; // SIGTERM kelgach true (salomatlik tekshiruvi 503 qaytaradi)
@@ -476,7 +490,7 @@ const httpServer = createServer(async (req, res) => {
         const f = fr.message?.from ?? fr.callback_query?.from;
         if (f?.id && f.username) db.prepare('UPDATE players SET tg_username = ? WHERE tg_id = ? AND COALESCE(tg_username, \'\') <> ?').run(f.username, f.id, f.username);
       } catch { /* ahamiyatsiz */ }
-      void handleBot(upd, {
+      const botDeps: BotDeps = {
         api, publicUrl: bot.publicUrl,
         // Til: saytda tanlangan til (bog'langan hisob bo'lsa), bo'lmasa Telegram ilovasi tili
         // Bot tili: /til da tanlangan → saytda saqlangan (players.lang) → Telegram tili → inglizcha (qo'llab-quvvatlanmaydigan til uchun xalqaro asosiy til)
@@ -495,13 +509,48 @@ const httpServer = createServer(async (req, res) => {
         isAdmin: (id) => isAdminTg(db, id),
         supportReply: (m) => handleAdminReply(db, supportDeps(), m as never),
         supportTopic: async (m) => (await handleGroupSetup(db, supportDeps(), m as never, isAdminTg(db, Number((m as { from?: { id?: number } }).from?.id ?? 0)))) || handleTopicMessage(db, supportDeps(), m as never),
+        groupInvite: (id) => createGroupInvite(db, api, id),
+        groupVerify: (id) => verifyGroupSubscription(db, api, id),
         statText: async () => {
           let members: number | null = null;
           try { members = Number(await api('getChatMemberCount', { chat_id: CHANNEL })); if (!Number.isFinite(members)) members = null; } catch { members = null; } // bot kanalda admin bo'lmasa — qator ko'rsatilmaydi
           return statText(statNumbers(db), Date.now(), members, CHANNEL);
         },
-      }).catch((e) => console.error('[bot]', (e as Error).message));
+      };
+      void (async () => {
+        const groupHandled = await handleTelegramGroupUpdate(db, api, upd, botUsername);
+        if (!groupHandled) await handleBot(upd, botDeps);
+      })().catch((e) => console.error('[bot]', (e as Error).message));
       return send(res, 200, {});
+    }
+    if (url.pathname === '/api/admin/telegram-groups') {
+      const me = requireRole(db, String(req.headers['x-token'] ?? ''), []);
+      if (req.method === 'GET') {
+        const groups = listTelegramGroups(db);
+        if (bot) {
+          try {
+            const botId = (await tgApi<{ id: number }>(bot.token, 'getMe', {})).id;
+            for (const g of groups) {
+              const [groupMember, channelMember] = await Promise.all([
+                tgApi<any>(bot.token, 'getChatMember', { chat_id: g.chatRef, user_id: botId }).catch(() => null),
+                tgApi<any>(bot.token, 'getChatMember', { chat_id: g.channelRef, user_id: botId }).catch(() => null),
+              ]);
+              g.botGroupAdmin = ['creator', 'administrator'].includes(String(groupMember?.status));
+              g.canDeleteMessages = !!groupMember?.can_delete_messages || groupMember?.status === 'creator';
+              g.canRestrictMembers = !!groupMember?.can_restrict_members || groupMember?.status === 'creator';
+              g.canInviteUsers = !!groupMember?.can_invite_users || groupMember?.status === 'creator';
+              g.botChannelAdmin = ['creator', 'administrator'].includes(String(channelMember?.status));
+            }
+          } catch { /* Telegram holati vaqtincha olinmasa sozlama paneli baribir ochiladi */ }
+        }
+        return send(res, 200, { groups });
+      }
+      if (req.method === 'PUT') {
+        const body = await readJson(req, 16_384);
+        const group = updateTelegramGroup(db, (body.group ?? {}) as Record<string, unknown>);
+        audit(db, me.id, 'telegram.group.update', group.chatRef, { enabled: group.enabled, requireSubscription: group.requireSubscription, rewardEnabled: group.rewardEnabled });
+        return send(res, 200, { groups: listTelegramGroups(db) });
+      }
     }
     // ---- Jalb qilish manbasi (UTM): mijoz birinchi va oxirgi teginishni yuboradi (hisob ochilgach / kirgach) ----
     if (req.method === 'POST' && url.pathname === '/api/acq') {

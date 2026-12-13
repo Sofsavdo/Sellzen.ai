@@ -14,6 +14,7 @@ import { LimitsPanel } from '../components/AdminLimits';
 import { OwnPayPanel } from '../components/AdminPayOwn';
 import { PromoCodesPanel } from '../components/AdminPromoCodes';
 import { BroadcastPanel } from '../components/AdminBroadcast';
+import { AdminTelegramGroups } from '../components/AdminTelegramGroups';
 import { AdminTable } from '../components/AdminTable';
 import { L, LANG_NAMES, LANGS } from '../i18n';
 import { ARTICLES_DIR } from '../lib/articles';
@@ -34,7 +35,7 @@ interface Data {
   bands?: { learners: number; withBaseline: number; measured: number; avgGain: number | null; medianGain: number | null; shareHalf: number | null; shareOne: number | null; avgDays: number | null; officials: number; officialVsBaseline: number | null };
 }
 
-type Tab = 'stats' | 'online' | 'activity' | 'finance' | 'limits' | 'leads' | 'users' | 'payments' | 'staff' | 'creators' | 'certs' | 'inbox';
+type Tab = 'stats' | 'online' | 'activity' | 'finance' | 'limits' | 'leads' | 'users' | 'payments' | 'staff' | 'creators' | 'certs' | 'inbox' | 'telegram';
 type Sub = 'overview' | 'growth' | 'results' | 'system';
 
 const num = (n: number) => n.toLocaleString('ru-RU');
@@ -86,14 +87,14 @@ const FEATURE: Record<string, string> = { coach: L('Sellzen (matn)'), live: L('S
 /** Bo'limlar ko'p ishlatilishi bo'yicha tartiblangan; telefonda hammasi ko'rinadi (gorizontal aylantirish yo'q). */
 const TABS = [
   ['stats', L('Analitika'), BarChart3], ['online', L('Onlayn'), Activity], ['activity', L('Faollik'), Clock], ['finance', L('Moliya'), Wallet], ['users', L('O‘quvchilar'), Users], ['payments', L('To‘lovlar'), CreditCard], ['leads', L('Lidlar'), Phone],
-  ['limits', L('Limitlar'), SlidersHorizontal], ['certs', L('Sertifikatlar'), Award], ['creators', L('Hamkorlar'), Megaphone], ['staff', L('Xodimlar'), ShieldCheck], ['inbox', L('Yozishmalar'), MessageCircle],
+  ['limits', L('Limitlar'), SlidersHorizontal], ['telegram', L('Telegram guruh'), MessageCircle], ['certs', L('Sertifikatlar'), Award], ['creators', L('Hamkorlar'), Megaphone], ['staff', L('Xodimlar'), ShieldCheck], ['inbox', L('Yozishmalar'), MessageCircle],
 ] as const;
 
 /** Har bo'lim sarlavhasi ostidagi qisqa izoh. */
 const TAB_SUB: Record<Tab, string> = {
   stats: L('Asosiy ko‘rsatkichlar, o‘sish voronkasi, natijalar va xarajat.'), online: L('Hozir saytda kim bor va qaysi bo‘limda.'), activity: L('Qaysi soat va kunlarda faol, qancha qoladi, qayerdan chiqib ketadi.'),
   finance: L('Daromad, AI xarajati, foyda/zarar va prognoz.'), users: L('O‘quvchini topish, obuna holati, qo‘lda obuna berish va tarix.'), payments: L('Barcha to‘lovlar: holat, tarif va davr bo‘yicha filtr, qo‘lda tasdiqlash.'),
-  leads: L('Telefon qoldirganlar: holat, izoh, qo‘ng‘iroq natijasi.'), limits: L('Bepul tarif limitlari, promokodlar va xabar yuborish.'), certs: L('Berilgan sertifikatlar va mezonlar.'),
+  leads: L('Telefon qoldirganlar: holat, izoh, qo‘ng‘iroq natijasi.'), limits: L('Bepul tarif limitlari, promokodlar va xabar yuborish.'), telegram: L('Guruh moderatsiyasi, majburiy obuna va do‘st taklif qilish kampaniyasi.'), certs: L('Berilgan sertifikatlar va mezonlar.'),
   creators: L('Hamkorlar (blogerlar), kampaniyalar va mukofotlar.'), staff: L('Rollar va barcha admin amallari jurnali.'), inbox: L('Foydalanuvchilar bilan yozishmalar.'),
 };
 
@@ -155,7 +156,7 @@ export default function Admin() {
       {tab !== 'stats' && <div className="admin-title"><div><h2><CurIcon size={22} aria-hidden="true" /> {cur[1]}</h2><p>{TAB_SUB[tab]}</p></div></div>}
     </>
   );
-  if (tab !== 'stats') return <div className="admin-page">{tabs}{tab === 'limits' ? <><LimitsPanel /><PromoCodesPanel /><BroadcastPanel /></> : tab === 'online' ? <OnlinePanel /> : tab === 'activity' ? <ActivityPanel /> : tab === 'finance' ? <FinancePanel /> : tab === 'leads' ? <LeadsPanel /> : tab === 'users' ? <UsersPanel /> : tab === 'payments' ? <><PaymentsPanel /><OwnPayPanel /></> : tab === 'staff' ? <><StaffPanel /><AuditPanel /></> : tab === 'inbox' ? <SupportInbox /> : tab === 'creators' ? <CreatorAdmin /> : <CertAdmin />}</div>;
+  if (tab !== 'stats') return <div className="admin-page">{tabs}{tab === 'limits' ? <><LimitsPanel /><PromoCodesPanel /><BroadcastPanel /></> : tab === 'telegram' ? <AdminTelegramGroups /> : tab === 'online' ? <OnlinePanel /> : tab === 'activity' ? <ActivityPanel /> : tab === 'finance' ? <FinancePanel /> : tab === 'leads' ? <LeadsPanel /> : tab === 'users' ? <UsersPanel /> : tab === 'payments' ? <><PaymentsPanel /><OwnPayPanel /></> : tab === 'staff' ? <><StaffPanel /><AuditPanel /></> : tab === 'inbox' ? <SupportInbox /> : tab === 'creators' ? <CreatorAdmin /> : <CertAdmin />}</div>;
 
   const head = (
     <section className="card page-head t-sky">

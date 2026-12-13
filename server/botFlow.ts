@@ -43,6 +43,9 @@ export interface BotDeps {
   /** Admin Telegramda «reply» qilgan xabar: o'quvchining «Adminga yozish» chatiga javob. true — qayta ishlandi. */
   supportReply?: (m: unknown) => Promise<boolean>;
   supportTopic?: (m: unknown) => Promise<boolean>;
+  /** /taklif: Sellzen guruhiga foydalanuvchiga xos Telegram taklif havolasi. */
+  groupInvite?: (tgId: number) => Promise<string>;
+  groupVerify?: (tgId: number) => Promise<boolean>;
 }
 
 interface TgFrom { id: number; first_name?: string; language_code?: string }
@@ -262,6 +265,19 @@ export async function handleBot(update: unknown, d: BotDeps): Promise<void> {
   }
   if (name === 'til' || name === 'lang' || name === 'language') { await d.api('sendMessage', langMsg(chatId)); return; }
   if (name === 'help') { await d.api('sendMessage', helpMsg(chatId, tr)); return; }
+  if (name === 'guruh' || (name === 'start' && cmd?.[2] === 'groupverify')) {
+    const ok = await (d.groupVerify?.(from.id) ?? Promise.resolve(false));
+    if (ok) await d.api('sendMessage', { chat_id: chatId, text: tr('Kanalga obuna tasdiqlandi. Endi guruhda yozishingiz mumkin.') });
+    else await d.api('sendMessage', subscribeMsg(chatId, tr, d.channel ?? CHANNEL));
+    return;
+  }
+  if (name === 'taklif' && d.groupInvite) {
+    try {
+      const link = await d.groupInvite(from.id);
+      await d.api('sendMessage', { chat_id: chatId, text: `Do‘stlaringizni Sellzen guruhiga taklif qiling:\n${link}\n\nHisobga faqat yangi a’zo guruhda kamida 7 kun qolib, kanalga obuna bo‘lsa va Sellzen’da dars bajarsa olinadi. Mukofotlar: 10 ta — 1 oy Starter, 25 ta — 3 oy, 50 ta — 6 oy, 100 ta — 12 oy.` });
+    } catch (e) { await d.api('sendMessage', { chat_id: chatId, text: `Taklif havolasi yaratilmadi. Sellzenbot guruhda admin va «A’zolarni taklif qilish» huquqiga ega ekanini tekshiring. (${String((e as Error).message).slice(0, 100)})` }); }
+    return;
+  }
   if (name === 'ilova') { await d.api('sendMessage', installMsg(chatId, d.publicUrl, tr)); return; }
   // /kanalpost — faqat admin: «Ilovani o'rnatish» postini majburiy obuna kanaliga yuboradi (bot kanalda post yozish huquqiga ega bo'lishi kerak)
   if (name === 'kanalpost' && d.isAdmin?.(from.id)) {
