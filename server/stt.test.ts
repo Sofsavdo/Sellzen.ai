@@ -105,6 +105,14 @@ console.log('stt: OK');
   const c12: string[] = []; const t12 = Date.now();
   const r12 = await transcribeLearner({ ...base, fetchImpl: slow({ uzb: { text: 'yesterday ay go', lp: -0.6, ms: 300 }, eng: { text: 'Yesterday I go', lp: -0.05, ms: 300 } }, c12, []) }, audio, 'audio/wav', 'uzb', 'any', 40);
   assert.equal(r12.text, 'Yesterday I go'); assert.ok(Date.now() - t12 < 550, `parallel: ${Date.now() - t12} ms (ketma-ket bo‘lsa ~600)`);
+  // osilib qolish: birinchi so'rov juda sekin (osilgan), ikkinchisi tez va ishonchli — ikkinchisi darhol olinadi, birinchisi bekor qilinadi
+  const c13: string[] = [], ab13: string[] = []; const t13 = Date.now();
+  const r13 = await transcribeLearner({ ...base, fetchImpl: slow({ uzb: { text: 'Men keldim', lp: -0.02, ms: 5000 }, eng: { text: 'I came home', lp: -0.03, ms: 60 } }, c13, ab13) }, audio, 'audio/wav', 'uzb', 'any', 40);
+  assert.equal(r13.text, 'I came home'); assert.equal(r13.forced, true); assert.deepEqual(ab13, ['uzb'], 'osilgan birinchi so‘rov bekor qilindi');
+  assert.ok(Date.now() - t13 < 1000, `osilgan so‘rovni kutmadi: ${Date.now() - t13} ms`);
+  // ikkinchisi tez, lekin ishonchsiz — birinchisi kutiladi (eski tartib)
+  const r14 = await transcribeLearner({ ...base, fetchImpl: slow({ uzb: { text: 'Men keldim', lp: -0.02, ms: 200 }, eng: { text: 'men keldim', lp: -0.9, ms: 60 } }, [], []) }, audio, 'audio/wav', 'uzb', 'any', 40);
+  assert.equal(r14.text, 'Men keldim');
   console.log('stt (til): OK');
 }
 

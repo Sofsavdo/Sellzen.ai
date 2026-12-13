@@ -55,6 +55,7 @@ import { aiDraftLessons, extractText, isVideo, MAX_VIDEO, saveMedia } from './im
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { voiceLesson } from './content';
 import { elevenLabsFromEnv, synthesize as elSynthesize } from './elevenlabs';
+import { agentConfigFromEnv, agentEngine, AGENT_MODEL } from './liveAgent';
 import { writeFileSync as writeFile, mkdirSync as mkdir } from 'node:fs';
 import { archive, knownContent, contentVersion, createLesson, createUnit, history, publish, publishedUnits, reorder, restore, saveLesson, saveUnit, seedContent, studioTree } from './content';
 import { awardXp, submitXp } from './xp';
@@ -100,7 +101,12 @@ const stt = sttConfigFromEnv();
 const coachAi = coachConfig(ai);
 // Suhbat xotirasi tezkor model (Flash-Lite) bilan: asosiy Flash har safar 9 s da qotib zaxiraga o'tardi (jurnal 2026-11-24)
 const summarizeMemory = (system: string, user: string, playerId: number) => withAiCtx({ playerId, feature: 'live-memory' }, () => complete(coachAi, system, user, { maxTokens: 500, timeoutMs: 20_000 }));
-const live = liveConfigFromEnv(ai.provider === 'gemini' ? ai.key : null); // Gemini Live: ovozdan-ovozga Sellzen // ovozli suhbat uchun tez model (Gemini: Flash-Lite birinchi) // ElevenLabs Scribe (Sellzen uchun nutqni tanish); bo'lmasa brauzer tanishi
+// ElevenLabs Agents (ovozli ustozning yangi dvigateli): ELEVENLABS_AGENT_ID bo'lsa — asosiy yo'l, ishlamasa Gemini Live zaxira; LIVE_ENGINE=gemini — eski yo'l
+const liveAgent = agentConfigFromEnv();
+// Gemini kaliti bo'lmasa ham agent ishlaydi (zaxirasiz): limitlar va sessiya sozlamalari shu config'dan olinadi
+const liveGeminiKey = ai.provider === 'gemini' ? ai.key : null;
+if (liveAgent && !liveGeminiKey && !(process.env.GEMINI_LIVE_KEY ?? '').trim()) liveAgent.fallback = false;
+const live = liveConfigFromEnv(liveGeminiKey ?? (liveAgent ? 'agent-only' : null)); // Gemini Live: ovozdan-ovozga Sellzen // ovozli suhbat uchun tez model (Gemini: Flash-Lite birinchi) // ElevenLabs Scribe (Sellzen uchun nutqni tanish); bo'lmasa brauzer tanishi
 const COACH_DAILY_LIMIT = () => settingValue('AI_COACH_DAILY_LIMIT');
 const HOST = process.env.HOST ?? (process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1');
 const DIST = fileURLToPath(new URL('../dist', import.meta.url));
@@ -1308,7 +1314,8 @@ if (live) attachLive(httpServer, {
   // Limit tugasa yoki Scribe xato bersa — shu navbat ovozi Gemini'ga yuboriladi (o'quvchi javobsiz qolmaydi). Qo'ng'iroq daqiqalari qayta sanalmaydi (onEnd hisoblaydi).
   asr: stt && (process.env.LIVE_ASR ?? 'scribe').trim().toLowerCase() !== 'gemini' ? async (pid, wav, lang, prefer) => {
     sttAllowed(db, stt, pid);
-    const r = await transcribeLearner(stt, wav, 'audio/wav', NATIVE_STT_CODE[lang] ?? 'uzb', prefer === 'en' ? 'en-first' : 'any');
+    // jonli suhbatda bitta so'rov 12 s dan oshmaydi (avval 30 s — navbat uzoq qotib qolardi)
+    const r = await transcribeLearner({ ...stt, timeoutMs: 12_000 }, wav, 'audio/wav', NATIVE_STT_CODE[lang] ?? 'uzb', prefer === 'en' ? 'en-first' : 'any');
     const secs = r.seconds || wav.length / 32000; // o'quvchi limiti — gapirgan vaqt (bir marta); xarajat — to'langan so'rovlar bo'yicha
     const billed = Math.max(secs, r.billedSeconds || 0);
     recordStt(db, pid, secs);
@@ -1325,6 +1332,8 @@ if (live) attachLive(httpServer, {
   onEnd: (pid, secs, model, usage, free) => {
     recordLive(db, pid, secs, Date.now(), free === true);
     if (!free) addCall(db, pid, secs); // oylik tarif daqiqalari faqat obuna paytidagi qo'ng'iroqlardan
+    // ElevenLabs agenti: daqiqa narxi bilan (PRICE_AGENT_PER_MIN; agent tokenlarni bizga qaytarmaydi)
+    if (model === AGENT_MODEL) { recordAiCost(db, { playerId: pid, feature: 'live', provider: 'elevenlabs', model, units: Math.round(secs), unitKind: 'seconds', costUsd: (secs / 60) * (liveAgent?.pricePerMin ?? 0.1), estimated: true }); return; }
     // Gemini qaytargan haqiqiy tokenlar bo'yicha (audio/matn alohida narx); tokenlar kelmagan bo'lsa — daqiqa narxi bilan taxmin
     const tok = usage ? usage.textIn + usage.audioIn + usage.textOut + usage.audioOut : 0;
     const lp = livePrice();
@@ -1333,10 +1342,10 @@ if (live) attachLive(httpServer, {
     if (tok > 0 && secs >= 30) { const c = liveCost(usage!, lp); console.log(`[live] narx ${pid} ${(secs / 60).toFixed(1)} daq $${c.toFixed(3)} = $${((c / secs) * 60).toFixed(4)}/daq tokenlar: matn ${usage!.textIn}+${usage!.textOut}, audio ${usage!.audioIn}+${usage!.audioOut}${lp.estimated ? ' (standart narx)' : ''}`); }
     else recordAiCost(db, { playerId: pid, feature: 'live', provider: 'gemini', model, units: Math.round(secs), unitKind: 'seconds', costUsd: (secs / 60) * live.pricePerMin, estimated: true });
   },
-});
+}, liveAgent ? agentEngine(liveAgent) : undefined);
 // Til kurslari tarjimasi: yetishmagan matnlar server ishga tushgach o'zi tarjima qilinadi (admin bosishi shart emas)
 autoCourseJob(db, translateConfig(ai), (chars) => recordAiCost(db, { playerId: null, feature: 'i18n', provider: ai.provider, model: ai.model, units: Math.round(chars / 3), unitKind: 'tokens', costUsd: (chars / 3) * 6e-6, estimated: true }));
-httpServer.listen(PORT, HOST, () => console.log(`Sellzen: http://${HOST}:${PORT} (AI: ${ai.provider}${ai.backup ? ` + zaxira ${ai.backup.provider}` : ''}${aiOffReason() ? ` — ${aiOffReason()}` : ''}, TTS: ${tts.provider}, Telegram: ${bot ? 'bor' : 'yo‘q'}, To‘lov: ${hapi ? 'Hamyon' : 'yo‘q (demo)'}, Live: ${live ? `${live.model}/${live.voice}` : 'yo‘q'})`));
+httpServer.listen(PORT, HOST, () => console.log(`Sellzen: http://${HOST}:${PORT} (AI: ${ai.provider}${ai.backup ? ` + zaxira ${ai.backup.provider}` : ''}${aiOffReason() ? ` — ${aiOffReason()}` : ''}, TTS: ${tts.provider}, Telegram: ${bot ? 'bor' : 'yo‘q'}, To‘lov: ${hapi ? 'Hamyon' : 'yo‘q (demo)'}, Live: ${live ? `${liveAgent ? `ElevenLabs agent (zaxira ${live.model})` : `${live.model}/${live.voice}`}` : 'yo‘q'})`));
 
 // Yo'qolgan callbacklar uchun xavfsizlik to'ri: har 90 soniyada ochiq to'lovlar Hamyondan tekshiriladi
 // Seriya eslatmalari (Telegram): sukut bo'yicha yoqilgan (o'chirish: TG_REMINDERS=0); har 10 daqiqada tekshiradi; o'quvchi soatini /remind 19 bilan tanlaydi (standart 20:00 Toshkent)

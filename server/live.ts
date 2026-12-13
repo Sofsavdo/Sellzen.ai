@@ -233,7 +233,7 @@ export function pcmRms(pcm: Buffer): number {
   return Math.sqrt(s / Math.max(1, c));
 }
 
-interface LiveDeps {
+export interface LiveDeps {
   db: DatabaseSync;
   cfg: LiveConfig;
   /** Token → o'quvchi; null — yaroqsiz */
@@ -267,7 +267,9 @@ export function tokenFromProtocols(header: string | string[] | undefined): strin
 }
 
 /** HTTP serverga /api/ai/live WebSocket yo'lini ulaydi. */
-export function attachLive(server: Server, d: LiveDeps): void {
+/** Muqobil ovoz dvigateli (masalan, ElevenLabs Agents): mijozni o'zi boshqaradi; ulana olmasa `fallback()` — Gemini yo'li (shu mijoz bilan). */
+export type LiveEngine = (client: WebSocket, url: URL, token: string, d: LiveDeps, log: (m: string) => void, fallback: () => void) => void;
+export function attachLive(server: Server, d: LiveDeps, engine?: LiveEngine): void {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024, handleProtocols: (p) => (p.has(LIVE_PROTOCOL) ? LIVE_PROTOCOL : false) });
   const log = d.log ?? ((m: string) => console.log(m));
   server.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
@@ -277,17 +279,18 @@ export function attachLive(server: Server, d: LiveDeps): void {
     if (url.pathname !== '/api/ai/live') { socket.destroy(); return; }
     // Eski (keshlangan) mijozlar uchun vaqtincha ?token= ham qabul qilinadi
     const token = tokenFromProtocols(req.headers['sec-websocket-protocol']) ?? url.searchParams.get('token') ?? '';
-    wss.handleUpgrade(req, socket, head, (client) => handleClient(client, url, token, d, log));
+    wss.handleUpgrade(req, socket, head, (client) => (engine ? engine(client, url, token, d, log, () => handleClient(client, url, token, d, log)) : handleClient(client, url, token, d, log)));
   });
 }
 
 /** Har o'quvchida bitta faol qo'ng'iroq: yangi ulanish eskisini yopadi (jurnal 2026-11-26: bir soniyada 6 ta parallel ulanish — ovoz aralashib, qotib qolardi). */
-const activeCalls = new Map<number, (why: string) => void>();
+export const activeCalls = new Map<number, (why: string) => void>();
 
-function handleClient(client: WebSocket, url: URL, token: string, d: LiveDeps, log: (m: string) => void): void {
+/** Qo'ng'iroq eshigi (ikkala dvigatel uchun bir xil): hisob, avvalgi qo'ng'iroqni yopish va daqiqa qoldig'i. null — rad etildi (mijozga sababi yuborilgan). */
+export function openCall(client: WebSocket, url: URL, token: string, d: LiveDeps, log: (m: string) => void): { who: NonNullable<ReturnType<LiveDeps['auth']>>; allowance: number; lang: string; tr: (lang: string, text: string) => string; send: (o: Record<string, unknown>) => void } | null {
   const send = (o: Record<string, unknown>) => { if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify(o)); };
   const who = d.auth(token);
-  if (!who) { log(`[live] rad etildi: hisob topilmadi (token ${token ? 'bor' : 'yo‘q'})`); send({ type: 'error', code: 401, message: 'Hisobga kiring' }); client.close(); return; }
+  if (!who) { log(`[live] rad etildi: hisob topilmadi (token ${token ? 'bor' : 'yo‘q'})`); send({ type: 'error', code: 401, message: 'Hisobga kiring' }); client.close(); return null; }
   activeCalls.get(who.id)?.('replaced'); // avvalgi qo'ng'iroq shu yerda yakunlanadi va soniyalari yoziladi — limit shundan keyin hisoblanadi
   const allowance = liveAllowance(d.cfg, { staff: who.staff, subscriberLeftSec: who.subscriberLeftSec, freeUsedWeekSec: liveUsedWeek(d.db, who.id), platformUsedTodaySec: liveUsedTodayAll(d.db), plan: who.plan ?? null });
   const lang = String(url.searchParams.get('lang') ?? 'uz').slice(0, 2);
@@ -297,8 +300,15 @@ function handleClient(client: WebSocket, url: URL, token: string, d: LiveDeps, l
       : who.plan ? tr(lang, 'Bu oylik ovozli suhbat daqiqalari tugadi — keyingi oyda yangilanadi. Ko‘proq gaplashish uchun — Premium tarifi.')
       : tr(lang, 'Sellzen ustoz bilan jonli suhbat tarif bilan ochiladi.');
     log(`[live] rad etildi ${who.id}: daqiqa tugagan (tarif ${who.plan ?? 'bepul'}, qoldi ${Math.round(allowance)}s)`);
-    send({ type: 'limit', kind: 'quota', message: msg }); client.close(); return;
+    send({ type: 'limit', kind: 'quota', message: msg }); client.close(); return null;
   }
+  return { who, allowance, lang, tr, send };
+}
+
+function handleClient(client: WebSocket, url: URL, token: string, d: LiveDeps, log: (m: string) => void): void {
+  const gate = openCall(client, url, token, d, log);
+  if (!gate) return;
+  const { who, allowance, lang, tr, send } = gate;
   const ptt = url.searchParams.get('ptt') === '1'; // bosib-gapirish rejimi
   const asrOn = ptt && !!d.asr; // gap serverda matnga aylantiriladi
   const ctx: { firstCall: boolean; memory: string; followUp?: string } = d.context?.(who.id) ?? { firstCall: false, memory: '' };
