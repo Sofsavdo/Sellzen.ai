@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { WebSocket, WebSocketServer } from 'ws';
 import { attachLive, ensureLiveTable, liveConfigFromEnv } from './live';
-import { agentConfigFromEnv, agentEngine, agentLanguage, AGENT_BREVITY, AGENT_MODEL, TURN_GAP_MS, type AgentConfig } from './liveAgent';
+import { agentConfigFromEnv, agentEngine, agentLanguage, AGENT_BREVITY, AGENT_MODEL, AGENT_NAME, TURN_GAP_MS, resolveAgent, signedUrl, type AgentConfig } from './liveAgent';
 
 // Sozlama: agent ID va kalit bo'lsa yoqiq; LIVE_ENGINE=gemini — eski yo'l; kalit ELEVENLABS_API_KEY'dan ham olinadi
 assert.equal(agentConfigFromEnv({}), null);
@@ -13,6 +13,7 @@ assert.equal(ec.agentId, 'agent_x'); assert.equal(ec.key, 'sk'); assert.equal(ec
 assert.equal(agentConfigFromEnv({ ELEVENLABS_AGENT_ID: 'agent_x', ELEVENLABS_API_KEY: 'sk', ELEVENLABS_AGENT_KEY: 'ak' })!.key, 'ak', 'alohida agent kaliti ustun');
 assert.equal(agentConfigFromEnv({ ELEVENLABS_AGENT_ID: 'agent_x', ELEVENLABS_API_KEY: 'sk', LIVE_ENGINE: 'gemini' }), null, 'LIVE_ENGINE=gemini — eski yo‘l');
 assert.equal(agentConfigFromEnv({ ELEVENLABS_AGENT_ID: 'agent_x', ELEVENLABS_API_KEY: 'sk', LIVE_AGENT_FALLBACK: '0' })!.fallback, false);
+assert.equal(agentConfigFromEnv({ ELEVENLABS_API_KEY: 'sk', LIVE_ENGINE: 'elevenlabs' })!.agentId, '', 'ID’siz ham yoqiladi — agent o‘zi topiladi/yaratiladi');
 assert.equal(agentLanguage('ru'), 'ru'); assert.equal(agentLanguage('tg'), 'tg'); assert.equal(agentLanguage('en'), 'uz', 'ingliz interfeysi — o‘zbekcha (standart)');
 
 // Soxta ElevenLabs: imzolangan manzil (HTTP) + agent WebSocket'i
@@ -20,11 +21,29 @@ const agentWs = new WebSocketServer({ port: 0 });
 await new Promise((r) => agentWs.once('listening', r));
 const agentPort = (agentWs.address() as { port: number }).port;
 let signedStatus = 200; const signedKeys: string[] = [];
+const known = new Set(['agent_test']); const created: any[] = []; let createRejectVoice = false; // eslint-disable-line @typescript-eslint/no-explicit-any
 const elHttp = createServer((q, s) => {
   signedKeys.push(String(q.headers['xi-api-key'] ?? ''));
-  if (!q.url?.startsWith('/v1/convai/conversation/get-signed-url?agent_id=agent_test')) { s.statusCode = 404; s.end(); return; }
-  if (signedStatus !== 200) { s.statusCode = signedStatus; s.end('{"detail":"quota_exceeded"}'); return; }
-  s.setHeader('content-type', 'application/json'); s.end(JSON.stringify({ signed_url: `ws://127.0.0.1:${agentPort}/v1/convai/conversation?agent_id=agent_test&conversation_signature=sig` }));
+  const u = new URL(q.url ?? '/', 'http://x');
+  const json = (o: unknown, code = 200) => { s.statusCode = code; s.setHeader('content-type', 'application/json'); s.end(JSON.stringify(o)); };
+  if (q.method === 'POST' && u.pathname === '/v1/convai/agents/create') {
+    let b = ''; q.on('data', (c) => { b += c; }); q.on('end', () => {
+      const body = JSON.parse(b); created.push(body);
+      if (createRejectVoice && body.conversation_config.tts.voice_id) { json({ detail: 'voice_not_found' }, 422); return; }
+      known.add('agent_new'); json({ agent_id: 'agent_new' });
+    });
+    return;
+  }
+  if (u.pathname === '/v1/convai/agents') { json({ agents: [...known].filter((a) => a !== 'agent_test').map((a) => ({ agent_id: a, name: AGENT_NAME })), has_more: false }); return; }
+  const m = /^\/v1\/convai\/agents\/([^/]+)$/.exec(u.pathname);
+  if (m) { if (known.has(m[1]!)) json({ agent_id: m[1] }); else json({ detail: { code: 'document_not_found' } }, 404); return; }
+  if (u.pathname === '/v1/convai/conversation/get-signed-url') {
+    const id = u.searchParams.get('agent_id') ?? '';
+    if (!known.has(id)) { json({ detail: { code: 'document_not_found' } }, 404); return; }
+    if (signedStatus !== 200) { s.statusCode = signedStatus; s.end('{"detail":"quota_exceeded"}'); return; }
+    json({ signed_url: `ws://127.0.0.1:${agentPort}/v1/convai/conversation?agent_id=${id}&conversation_signature=sig` }); return;
+  }
+  s.statusCode = 404; s.end();
 });
 await new Promise<void>((r) => elHttp.listen(0, '127.0.0.1', () => r()));
 const elPort = (elHttp.address() as { port: number }).port;
@@ -116,7 +135,8 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
     });
   });
   const me = seen[0]!;
-  assert.equal(signedKeys[0], 'sk_test', 'imzolangan manzil server kaliti bilan olinadi');
+  assert.ok(signedKeys.length >= 2 && signedKeys.every((k) => k === 'sk_test'), 'ElevenLabs so‘rovlari server kaliti bilan');
+  assert.equal(created.length, 0, 'agent bor — yangisi yaratilmaydi');
   const ov = me.init.conversation_config_override;
   assert.ok(ov.agent.prompt.prompt.startsWith('SYS native=Uzbek') && ov.agent.prompt.prompt.includes(AGENT_BREVITY), 'Sellzen ko‘rsatmasi + qisqa javob eslatmasi');
   assert.equal(ov.agent.language, 'uz'); assert.equal(ov.agent.first_message, ''); assert.equal(ov.tts.voice_id, 'voice_f', 'ayol ovozi');
@@ -184,6 +204,28 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   assert.ok(logs.some((l) => l.includes('Gemini\'ga o\'tildi')));
   ws.close(); await wait(50);
   signedStatus = 200;
+}
+
+// 5) Kalit boshqa hisobga almashtirildi: eski ID u yerda yo'q → nomi bo'yicha topilmadi → agent o'zi yaratiladi, keyingi suhbatlar shu ID bilan
+{
+  const quiet = () => {};
+  const moved: AgentConfig = { ...agent, agentId: 'agent_old', resolved: null };
+  createRejectVoice = true; // bu hisob kutubxona ovozini qabul qilmaydi — standart ovoz bilan qayta yaratiladi
+  const u1 = await signedUrl(moved, 5000, quiet);
+  assert.match(u1, /agent_id=agent_new/);
+  assert.equal(created.length, 2, 'ovoz rad etildi — bir marta qayta urinildi');
+  assert.equal(created[0].name, AGENT_NAME); assert.equal(created[0].conversation_config.tts.agent_output_audio_format, 'pcm_24000'); assert.equal(created[0].conversation_config.asr.user_input_audio_format, 'pcm_16000');
+  assert.equal(created[0].platform_settings.overrides.conversation_config_override.agent.prompt.prompt, true, 'server ko‘rsatmani almashtira oladi');
+  assert.equal(created[1].conversation_config.tts.voice_id, undefined);
+  await signedUrl(moved, 5000, quiet);
+  assert.equal(created.length, 2, 'keshlangan — qayta yaratilmaydi');
+  // server qayta ishga tushdi (kesh yo'q), eski ID hali Railway'da: endi nomi bo'yicha topiladi, dublikat yaratilmaydi
+  const restarted: AgentConfig = { ...agent, agentId: 'agent_old', resolved: null };
+  assert.equal(await resolveAgent(restarted, quiet), 'agent_new'); assert.equal(created.length, 2);
+  // kredit/tarmoq xatosida yangi agent yaratilmaydi
+  const broke: AgentConfig = { ...agent, agentId: 'agent_test', resolved: null, fetchImpl: (async (i: RequestInfo | URL, o?: RequestInit) => (String(i).includes('/v1/convai/agents/') ? new Response('{"detail":"quota"}', { status: 402 }) : fetch(i, o))) as typeof fetch };
+  await assert.rejects(resolveAgent(broke, quiet), /HTTP 402/); assert.equal(created.length, 2);
+  await assert.rejects(resolveAgent(broke, quiet), /HTTP 402/, '60 s ichida qayta so‘ramaydi');
 }
 
 assert.ok(TURN_GAP_MS >= 500 && TURN_GAP_MS <= 1500);
