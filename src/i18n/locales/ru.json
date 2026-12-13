@@ -17101,5 +17101,7 @@
  "callbackUrl https bo‘lsin": "callbackUrl должен быть https",
  "webhookSecret 16–128 belgi": "webhookSecret должен содержать 16–128 символов",
  "kamaytirib aytish.": "преуменьшение.",
- "{0} ta bepul test": "{0} {0:бесплатный тест|бесплатных теста|бесплатных тестов}"
+ "{0} ta bepul test": "{0} {0:бесплатный тест|бесплатных теста|бесплатных тестов}",
+ "Noldan B2 gacha darslar": "Уроки с нуля до B2",
+ "Boshqa tillar": "Другие языки"
 }

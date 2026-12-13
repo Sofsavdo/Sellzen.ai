@@ -12,6 +12,9 @@ import { getLang, useT } from '../i18n';
 import { legalHref, toolsHref } from '../lib/articles';
 import { PROFILE, SECTIONS, isActive, sectionOf } from './nav';
 import { L } from '../i18n';
+import { track } from '../lib/track';
+
+const GUEST_START = `#/login?next=${encodeURIComponent('#/start')}`;
 
 function Stats() {
   const t = useT();
@@ -65,7 +68,8 @@ export function Header({ hash }: { hash: string }) {
             {extra.map((x) => <a key={x.href} href={x.href} className={isActive(hash, x.href) ? 'active' : ''}><x.icon size={16} />{x.label}</a>)}
           </nav>
           <div className="header-right">
-            <Stats />
+            {/* Mehmonda hisoblagichlar 0 bo'lardi — o'rniga boshlash tugmasi */}
+            {acc ? <Stats /> : <a className="btn sm primary guest-cta" href={GUEST_START} onClick={() => track('signup_start')}>{L('Bepul boshlash')}</a>}
             <a className="plans-pill" href="#/pricing" aria-label={L('Obuna turlari')}><Crown size={16} aria-hidden="true" /><span>{L('Obuna')}</span></a>
             <a className="icon-btn desk-only" href={PROFILE.href} aria-label={t('nav.profile')}><User size={18} /></a>
             <button className="icon-btn menu-btn" aria-label={t('nav.menu')} onClick={() => setOpen(true)}><Menu size={20} /></button>
@@ -80,7 +84,7 @@ export function Header({ hash }: { hash: string }) {
               <span className="logo"><Logo size={34} /></span>
               <button className="icon-btn" aria-label={t('nav.close')} onClick={() => setOpen(false)}><X size={20} /></button>
             </div>
-            <div className="dstats"><Stats /></div>
+            {acc ? <div className="dstats"><Stats /></div> : <a className="btn primary guest-cta" href={GUEST_START} onClick={() => { track('signup_start'); setOpen(false); }}>{L('Bepul boshlash')}</a>}
             <LangPicker />
             {SECTIONS.map((sc, i) => <Fragment key={sc.id}><a href={sc.item.href} className={`dlink ${here === sc.id ? 'active' : ''}`}><sc.item.icon size={20} />{t(sc.item.label)}</a>{i === 1 && <a className={`dlink ${isActive(hash, '#/til') ? 'active' : ''}`} href="#/til"><Languages size={20} />{L('Tillar')}</a>}</Fragment>)}
             {extra.map((x) => <a key={x.href} className={`dlink ${isActive(hash, x.href) ? 'active' : ''}`} href={x.href}><x.icon size={20} />{x.label}</a>)}

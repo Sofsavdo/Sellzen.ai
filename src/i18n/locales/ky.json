@@ -17101,5 +17101,7 @@
  "callbackUrl https bo‘lsin": "callbackUrl https болушу керек",
  "webhookSecret 16–128 belgi": "webhookSecret 16–128 белги болушу керек",
  "kamaytirib aytish.": "кичирейтип айтуу.",
- "{0} ta bepul test": "{0} акысыз тест"
+ "{0} ta bepul test": "{0} акысыз тест",
+ "Noldan B2 gacha darslar": "Нөлдөн B2ге чейин сабактар",
+ "Boshqa tillar": "Башка тилдер"
 }

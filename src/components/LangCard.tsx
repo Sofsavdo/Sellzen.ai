@@ -4,7 +4,7 @@ import { openExamTab, type ExamTab } from '../lib/examTab';
 import { Flag, type FlagCode } from './Flags';
 
 /** Chet tillari kartochkasi (bosh sahifa va landing): ingliz tilidan tashqari kurslarga bir bosishda o'tish. Kurs kodi alohida bo'lakda, bosilganda yuklanadi. */
-const TILES: { code: FlagCode; href: string; name: () => string }[] = [
+export const TILES: { code: FlagCode; href: string; name: () => string }[] = [
   { code: 'en', href: '#/learn', name: () => L('Ingliz') },
   { code: 'de', href: '#/til/de', name: () => L('Nemis') },
   { code: 'ko', href: '#/til/ko', name: () => L('Koreys') },

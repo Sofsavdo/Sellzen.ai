@@ -1,7 +1,6 @@
 import { Check, Zap } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { L } from '../i18n';
-import { offerLeft } from '../lib/offerClock';
 import { fmtSum, hasPaidPlan, payConfig, startPurchase, type PayConfig } from '../lib/pay';
 
 type Kind = 'day' | 'week';
@@ -25,8 +24,8 @@ export function usePromo(cfg: PayConfig | null): { open: boolean; endsIn: number
   void tick;
   const now = Date.now() + skew, w = cfg?.promo;
   const open = !w || ((w.startsAt === null || now >= w.startsAt) && (w.endsAt === null || now < w.endsAt));
-  // Admin tugash sanasini qo'ygan bo'lsa — o'sha sana; aks holda 12 soatlik taymer (qurilmada saqlanadi, kuniga bir marta yangilanadi)
-  const endsIn = ends ? ends - now : open && on ? offerLeft() : null;
+  // Taymer faqat admin aksiyaning haqiqiy tugash sanasini qo'ygan bo'lsa ko'rinadi (har kuni qayta boshlanadigan "soxta" taymer olib tashlandi — audit, 2026-12-13)
+  const endsIn = ends ? ends - now : null;
   return { open, endsIn };
 }
 
