@@ -17189,5 +17189,10 @@
  "Ism 2–20 belgi: harf, raqam, bo‘shliq, _ . -": "Name must be 2–20 characters: letters, numbers, spaces, _ . -",
  "Parol shart emas. Ismingiz reyting va duellarda ko‘rinadi.": "No password needed. Your name appears in rankings and duels.",
  "Reytingda qatnashish uchun hisobingizga kiring. Ismingiz reytingda ko‘rinadi.": "Sign in to join the leaderboard. Your name will be shown there.",
- "Bu bo‘lim faqat metodist va adminlar uchun. Ruxsat olish uchun administratorga ismingizni yuboring:": "This section is for methodologists and admins only. Send your name to an administrator to request access:"
+ "Bu bo‘lim faqat metodist va adminlar uchun. Ruxsat olish uchun administratorga ismingizni yuboring:": "This section is for methodologists and admins only. Send your name to an administrator to request access:",
+ "Til kursini tanlang": "Choose a language course",
+ "Haftada {0}/{1} dars": "{0}/{1} lessons this week",
+ "Yana {0} ta vazifa": "{0} more tasks",
+ "Kamroq ko‘rsatish": "Show fewer",
+ "Sotib olish": "Buy"
 }

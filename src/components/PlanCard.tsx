@@ -4,7 +4,6 @@ import { startRun, type RunTask } from '../lib/planRun';
 import { ALL_NODES, nodeById, skillNodeTitle, topicOfNode } from '../content/curriculum/inventory';
 import { ALL_LESSONS, nextIeltsLesson, nextSatLesson } from '../content/lessons';
 import { loadAdaptive } from '../lib/adaptive/store';
-import type { PlanTask } from '../lib/adaptive/recommend';
 import { useEffect, useState } from 'react';
 import { adjustMinutes, loadLog, recordPlanned, review } from '../lib/planLog';
 import { localDayKey } from '../lib/adaptive/store';
@@ -13,7 +12,6 @@ import { GOALS, MINUTES, loadPrefs, savePrefs, weekStart, weeklyLessonTarget, ty
 import { loadSkills } from '../lib/skillCheck';
 import { loadProgress } from '../lib/lessons';
 import { setTarget } from '../lib/store';
-import { levelIndex, type Cefr } from '../lib/levels';
 import { useProfile } from '../lib/store';
 import { dueMistakes } from '../lib/mistakes';
 import { openExamTab } from '../lib/examTab';
@@ -30,18 +28,6 @@ export const ERR_UZ: Record<string, string> = {
   'S.hesitation': L('to‘xtalib qolish (Speaking)'), 'S.fluency': L('ravonlik (Speaking)'), 'S.coherence': L('fikrni bog‘lash (Speaking)'),
   'W.coherence': L('bog‘lanish (Writing)'), 'W.task_response': L('topshiriqqa javob (Writing)'), 'W.organisation': L('tuzilish (Writing)'), 'W.sentence_variety': L('gap xilma-xilligi (Writing)'),
 };
-const levelOf = (l: string): number => ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].indexOf(l);
-
-function whyUz(t: PlanTask): string {
-  switch (t.reason) {
-    case 'revision_due': return L('Takrorlash vaqti');
-    case 'repeated_error': return L('«{0}» xatosi {1} marta', [ERR_UZ[String(t.params.taxonomy)] ?? t.params.taxonomy, t.params.count]);
-    case 'exam_soon': return L('Imtihongacha {0} kun qoldi.', [t.params.days]);
-    case 'goal_match': return L('Maqsadingizga mos');
-    case 'weak_skill': return L('O‘zlashtirish {0}%', [t.params.mastery]);
-    default: return '';
-  }
-}
 
 /** "Today's plan": built only from the learner's real placement level and answered items; never invented numbers. */
 export function PlanCard() {
@@ -64,6 +50,7 @@ function PlanBody() {
   const [prefs, setPrefs] = useState<PlanPrefs>(() => loadPrefs());
   const [edit, setEdit] = useState(false);
   const [full, setFull] = useState(false);
+  const [showAllTasks, setShowAllTasks] = useState(false);
   const mistakesDue = dueMistakes().length;
   const skills = loadSkills();
   const examDate = p.examDate ? new Date(p.examDate).getTime() : undefined;
@@ -72,7 +59,7 @@ function PlanBody() {
   const rv = review(loadLog(), saved.mastery, today);
   const load = adjustMinutes(prefs.minutes, rv);
   const minutes = full ? prefs.minutes : load.minutes;
-  const { tasks: plan, weak } = buildDailyPlan({ level: p.level!, saved, prefs: { ...prefs, minutes }, skills, examDate, now: Date.now() });
+  const { tasks: plan } = buildDailyPlan({ level: p.level!, saved, prefs: { ...prefs, minutes }, skills, examDate, now: Date.now() });
   const planKey = plan.map((t) => t.nodeId).join(',');
   useEffect(() => { trackUser('plan_open'); }, []); // creator voronkasi: shaxsiy reja ochildi (kuniga bir marta sanaladi)
   useEffect(() => { recordPlanned(today, planKey ? planKey.split(',') : []); }, [today, planKey]);
@@ -106,13 +93,23 @@ function PlanBody() {
     ...rows.map((r) => ({ href: r.href, title: r.title, lessonId: r.lessonId })),
     ...(ieRow ? [{ href: ieRow.href, title: ieRow.title, lessonId: ieRow.lessonId }] : []),
     ...(saRow ? [{ href: saRow.href, title: saRow.title, lessonId: saRow.lessonId }] : []),
+    ...(prefs.goal === 'sat' ? [{ href: '#/exam', title: L('SAT mashqi') }] : []),
+    ...(prefs.goal === 'cefr' ? [{ href: '#/cefr', title: L('CEFR Multilevel') }] : []),
+  ];
+  const cardRows: { key: string; title: string; href: string; meta: string; exam?: boolean }[] = [
+    ...(mistakesDue > 0 ? [{ key: 'mistakes', title: L('Xatolar ustida ishlash · {0} ta', [mistakesDue]), href: '#/mistakes', meta: L('5 daq') }] : []),
+    ...(ieRow ? [{ key: 'ielts', title: ieRow.title, href: ieRow.href, meta: `${ieRow.minutes} ${L('daq')}` }] : []),
+    ...(saRow ? [{ key: 'sat', title: saRow.title, href: saRow.href, meta: `${saRow.minutes} ${L('daq')}` }] : []),
+    ...(prefs.goal === 'sat' ? [{ key: 'sat-practice', title: L('SAT mashqi'), href: '#/exam', meta: L('Bugungi mashq'), exam: true }] : []),
+    ...(prefs.goal === 'cefr' ? [{ key: 'cefr-practice', title: L('CEFR Multilevel'), href: '#/cefr', meta: L('Bugungi mashq') }] : []),
+    ...rows.map(({ t, title, href }) => ({ key: t.nodeId, title, href, meta: `${t.minutes} ${L('daq')}` })),
   ];
   const begin = () => { const g = rows.find((r) => r.href === '#/grammar'); if (g) { try { sessionStorage.setItem('bandly.nextTopic', g.title); } catch { /* */ } } startRun(runTasks); };
   return (
     <section className="card plan-today">
       <div className="plan-head"><h3><CalendarCheck size={18} />  {L('Bugungi reja')} <span className="pill">{plan.reduce((s, t) => s + t.minutes, 0)}  {L('daqiqa')}</span></h3><button type="button" className="linkbtn" onClick={() => setEdit((e) => !e)}>{edit ? L('Yopish') : L('Sozlash')}</button></div>
       {runTasks.length > 0 && <button type="button" className="btn primary plan-go" onClick={begin}><Play size={16} />  {L('Rejani boshlash')} · {L('{0} ta vazifa', [runTasks.length])}</button>}
-      <p className="plan-line">{GOALS.find((g) => g.id === prefs.goal)!.labelUz} · {L('kuniga {0} daq', [prefs.minutes])} · {L('bu hafta')} {weekDone}/{weekTarget}  {L('dars')}</p>
+      <p className="plan-line">{L('{0} daq', [plan.reduce((s, t) => s + t.minutes, 0)])} · {L('Haftada {0}/{1} dars', [weekDone, weekTarget])}</p>
       {edit && (
         <div className="q">
           <p><b>{L('Maqsadingiz')}</b></p>
@@ -125,22 +122,16 @@ function PlanBody() {
           <p className="muted" style={{ fontSize: 13 }}>{L('Haftalik maqsad: kuniga {0} daqiqa × 5 kun ÷ ~12 daqiqalik dars = {1} ta dars.', [prefs.minutes, weekTarget])}</p>
         </div>
       )}
-      {load.lowered && !full && <p className="plan-lowered" title={L('Oxirgi {0} kunda rejaning {1}% i bajarildi', [rv.days, Math.round((rv.rate ?? 0) * 100)])}>{L('Reja yengillashtirildi: {0} → {1} daq', [prefs.minutes, load.minutes])} <button type="button" onClick={() => setFull(true)}>{L('To‘liq reja')}</button></p>}
-      {load.suggestMore && <p className="muted" style={{ fontSize: 14 }}>{L('Oxirgi {0} kunda rejaning {1}% ini bajardingiz — zo‘r! Xohlasangiz, “Rejani sozlash”da kunlik vaqtni oshiring.', [rv.days, Math.round((rv.rate ?? 0) * 100)])}</p>}
-      {weak.length > 0 && <p className="muted" style={{ fontSize: 14 }}>{L('Ko‘nikmalar tekshiruvi bo‘yicha')} {weak.map((w) => (w === 'reading' ? 'Reading' : 'Listening')).join(L(' va '))}  {L('zaifroq — rejada ko‘proq beriladi.')}</p>}
-      {ieRow && <a className="path-step" href={ieRow.href}><b>{ieRow.title}</b><span>{ieRow.minutes}  {L('daq')} · {L('IELTS kursi')}</span></a>}
-      {saRow && <a className="path-step" href={saRow.href}><b>{saRow.title}</b><span>{saRow.minutes}  {L('daq')} · {L('SAT kursi')}</span></a>}
-      {prefs.goal === 'sat' && <a className="path-step" href="#/exam" onClick={() => openExamTab('sat')}><b>{L('SAT mashqi')}</b><span>{L('Imtihon → SAT: Reading and Writing va Math savollari')}</span></a>}
-      {prefs.goal === 'cefr' && <a className="path-step" href="#/cefr"><b>{L('CEFR Multilevel')}</b><span>{L('CEFR kursi')} · {L('Imtihon → CEFR: format va yozma ish mashqi')}</span></a>}
-      {mistakesDue > 0 && <a className="path-step" href="#/mistakes"><b>{L('Xatolar ustida ishlash · {0} ta', [mistakesDue])}</b><span>{L('5 daq')}</span></a>}
+      {load.lowered && !full && <button type="button" className="plan-lowered" title={L('Oxirgi {0} kunda rejaning {1}% i bajarildi', [rv.days, Math.round((rv.rate ?? 0) * 100)])} onClick={() => setFull(true)}>{L('To‘liq reja')}</button>}
       {plan.length === 0 && <p className="muted">{L('Bugun uchun yangi vazifa topilmadi. Grammar bo‘limida mashq qilib ko‘ring.')}</p>}
       <div className="stack">
-        {rows.map(({ t, title, href }) => (
-          <a key={t.nodeId} className="path-step" href={href} onClick={() => { if (href === '#/grammar') { try { sessionStorage.setItem('bandly.nextTopic', title); } catch { /* ignore */ } } }}>
-            <b>{title}</b><span>{t.minutes}  {L('daq')}{whyUz(t) && <> · {whyUz(t)}</>}</span>
+        {cardRows.slice(0, showAllTasks ? cardRows.length : 2).map(({ key, title, href, meta, exam }) => (
+          <a key={key} className="path-step" href={href} onClick={() => { if (exam) openExamTab('sat'); if (href === '#/grammar') { try { sessionStorage.setItem('bandly.nextTopic', title); } catch { /* ignore */ } } }}>
+            <b>{title}</b><span>{meta}</span>
           </a>
         ))}
       </div>
+      {cardRows.length > 2 && <button type="button" className="plan-more linkbtn" onClick={() => setShowAllTasks((show) => !show)}>{showAllTasks ? L('Kamroq ko‘rsatish') : L('Yana {0} ta vazifa', [cardRows.length - 2])}</button>}
     </section>
   );
 }

@@ -17189,5 +17189,10 @@
  "Ism 2–20 belgi: harf, raqam, bo‘shliq, _ . -": "Аты 2–20 таңба: әріп, сан, бос орын, _ . -",
  "Parol shart emas. Ismingiz reyting va duellarda ko‘rinadi.": "Құпиясөз қажет емес. Атыңыз рейтинг пен дуэльдерде көрінеді.",
  "Reytingda qatnashish uchun hisobingizga kiring. Ismingiz reytingda ko‘rinadi.": "Рейтингке қатысу үшін аккаунтыңызға кіріңіз. Атыңыз рейтингте көрсетіледі.",
- "Bu bo‘lim faqat metodist va adminlar uchun. Ruxsat olish uchun administratorga ismingizni yuboring:": "Бұл бөлім әдіскерлер мен әкімшілерге ғана арналған. Рұқсат алу үшін әкімшіге атыңызды жіберіңіз:"
+ "Bu bo‘lim faqat metodist va adminlar uchun. Ruxsat olish uchun administratorga ismingizni yuboring:": "Бұл бөлім әдіскерлер мен әкімшілерге ғана арналған. Рұқсат алу үшін әкімшіге атыңызды жіберіңіз:",
+ "Til kursini tanlang": "Тіл курсын таңдаңыз",
+ "Haftada {0}/{1} dars": "Осы аптада {0}/{1} сабақ",
+ "Yana {0} ta vazifa": "Тағы {0} тапсырма",
+ "Kamroq ko‘rsatish": "Азырақ көрсету",
+ "Sotib olish": "Сатып алу"
 }
