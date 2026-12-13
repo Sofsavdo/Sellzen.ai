@@ -94,7 +94,7 @@ export const AGENT_TEMPLATE = {
         tts: { voice_id: true },
         asr: { keywords: true },
         conversation: { max_duration_seconds: true, text_only: true },
-        turn: { soft_timeout_config: true },
+        turn: { soft_timeout_config: { timeout_seconds: true } },
       },
     },
   },
@@ -167,7 +167,7 @@ async function ensureAgentNoThinkingFiller(cfg: AgentConfig, agentId: string, lo
     const overrides = platform.overrides ?? {};
     const callOverrides = overrides.conversation_config_override ?? {};
     const turnOverrides = callOverrides.turn ?? {};
-    if (Number(soft.timeout_seconds) <= 0 && turnOverrides.soft_timeout_config === true) return;
+    if (Number(soft.timeout_seconds) <= 0 && turnOverrides.soft_timeout_config?.timeout_seconds === true) return;
     const updatedConversation = {
       ...conversation,
       turn: { ...turn, soft_timeout_config: { ...soft, timeout_seconds: -1 } },
@@ -178,7 +178,7 @@ async function ensureAgentNoThinkingFiller(cfg: AgentConfig, agentId: string, lo
         ...overrides,
         conversation_config_override: {
           ...callOverrides,
-          turn: { ...turnOverrides, soft_timeout_config: true },
+          turn: { ...turnOverrides, soft_timeout_config: { ...(turnOverrides.soft_timeout_config ?? {}), timeout_seconds: true } },
         },
       },
     };
