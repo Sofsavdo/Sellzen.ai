@@ -81,7 +81,9 @@ export const AGENT_TEMPLATE = {
     asr: { quality: 'high', provider: 'scribe_v3_live', user_input_audio_format: 'pcm_16000' },
     turn: {
       turn_timeout: 10, turn_eagerness: 'eager', speculative_turn: true,
-      soft_timeout_config: { timeout_seconds: 1.5, message: 'Hmm...', disable_until_first_user_message: true },
+      // “Hmm…” at 1.5s sounded like a deliberate thinking pause. Disable the filler;
+      // the per-call override below applies this to agents that already exist too.
+      soft_timeout_config: { timeout_seconds: -1, message: 'Hmm...', disable_until_first_user_message: true },
     },
     conversation: { max_duration_seconds: 600, client_events: ['audio', 'interruption', 'agent_response', 'user_transcript', 'agent_response_correction', 'agent_tool_response'] },
   },
@@ -92,6 +94,7 @@ export const AGENT_TEMPLATE = {
         tts: { voice_id: true },
         asr: { keywords: true },
         conversation: { max_duration_seconds: true, text_only: true },
+        turn: { soft_timeout_config: true },
       },
     },
   },
@@ -129,11 +132,71 @@ async function findOrCreateAgent(cfg: AgentConfig, log: (m: string) => void): Pr
   return id;
 }
 
+/** Female selection must not silently reuse the agent's default male voice. Prefer a configured ID;
+ * otherwise resolve a female voice available to this API account once during startup. */
+async function resolveFemaleVoice(cfg: AgentConfig, log: (m: string) => void): Promise<void> {
+  if (cfg.voiceFemale) {
+    const check = await elGet(cfg, `/v1/voices/${encodeURIComponent(cfg.voiceFemale)}`).catch(() => null);
+    if (check?.ok) return;
+    if (check?.status !== 404) { log('[live] sozlangan ayol ovozi tekshirilmadi; mavjud ID saqlanadi'); return; }
+    log('[live] sozlangan ayol ovozi bu hisobda yo‘q; standart ayol ovozi qidirilmoqda');
+    cfg.voiceFemale = null;
+  }
+  try {
+    const r = await elGet(cfg, '/v2/voices?voice_type=default&gender=female&use_cases=conversational&page_size=100&include_total_count=false');
+    if (!r.ok) throw await elErr('voices', r);
+    const voices = ((await r.json()) as { voices?: { voice_id?: string; name?: string; labels?: Record<string, string>; sharing?: { labels?: Record<string, string> } }[] }).voices ?? [];
+    const voice = voices.find((v) => v.voice_id && String(v.labels?.gender ?? v.sharing?.labels?.gender ?? '').toLowerCase() === 'female') ?? voices.find((v) => !!v.voice_id);
+    if (!voice?.voice_id) { log('[live] ElevenLabs hisobida female voice topilmadi; ayol ovozi tanlovi ishlamasligi mumkin'); return; }
+    cfg.voiceFemale = voice.voice_id;
+    log(`[live] ayol ovozi topildi: ${String(voice.name ?? voice.voice_id).slice(0, 60)}`);
+  } catch (e) { log(`[live] ayol ovozi avtomatik topilmadi: ${(e as Error).message.slice(0, 120)}`); }
+}
+
+/** Existing agents were created before soft-timeout overrides were allowed. Migrate their setting and
+ * override allowlist while preserving the rest of the account's current agent configuration. */
+async function ensureAgentNoThinkingFiller(cfg: AgentConfig, agentId: string, log: (m: string) => void): Promise<void> {
+  try {
+    const get = await elGet(cfg, `/v1/convai/agents/${encodeURIComponent(agentId)}`);
+    if (!get.ok) throw await elErr('agent config', get);
+    const current = await get.json() as Record<string, any>;
+    const conversation = current.conversation_config ?? {};
+    const turn = conversation.turn ?? {};
+    const soft = turn.soft_timeout_config ?? {};
+    const platform = current.platform_settings ?? {};
+    const overrides = platform.overrides ?? {};
+    const callOverrides = overrides.conversation_config_override ?? {};
+    const turnOverrides = callOverrides.turn ?? {};
+    if (Number(soft.timeout_seconds) <= 0 && turnOverrides.soft_timeout_config === true) return;
+    const updatedConversation = {
+      ...conversation,
+      turn: { ...turn, soft_timeout_config: { ...soft, timeout_seconds: -1 } },
+    };
+    const updatedPlatform = {
+      ...platform,
+      overrides: {
+        ...overrides,
+        conversation_config_override: {
+          ...callOverrides,
+          turn: { ...turnOverrides, soft_timeout_config: true },
+        },
+      },
+    };
+    const patch = await (cfg.fetchImpl ?? fetch)(`${cfg.baseUrl}/v1/convai/agents/${encodeURIComponent(agentId)}`, {
+      method: 'PATCH', headers: { 'xi-api-key': cfg.key, 'content-type': 'application/json' },
+      body: JSON.stringify({ conversation_config: updatedConversation, platform_settings: updatedPlatform }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!patch.ok) throw await elErr('agent config update', patch);
+    log('[live] existing agent updated: thinking filler disabled');
+  } catch (e) { log(`[live] existing agent filler sozlamasi yangilanmadi: ${(e as Error).message.slice(0, 120)}`); }
+}
+
 /** Shu kalit hisobidagi agent ID: berilgan ID → nomi bo'yicha → yangisini yaratish. Natija keshlanadi; xatodan keyin 60 s kutiladi. */
 export function resolveAgent(cfg: AgentConfig, log: (m: string) => void = console.log): Promise<string> {
   if (cfg.resolved) return cfg.resolved;
   if (cfg.resolveFailedAt && Date.now() - cfg.resolveFailedAt < RESOLVE_RETRY_MS && cfg.resolveError) return Promise.reject(cfg.resolveError);
-  const p = findOrCreateAgent(cfg, log);
+  const p = findOrCreateAgent(cfg, log).then(async (id) => { await Promise.all([ensureAgentNoThinkingFiller(cfg, id, log), resolveFemaleVoice(cfg, log)]); return id; });
   cfg.resolved = p;
   p.catch((e: Error) => { if (cfg.resolved === p) { cfg.resolved = null; cfg.resolveFailedAt = Date.now(); cfg.resolveError = e; } });
   return p;
@@ -158,7 +221,7 @@ export function agentLanguage(lang: string): string {
 }
 
 /** Ovozli agent uchun qo'shimcha: javoblar qisqa bo'lsin (kechikish ham, xarajat ham qisqaradi). */
-export const AGENT_BREVITY = 'VOICE AGENT NOTE: this call runs on a low-latency voice pipeline. Keep EVERY reply short — usually 1 to 3 short sentences (about 15–40 words) — then hand the turn back with one question or one small speaking task. Never read lists or long explanations aloud.';
+export const AGENT_BREVITY = 'VOICE AGENT NOTE: Aim for 8–24 spoken words in a normal turn. Answer the learner fully first, then add at most one useful correction, joke, or follow-up. Use an open question only when it naturally advances the conversation; never reduce a meaningful answer to “yes/no”, and never pad the reply with greetings, repeated praise, filler, or a second explanation. Go longer only when the learner asks for an explanation, story, or example. Keep the selected character unmistakable within this length.';
 
 /** Bosib-gapirish rejimida tugma qo'yilgach agentga jimlik yuboriladi (100 ms, 16 kHz PCM16 = 3200 bayt): navbat tugashi tez aniqlanadi. */
 const SILENCE = Buffer.alloc(3200);
@@ -179,7 +242,6 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
   const adult = url.searchParams.get('adult') === '1';
   const style = clampStyle(url.searchParams.get('style') ?? (adult ? 2 : 0), adult);
   const female = url.searchParams.get('voice') === 'f';
-  const voiceId = female ? cfg.voiceFemale : cfg.voiceMale;
   const cont = url.searchParams.get('cont') === '1';
   // asr: true — agentga o'quvchi gapi matn bo'lib boradi (ElevenLabs o'zi tanidi), ko'rsatma shunga mos
   const systemText = `${d.prompt({ adult, native: d.native(lang), level: url.searchParams.get('level'), firstCall: ctx.firstCall, memory: ctx.memory, style, ptt, asr: true })}\n\n${AGENT_BREVITY}`;
@@ -198,7 +260,7 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
   // Ustoz javobi: agentning event_id raqamlari. dropUpTo — shu raqamgacha bo'lgan ovoz tashlanadi (o'quvchi to'xtatdi / noto'g'ri til)
   let speaking = false, lastAudioId = -1, dropUpTo = -1, emo: LiveEmotion = 'neutral', wrongCount = 0;
   let releasedAt = 0, playEnd = 0, conversationId = '';
-  const st = { acts: 0, taps: 0, replies: 0, audioSec: 0, emo: {} as Record<string, number>, waits: [] as number[], asrMs: [] as number[], gaps: 0, leadMs: 0, srvGaps: 0, interrupts: 0 };
+  const st = { acts: 0, taps: 0, replies: 0, replyWords: 0, maxReplyWords: 0, replyChars: 0, audioSec: 0, emo: {} as Record<string, number>, waits: [] as number[], asrMs: [] as number[], gaps: 0, leadMs: 0, srvGaps: 0, interrupts: 0 };
   const started = Date.now();
 
   const up = (o: Record<string, unknown>) => { if (upstream?.readyState === WebSocket.OPEN) upstream.send(JSON.stringify(o)); };
@@ -218,7 +280,8 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
     const secs = ready ? (Date.now() - started) / 1000 : 0;
     if (secs > 0) d.onEnd(who.id, secs, AGENT_MODEL, undefined, !who.staff && !who.plan);
     if (turns.filter((t) => t.who === 'learner').length >= 3) { try { d.onTranscript?.(who.id, turns, lang); } catch { /* xotira ixtiyoriy */ } }
-    log(`[live] ${who.id} ${secs.toFixed(0)}s ${AGENT_MODEL}${conversationId ? ` ${conversationId}` : ''} (${why}) javob=${st.replies} hissiyot=${Object.entries(st.emo).map(([k, v]) => `${k}:${v}`).join(',') || '-'}${wrongCount ? ` til-xato:${wrongCount}` : ''}${ptt ? ` navbat=${st.acts} tegish=${st.taps} ${st.audioSec.toFixed(0)}s` : ''}${st.interrupts ? ` bo‘lindi=${st.interrupts}` : ''}${statLine(st)}`);
+    const avgWords = st.replies ? (st.replyWords / st.replies).toFixed(1) : '0';
+    log(`[live] ${who.id} ${secs.toFixed(0)}s ${AGENT_MODEL}${conversationId ? ` ${conversationId}` : ''} (${why}) javob=${st.replies} so‘z=${st.replyWords} o‘rtacha=${avgWords} max=${st.maxReplyWords} belgi=${st.replyChars} audio=${st.audioSec.toFixed(1)}s hissiyot=${Object.entries(st.emo).map(([k, v]) => `${k}:${v}`).join(',') || '-'}${wrongCount ? ` til-xato:${wrongCount}` : ''}${ptt ? ` navbat=${st.acts} tegish=${st.taps}` : ''}${st.interrupts ? ` bo‘lindi=${st.interrupts}` : ''}${statLine(st)}`);
   };
   /** Agent tayyor bo'lmasdan ishlamay qoldi: shu mijoz Gemini yo'liga beriladi (o'quvchi qayta ulanmaydi). */
   const handOver = (why: string) => {
@@ -253,7 +316,7 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
   /** Ustoz ovozi tugadi (oxirgi bo'lakdan keyin jimlik): mijozga `turn` — u buferdagi ovozni o'ynab bo'ladi. */
   const endTurn = () => {
     if (!speaking) return;
-    speaking = false; playEnd = 0; st.replies++; emo = 'neutral'; learnerBuf = '';
+    speaking = false; playEnd = 0; emo = 'neutral'; learnerBuf = '';
     send({ type: 'turn' });
     if (capDue) { if (capWait) clearTimeout(capWait); capNow(); }
   };
@@ -271,6 +334,7 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
     let wsUrl: string;
     try { wsUrl = await signedUrl(cfg, 5000, log); } catch (e) { handOver((e as Error).message.slice(0, 120)); return; }
     if (closed) return;
+    const voiceId = female ? cfg.voiceFemale : cfg.voiceMale;
     const ws = new WebSocket(wsUrl);
     upstream = ws;
     ws.on('open', () => {
@@ -279,6 +343,7 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
         conversation_config_override: {
           agent: { prompt: { prompt: systemText }, first_message: '', language: agentLanguage(lang) },
           ...(voiceId ? { tts: { voice_id: voiceId } } : {}),
+          turn: { soft_timeout_config: { timeout_seconds: -1 } },
           conversation: { max_duration_seconds: Math.ceil(allowance) + 30 },
         },
         dynamic_variables: { sellzen_player: String(who.id), sellzen_lang: lang },
@@ -312,6 +377,7 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
           if (releasedAt) { st.waits.push(Date.now() - releasedAt); releasedAt = 0; }
           speaking = true;
           const pcm = Buffer.from(String(ev.audio_base_64), 'base64');
+          st.audioSec += pcm.length / 2 / 24000;
           const now = Date.now(); if (!playEnd) playEnd = now + 200; else if (now > playEnd) { st.srvGaps++; playEnd = now + 200; } playEnd += (pcm.length / 2 / 24000) * 1000;
           if (client.readyState === WebSocket.OPEN) client.send(pcm);
           armTurnEnd(TURN_GAP_MS);
@@ -329,6 +395,11 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
             say(`(System: your last reply was in a forbidden language — the learner's audio was misheard. Speak ONLY English or ${nat}. Now say ONE short line in ${nat}, in your style, that you did not catch that and ask them to say it again (do not tell them to speak louder).)`);
             return;
           }
+          const words = text.split(/\s+/u).filter(Boolean).length;
+          st.replyWords += words;
+          st.maxReplyWords = Math.max(st.maxReplyWords, words);
+          st.replyChars += text.length;
+          st.replies++;
           send({ type: 'out', text }); addText('coach', text);
           const e = emotionOf(text);
           if (e !== 'neutral' && e !== emo) { emo = e; st.emo[e] = (st.emo[e] ?? 0) + 1; send({ type: 'emotion', value: e }); }

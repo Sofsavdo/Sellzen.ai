@@ -106,11 +106,11 @@ export function mergeMemory(prev: CoachMemory | null, add: MemoryUpdate, now = D
 export function memoryForPrompt(m: CoachMemory | null): string {
   if (!m || (!m.mistakes.length && !m.topics.length && !m.mastered?.length && !m.followUp && !m.note)) return '';
   const lines = ['MEMORY from previous calls with this learner (use it naturally; do not read it out as a list):'];
-  if (m.mistakes.length) lines.push(`- Mistakes they made before: ${m.mistakes.map((x) => `"${x.wrong}" → "${x.right}"${x.count > 1 ? ` (${x.count}×)` : ''}`).join('; ')}. Work on them: early in this call, create a natural situation that needs the same structure (a question, not a quiz); later in the call, come back to another one. If they repeat a known mistake, remind them that they made it before; if they now get it right, notice it and praise that specific improvement.`);
+  if (m.mistakes.length) lines.push(`- Previous English mistakes (use only when relevant): ${m.mistakes.map((x) => `"${x.wrong}" → "${x.right}"${x.count > 1 ? ` (${x.count}×)` : ''}`).join('; ')}. Do not make one of these the opening topic just because it is saved. If the learner naturally uses one again, correct it briefly; if they use it correctly, a quick specific compliment is enough. Avoid drilling the same item in consecutive calls.`);
   if (m.mastered?.length) lines.push(`- Mistakes they have already fixed (now they say: ${m.mastered.map((x) => `"${x}"`).join(', ')}). Do not drill these; if they use them correctly, a quick "you've got this one now" is enough.`);
   if (m.note) lines.push(`- How they speak (your note from last time): ${m.note} Adapt to it.`);
-  if (m.followUp) lines.push(`- Follow up from last time: ${m.followUp}. Ask about it early, like a friend who remembers.`);
-  if (m.topics.length) lines.push(`- Topics they talked about or like: ${m.topics.join(', ')}. You may bring one up.`);
+  if (m.followUp) lines.push(`- A possible follow-up from a previous call: ${m.followUp}. Ask only if it feels timely and natural; skip it if the learner starts somewhere else.`);
+  if (m.topics.length) lines.push(`- Topics they have enjoyed before: ${m.topics.join(', ')}. Background only; follow the learner's current interest and do not repeat the previous call's topic by default.`);
   return lines.join('\n');
 }
 
