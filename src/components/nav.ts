@@ -1,4 +1,4 @@
-import { Award, Bot, BookOpenCheck, GraduationCap, BookOpen, Clapperboard, ClipboardList, CreditCard, LineChart as ChartIcon, ListChecks, PenLine, Gamepad2, House, Languages, Puzzle, Swords, Target, Timer, Trophy, User, type LucideIcon } from 'lucide-react';
+import { Award, Bot, BookOpenCheck, GraduationCap, BookOpen, Clapperboard, ClipboardList, CreditCard, LineChart as ChartIcon, ListChecks, PenLine, Gamepad2, House, Puzzle, Swords, Target, Timer, Trophy, User, type LucideIcon } from 'lucide-react';
 
 import type { Key } from '../i18n';
 import { currentCourse } from '../lib/courseFrom';
@@ -19,8 +19,7 @@ export const MISTAKES: NavItem = { href: '#/mistakes', label: 'nav.mistakes', ic
 export const HOME: NavItem = { href: '#/', label: 'nav.home', icon: House };
 export const PROFILE: NavItem = { href: '#/profile', label: 'nav.profile', icon: User };
 export const CERTIFICATES: NavItem = { href: '#/certificates', label: 'nav.certificates', icon: Award };
-export const LANGS_TAB: NavItem = { href: '#/til', label: 'nav.langs', icon: Languages };
-export const TABS: NavItem[] = [HOME, NAV[0]!, LANGS_TAB, NAV[1]!, NAV[2]!, PROFILE]; // Home, General English, Tillar (nemis/koreys/rus/turk), AI Coach, Exam, Profile
+export const TABS: NavItem[] = [HOME, NAV[0]!, NAV[1]!, NAV[2]!, PROFILE]; // Home, General English, AI Coach, Exam, Profile
 export const PRACTICE: NavItem = { href: '#/practice', label: 'nav.practice', icon: PenLine };
 export const HOMEWORK: NavItem = { href: '#/homework', label: 'nav.homework', icon: ListChecks };
 export const RESULTS: NavItem = { href: '#/results', label: 'nav.results', icon: ChartIcon };
