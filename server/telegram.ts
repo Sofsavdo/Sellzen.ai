@@ -122,7 +122,7 @@ export async function setupBot(cfg: BotConfig, f: Fetch = fetch, opts: { onUsern
     const retries = opts.retries ?? 5, delay = opts.delayMs ?? 60_000;
     for (let i = 0; ; i++) {
       try {
-        await tgApi(cfg.token, 'setWebhook', { url: `${cfg.publicUrl}/api/telegram/webhook`, secret_token: webhookSecret(cfg.token), allowed_updates: ['message', 'callback_query', 'chat_member', 'my_chat_member'], drop_pending_updates: true }, f);
+        await tgApi(cfg.token, 'setWebhook', { url: `${cfg.publicUrl}/api/telegram/webhook`, secret_token: webhookSecret(cfg.token), allowed_updates: ['message', 'edited_message', 'callback_query', 'chat_member', 'my_chat_member'], drop_pending_updates: false }, f);
         break;
       } catch (e) {
         if (i >= retries) { console.error('Telegram webhook o‘rnatilmadi (oldingi webhook amal qilishda davom etishi mumkin):', (e as Error).message); break; }
@@ -130,10 +130,14 @@ export async function setupBot(cfg: BotConfig, f: Fetch = fetch, opts: { onUsern
         await new Promise((r) => setTimeout(r, delay));
       }
     }
-    try {
-      await tgApi(cfg.token, 'setChatMenuButton', { menu_button: { type: 'web_app', text: 'Sellzen', web_app: { url: appUrl(cfg.publicUrl, '/') } } }, f);
-      await tgApi(cfg.token, 'setMyCommands', { commands: BOT_COMMANDS }, f);
-    } catch (e) { console.error('Telegram menyu/buyruqlar:', (e as Error).message); }
+    const commandSetup = [
+      tgApi(cfg.token, 'setMyCommands', { commands: [], scope: { type: 'default' } }, f),
+      tgApi(cfg.token, 'setMyCommands', { commands: BOT_COMMANDS, scope: { type: 'all_private_chats' } }, f),
+      tgApi(cfg.token, 'setMyCommands', { commands: [], scope: { type: 'all_group_chats' } }, f),
+      tgApi(cfg.token, 'setMyCommands', { commands: [], scope: { type: 'all_chat_administrators' } }, f),
+    ];
+    const menuSetup = tgApi(cfg.token, 'setChatMenuButton', { menu_button: { type: 'web_app', text: 'Sellzen', web_app: { url: appUrl(cfg.publicUrl, '/') } } }, f);
+    for (const r of await Promise.allSettled([...commandSetup, menuSetup])) if (r.status === 'rejected') console.error('Telegram menyu/buyruqlar:', (r.reason as Error).message);
   }
   await syncBotProfile(cfg.token, f);
   return me.username;
@@ -154,12 +158,22 @@ export const BOT_COMMANDS = [
   { command: 'coach', description: 'Sellzen bilan suhbat' },
   { command: 'korean', description: 'Koreys tili kursi' },
   { command: 'help', description: 'Yordam' },
+  { command: 'til', description: 'Bot tilini tanlash' },
   { command: 'taklif', description: 'Guruhga do‘st taklif qilish' },
   { command: 'guruh', description: 'Guruh kanal obunasini tekshirish' },
-  { command: 'quiz', description: 'Haftalik guruh musobaqasini boshlash (admin)' },
   { command: 'remind', description: 'Kunlik eslatmani yoqish' },
   { command: 'stop', description: 'Eslatmani o‘chirish' },
+  { command: 'parol', description: 'Telefon bilan parolni tiklash' },
 ];
+/** Guruhda faqat guruh adminlari ishlata oladigan buyruq. Oddiy a’zolarga bo‘sh command menu qo‘yiladi. */
+export const BOT_GROUP_ADMIN_COMMANDS = [
+  { command: 'quiz', description: 'Haftalik musobaqani boshlash' },
+];
+
+/** Guruh buyruqlari faqat faol, sozlangan guruhning adminlariga chiqadi. */
+export async function syncTelegramGroupCommands(token: string, chatRef: string, enabled: boolean, f: Fetch = fetch): Promise<void> {
+  await tgApi(token, 'setMyCommands', { commands: enabled ? BOT_GROUP_ADMIN_COMMANDS : [], scope: { type: 'chat_administrators', chat_id: chatRef } }, f);
+}
 
 /** Fayl bilan so'rov (multipart): masalan sendPhoto rasm faylini to'g'ridan-to'g'ri yuklaydi (URL orqali Telegram yuklab ololmasligi mumkin). */
 export async function tgUpload<T = unknown>(token: string, method: string, fields: Record<string, unknown>, file: { field: string; bytes: Uint8Array; name: string; type: string }, f: Fetch = fetch): Promise<T> {

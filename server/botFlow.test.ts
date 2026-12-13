@@ -172,3 +172,15 @@ console.log('botFlow.test (manba): OK');
   assert.equal(saved.size, 0);
 }
 console.log('botFlow til: OK');
+
+// /taklif joriy admin belgilagan guruh shartlarini ko‘rsatadi.
+{
+  const h = harness({ member: true });
+  h.d.groupInvite = async () => 'https://t.me/+personal';
+  h.d.groupCampaign = () => ({ holdDays: 5, channelRef: '@Sellzen_AI', tiers: [{ members: 4, days: 14 }, { members: 10, days: 60 }] });
+  await handleBot(msg('/taklif'), h.d);
+  assert.match(String(h.calls[0]!.b.text), /5 kun qolishi/);
+  assert.match(String(h.calls[0]!.b.text), /4 ta — 14 kun Starter/);
+  assert.doesNotMatch(String(h.calls[0]!.b.text), /7 kun|10 ta — 1 oy/);
+}
+console.log('botFlow referral campaign: OK');

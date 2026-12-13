@@ -1,4 +1,4 @@
-// Admin → Limitlar: «1 kunga / 7 kunga faollashtirish» (Kun/Hafta pass) aksiyasi sanasi (bo'sh = doim yoqiq). Tugash vaqti mijozda orqaga sanovchi taymer bo'ladi.
+// Admin → Limitlar: Kun/Hafta pass aksiyasi sanasi. Pass sotuvlari alohida yoqiladi; doimiy rejim o‘chiq va sanalar bo‘sh bo‘lsa, taklif ko‘rinmaydi.
 import { useEffect, useState } from 'react';
 import { getAccount } from '../lib/account';
 import { L } from '../i18n';
@@ -24,7 +24,7 @@ export function PassPromoPanel() {
   return (
     <div className="pass-promo-admin">
       <h4 className="limit-sub">{L('Aksiya sanasi')}</h4>
-      <p className="muted" style={{ fontSize: 13 }}>{L('Bo‘sh qoldirsangiz aksiya doim yoqiq turadi. Tugash vaqtigacha mijozga taymer ko‘rinadi.')}</p>
+      <p className="muted" style={{ fontSize: 13 }}>{L('Pass sotuvlari yoqilgan bo‘lsa, doimiy rejimda sanalar shart emas. Doimiy rejim o‘chiq va sana bo‘sh bo‘lsa, taklif berilmaydi. Tugash vaqtigacha mijozga taymer ko‘rinadi.')}</p>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'end' }}>
         <label>{L('Boshlanish')}<br /><input type="datetime-local" style={input} value={w.s} onChange={(e) => setW({ ...w, s: e.target.value })} /></label>
         <label>{L('Tugash')}<br /><input type="datetime-local" style={input} value={w.e} onChange={(e) => setW({ ...w, e: e.target.value })} /></label>

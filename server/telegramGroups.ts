@@ -93,6 +93,13 @@ export function telegramReferralCampaign(db: DatabaseSync, playerId: number): { 
   return { qualified, holdDays: cfg.holdDays, tiers: cfg.tiers, chatRef: cfg.chatRef, channelRef: cfg.channelRef };
 }
 
+export function activeTelegramReferralTerms(db: DatabaseSync): { holdDays: number; channelRef: string; tiers: { members: number; days: number }[] } | null {
+  const raw = db.prepare('SELECT * FROM telegram_groups WHERE enabled=1 AND reward_enabled=1 ORDER BY chat_ref LIMIT 1').get() as any;
+  if (!raw) return null;
+  const cfg = rowConfig(raw);
+  return { holdDays: cfg.holdDays, channelRef: cfg.channelRef, tiers: cfg.tiers };
+}
+
 export function updateTelegramGroup(db: DatabaseSync, patch: Record<string, unknown>, now = Date.now()): TelegramGroupConfig {
   const ref = normalizeChat(patch.chatRef ?? DEFAULT_GROUP);
   if (!/^@[A-Za-z][A-Za-z0-9_]{3,31}$/.test(ref) && !/^-100\d{5,20}$/.test(ref)) throw new ApiError(400, 'Guruh username yoki Telegram chat ID noto‘g‘ri');
@@ -145,7 +152,11 @@ function containsBlocked(text: string, words: string[]): boolean {
   const normalized = ` ${normText(text).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
   return words.some((w) => { const term = normText(w).replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); return !!term && normalized.includes(` ${term} `); });
 }
-const hasLink = (text: string): boolean => /(?:https?:\/\/|t\.me\/|telegram\.me\/|www\.)/i.test(text);
+function hasLink(text: string, message?: any): boolean {
+  if (/(?:https?:\/\/|t\.me\/|telegram\.me\/|www\.)/i.test(text)) return true;
+  const entities = [...(Array.isArray(message?.entities) ? message.entities : []), ...(Array.isArray(message?.caption_entities) ? message.caption_entities : [])];
+  return entities.some((entity: any) => entity?.type === 'url' || entity?.type === 'text_link' || !!entity?.url);
+}
 
 const CHECK_PREFIX = 'gsub:';
 const QUIZ_PREFIX = 'qz:';
@@ -230,7 +241,7 @@ export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: 
     memberCache.set(`${cfg.channelRef}:${q.from.id}`, { ok: true, at: Date.now() });
     await api('answerCallbackQuery', { callback_query_id: q.id, text: 'Obuna tasdiqlandi. Guruhda yozishingiz mumkin.' }); return true;
   }
-  const u = update as { message?: any; chat_member?: any; my_chat_member?: any };
+  const u = update as { message?: any; edited_message?: any; chat_member?: any; my_chat_member?: any };
   const memberUpdate = u.chat_member;
   if (memberUpdate) {
     const cfg = configForChat(db, memberUpdate.chat);
@@ -280,7 +291,7 @@ export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: 
     }
     return false;
   }
-  const m = u.message; if (!m?.chat || m.chat.type === 'private') return false;
+  const m = u.message ?? u.edited_message; if (!m?.chat || m.chat.type === 'private') return false;
   const cfg = configForChat(db, m.chat); if (!cfg || !cfg.enabled) return false;
   if (/^\/(?:quiz|musobaqa)(?:@\w+)?$/i.test(String(m.text ?? '').trim()) && m.from?.id) {
     try { await startWeeklyQuiz(db, api, cfg, Number(m.chat.id), m.from); }
@@ -298,7 +309,7 @@ export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: 
     await ephemeral(api, m.chat.id, m.from.id, `Guruhda yozish uchun ${cfg.channelRef} kanaliga obuna bo‘ling.`, { inline_keyboard: [[{ text: 'Kanalga obuna bo‘lish', url: `https://t.me/${cfg.channelRef.replace(/^@/, '')}` }], [{ text: 'Tekshirish', callback_data: `${CHECK_PREFIX}${m.chat.id}` }]] });
     return true;
   }
-  const reason = containsBlocked(text, cfg.blockedWords) ? 'Bu xabarda guruh qoidalariga zid so‘z bor.' : cfg.blockLinks && hasLink(text) ? 'Bu guruhda havola yuborish mumkin emas.' : '';
+  const reason = containsBlocked(text, cfg.blockedWords) ? 'Bu xabarda guruh qoidalariga zid so‘z bor.' : cfg.blockLinks && hasLink(text, m) ? 'Bu guruhda havola yuborish mumkin emas.' : '';
   if (reason) {
     await api('deleteMessage', { chat_id: m.chat.id, message_id: m.message_id }).catch(() => undefined);
     await ephemeral(api, m.chat.id, Number(m.from.id), reason);

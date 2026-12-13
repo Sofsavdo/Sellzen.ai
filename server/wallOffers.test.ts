@@ -4,6 +4,7 @@ import { dueOffers, offerMessage, runWallOffers } from './wallOffers';
 import { setPromo } from './passes';
 
 const DAY = 86_400_000;
+const ON = { PASS_SALES_ENABLED: '1' } as NodeJS.ProcessEnv;
 const T = Date.UTC(2026, 10, 17, 9, 0);          // 14:00 Toshkent
 const NIGHT = Date.UTC(2026, 10, 17, 20, 0);     // 01:00 Toshkent (ertasi) — tun
 const db = createDb(':memory:');
@@ -19,7 +20,8 @@ assert.deepEqual(dueOffers(db, T).map((x) => x.tgId), [1], 'faqat devorga urilga
 assert.equal(dueOffers(db, NIGHT).length, 0, 'tunda yozilmaydi');
 
 const sent: Record<string, unknown>[] = [];
-assert.equal(await runWallOffers(db, async (m) => { sent.push(m); }, 'https://x/app', T), 1);
+assert.equal(await runWallOffers(db, async (m) => { sent.push(m); }, 'https://x/app', T), 0, 'passlar o‘chiq bo‘lsa taklif yuborilmaydi');
+assert.equal(await runWallOffers(db, async (m) => { sent.push(m); }, 'https://x/app', T, undefined, ON), 1);
 const txt = String(sent[0]!.text);
 assert.match(txt, /1 kunga faollashtirish — 9 900 so‘m/);
 assert.match(txt, /7 kunga faollashtirish — 29 900 so‘m/);
@@ -28,10 +30,11 @@ assert.equal((sent[0]!.reply_markup as { inline_keyboard: { web_app: { url: stri
 
 // Aksiya oynasi yopiq bo'lsa narxlar ko'rsatilmaydi (faqat promo kod eslatmasi)
 setPromo(db, T + 10 * DAY, T + 20 * DAY);
-assert.doesNotMatch(String(offerMessage({ id: a.id, tgId: 1, lang: null }, 'u', db, T).text), /Kun pass/);
+const CLOSED = { PASS_SALES_ENABLED: '1', PASS_ALWAYS_ON: '0' } as NodeJS.ProcessEnv;
+assert.doesNotMatch(String(offerMessage({ id: a.id, tgId: 1, lang: null }, 'u', db, T, undefined, CLOSED).text), /Kun pass/);
 // Telegram bloklagan bo'lsa eslatma o'chadi
 const e = mk(5, 'Blok'); db.prepare('INSERT INTO free_walls (player_id, day, course, at) VALUES (?, ?, ?, ?)').run(e.id, day, 'general', T - 1000);
-await runWallOffers(db, async () => { throw new Error('Forbidden: bot was blocked by the user'); }, 'u', T + 4 * 3_600_000);
+await runWallOffers(db, async () => { throw new Error('Forbidden: bot was blocked by the user'); }, 'u', T + 4 * 3_600_000, undefined, ON);
 assert.equal((db.prepare('SELECT remind FROM players WHERE id = ?').get(e.id) as { remind: number }).remind, 0);
 void d;
 console.log('wallOffers.test: OK');

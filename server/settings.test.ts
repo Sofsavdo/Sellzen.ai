@@ -54,6 +54,7 @@ const pub = publicLimits();
 assert.equal(pub.plans.exam.writing, 15);
 assert.equal(pub.plans.general.voiceMin, 90);
 assert.equal(pub.free.lessonsPerDay, 4);
+assert.equal(pub.passes.enabled, false, 'kun/hafta pass sotuvlari standart holatda o‘chiq');
 
 // Saqlanadi: server qayta ishga tushganda bazadan o'qiladi
 delete env.FREE_LESSONS_PER_DAY; delete env.PLAN_EXAM_WRITING;
@@ -112,11 +113,12 @@ assert.ok(audit.n >= 3);
   m3.prepare("DELETE FROM app_settings WHERE key = '_pricing_v2'").run();
   m3.prepare('INSERT INTO app_settings (key, value, updated_at, updated_by) VALUES (?, ?, 1, NULL)').run('PLAN_ALL_VOICE_MINUTES', 120);
   m3.prepare('INSERT INTO app_settings (key, value, updated_at, updated_by) VALUES (?, ?, 1, NULL)').run('PASS_WEEK_PRICE', 24900);
+  m3.prepare('INSERT INTO app_settings (key, value, updated_at, updated_by) VALUES (?, ?, 1, NULL)').run('PASS_DAY_PRICE', 0);
   const e4: NodeJS.ProcessEnv = {}; ensureSettings(m3, e4);
   assert.equal(settingValue('PLAN_ALL_VOICE_MINUTES', e4), 80, 'saqlangan eski qiymat yangilandi');
   assert.equal(settingValue('PASS_WEEK_PRICE', e4), 29900);
   assert.equal(settingValue('PREMIUM_DAILY_MINUTES', e4), 15, 'saqlanmagan — yangi standart');
-  assert.equal(settingValue('PASS_DAY_PRICE', e4), 9900);
+  assert.equal(settingValue('PASS_DAY_PRICE', e4), 0, 'admin o‘chirgan nol narx migratsiya bilan qayta yoqilmaydi');
   updateSettings(m3, { PLAN_ALL_VOICE_MINUTES: 100 }, null, Date.now(), e4);
   const e5: NodeJS.ProcessEnv = {}; ensureSettings(m3, e5);
   assert.equal(settingValue('PLAN_ALL_VOICE_MINUTES', e5), 100, 'migratsiya ikkinchi marta ishlamaydi: adminning yangi qiymati saqlanadi');

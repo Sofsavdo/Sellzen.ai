@@ -96,10 +96,13 @@ assert.notEqual(webhookSecret(TOKEN), webhookSecret(TOKEN + 'x'));
 {
   const { setupBot } = await import('./telegram');
   let hooks = 0; let got: string | null = null;
-  const flaky = (async (url: string) => {
+  const commandSettings: { commands: { command: string }[]; scope: { type: string; chat_id?: string } }[] = [];
+  const hookSettings: Record<string, unknown>[] = [];
+  const flaky = (async (url: string, init?: { body?: string }) => {
     const m = url.split('/').pop()!;
     if (m === 'getMe') return { json: async () => ({ ok: true, result: { username: 'Sellzenbot' } }) };
-    if (m === 'setWebhook') { hooks++; return { json: async () => (hooks < 3 ? { ok: false, description: 'Bad Request: bad webhook: Failed to resolve host' } : { ok: true, result: true }) }; }
+    if (m === 'setWebhook') { hookSettings.push(JSON.parse(init?.body ?? '{}')); hooks++; return { json: async () => (hooks < 3 ? { ok: false, description: 'Bad Request: bad webhook: Failed to resolve host' } : { ok: true, result: true }) }; }
+    if (m === 'setMyCommands') { commandSettings.push(JSON.parse(init?.body ?? '{}')); return { json: async () => ({ ok: true, result: true }) }; }
     if (m.startsWith('getMy')) return { json: async () => ({ ok: true, result: {} }) };
     return { json: async () => ({ ok: true, result: true }) };
   }) as never;
@@ -107,6 +110,21 @@ assert.notEqual(webhookSecret(TOKEN), webhookSecret(TOKEN + 'x'));
   assert.equal(got, 'Sellzenbot', 'username webhook’dan oldin beriladi');
   assert.equal(u, 'Sellzenbot');
   assert.equal(hooks, 3, 'ikki xatodan keyin uchinchi urinishda o‘rnatildi');
+  assert.equal(hookSettings.at(-1)?.drop_pending_updates, false, 'restart pending Telegram updatesni o‘chirmaydi');
+  const scopes = commandSettings.slice(0, 4);
+  assert.deepEqual(scopes.map((x) => x.scope.type), ['default', 'all_private_chats', 'all_group_chats', 'all_chat_administrators']);
+  assert.ok(scopes[1]!.commands.some((x) => x.command === 'taklif'));
+  assert.ok(!scopes[1]!.commands.some((x) => x.command === 'quiz'));
+  assert.deepEqual(scopes[2]!.commands, [], 'guruh a’zolarida private buyruqlar ko‘rinmaydi');
+  assert.deepEqual(scopes[3]!.commands, [], 'global admin scopesida guruh buyrug‘i ko‘rinmaydi');
+  const { syncTelegramGroupCommands } = await import('./telegram');
+  const groupCalls: Record<string, unknown>[] = [];
+  const groupFetch = (async (_url: string, init?: { body?: string }) => { groupCalls.push(JSON.parse(init?.body ?? '{}')); return { json: async () => ({ ok: true, result: true }) }; }) as never;
+  await syncTelegramGroupCommands('t', '@SellzenAi', true, groupFetch);
+  await syncTelegramGroupCommands('t', '@SellzenAi', false, groupFetch);
+  assert.deepEqual(groupCalls[0]!.scope, { type: 'chat_administrators', chat_id: '@SellzenAi' });
+  assert.deepEqual((groupCalls[0]!.commands as { command: string }[]).map((x) => x.command), ['quiz']);
+  assert.deepEqual(groupCalls[1]!.commands, [], 'guruh o‘chirilganda admin buyruq menyusi ham tozalanadi');
   hooks = -100; got = null;
   assert.equal(await setupBot({ token: 't', username: null, publicUrl: 'https://x.example' }, flaky, { onUsername: (n) => { got = n; }, retries: 2, delayMs: 1 }), 'Sellzenbot', 'urinishlar tugasa ham username qaytadi (yiqilmaydi)');
   assert.equal(got, 'Sellzenbot');

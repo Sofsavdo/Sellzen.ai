@@ -18,14 +18,14 @@ const mmss = (s: number): string => (s < 60 ? L('{0} soniya', [s]) : L('{0} daqi
 const usd = (n: number): string => `$${n >= 100 ? n.toFixed(0) : n >= 1 ? n.toFixed(2) : n.toFixed(3)}`;
 const sign = (n: number): string => (n < 0 ? '−' : '') + fmtSum(Math.abs(n));
 const Bar = ({ pct, tone = 'var(--brand)' }: { pct: number; tone?: string }) => <span style={{ display: 'inline-block', height: 10, width: `${Math.max(2, Math.min(100, pct))}%`, background: tone, borderRadius: 5, verticalAlign: 'middle' }} />;
-const PERIODS = [7, 30, 90];
+const PERIODS = [1, 7, 30, 90];
 const Kpi = ({ label, value, tone }: { label: string; value: string; tone?: string }) => <div className="kpi2"><span>{label}</span><b style={{ fontSize: 22, color: tone }}>{value}</b></div>;
 
 interface Activity { days: number; totals: { users: number; guests: number; minutes: number; sessions: number; avgSessionSec: number }; byHour: { hour: number; users: number; minutes: number }[]; byWeekday: { weekday: number; users: number; minutes: number }[]; byDay: { day: string; users: number; guests: number; minutes: number; sessions: number; avgSessionSec: number }[]; sections: { section: string; minutes: number; users: number; sharePct: number; avgSecPerUser: number }[]; dwell: { bucket: string; sessions: number; sharePct: number }[]; exits: { section: string; sessions: number; shortSessions: number }[]; lingerers: { section: string; sessions: number }[]; weekly: { weekStart: string; users: number; minutes: number; minutesPerUser: number }[] }
 
 /** Qaysi soatlarda faol, qancha qoladi, qayerda ushlanib qoladi va qayerdan ketadi. */
 export function ActivityPanel() {
-  const [days, setDays] = useState(7);
+  const [days, setDays] = useState(1);
   const [d, setD] = useState<Activity | null>(null);
   const [err, setErr] = useState('');
   useEffect(() => { setErr(''); void call<Activity>(`/api/admin/activity?days=${days}`).then(setD).catch((e: Error) => setErr(e.message)); }, [days]);
@@ -37,7 +37,7 @@ export function ActivityPanel() {
       <section className="card">
         <h3 style={{ marginTop: 0 }}>{L('Faollik tahlili')}</h3>
         <p className="muted" style={{ fontSize: 13 }}>{L('Ma’lumot yangi versiya ishga tushgandan boshlab yig‘iladi (Toshkent vaqti). Sessiya — 5 daqiqadan ko‘p jim qolmagan tashrif.')}</p>
-        <div className="atool"><label className="atool-f"><span>{L('Davr')}</span><select value={days} onChange={(e) => setDays(Number(e.target.value))}>{PERIODS.map((p) => <option key={p} value={p}>{L('Oxirgi {0} kun', [p])}</option>)}</select></label></div>
+        <div className="atool"><label className="atool-f"><span>{L('Davr')}</span><select value={days} onChange={(e) => setDays(Number(e.target.value))}>{PERIODS.map((p) => <option key={p} value={p}>{p === 1 ? L('Bugun') : L('Oxirgi {0} kun', [p])}</option>)}</select></label></div>
         {err && <p className="notice">{err}</p>}
         {d && <div className="kpis" style={{ margin: '10px 0' }}>
           <Kpi label={L('Kirgan o‘quvchilar')} value={String(d.totals.users)} /><Kpi label={L('Mehmonlar')} value={String(d.totals.guests)} /><Kpi label={L('Sessiyalar')} value={String(d.totals.sessions)} />
