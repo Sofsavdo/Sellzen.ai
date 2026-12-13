@@ -1,0 +1,324 @@
+// ElevenLabs Agents — jonli ovozli ustozning yangi dvigateli (audit 2026-12-13, "B variant").
+// Brauzer avvalgidek bizning serverga (/api/ai/live) ulanadi va protokol o'zgarmaydi (src/lib/liveCall.ts): server ElevenLabs Conversational AI
+// WebSocket'iga proksi qiladi. API kalit brauzerga chiqmaydi — server kalit bilan bir martalik imzolangan manzil (signed URL) oladi.
+// Afzalligi: nutqni tanish oqimda (scribe_v3_live, navbat tugashini kutmaydi), o'zbekcha ovoz (Mirzaev), navbat aniqlash tez — "qotib qolish" yo'q.
+// Agent ulana olmasa (kalit, kredit, tarmoq, 8 s ichida tayyor bo'lmasa) — shu mijoz eski Gemini Live yo'liga o'tkaziladi (o'quvchi sezmaydi).
+// Sozlash: ELEVENLABS_AGENT_ID (+ ELEVENLABS_AGENT_KEY yoki ELEVENLABS_API_KEY). LIVE_ENGINE=gemini — eski yo'lga qaytarish.
+import { WebSocket, type RawData } from 'ws';
+import { emotionOf, clampStyle, type LiveEmotion } from './coach';
+import {
+  activeCalls, openCall, wrongLanguage, navIntent, navRoute, sanitizeCtx, ctxPrompt, continueKick, statLine, HOLD_MS,
+  type LearnerCtx, type LiveDeps, type LiveEngine,
+} from './live';
+
+export interface AgentConfig {
+  key: string;
+  agentId: string;
+  /** erkak ustoz ovozi (standart: agentning o'z ovozi) */
+  voiceMale: string | null;
+  /** ayol ustoz ovozi (?voice=f) */
+  voiceFemale: string | null;
+  /** 1 daqiqa narxi (USD, xarajat jurnali uchun taxmin) */
+  pricePerMin: number;
+  /** https://api.elevenlabs.io (testlarda — soxta server) */
+  baseUrl: string;
+  /** agent shu vaqtda tayyor bo'lmasa — Gemini'ga o'tiladi (ms) */
+  readyTimeoutMs: number;
+  /** false — agent ishlamasa Gemini'ga o'tilmaydi (xato ko'rsatiladi) */
+  fallback: boolean;
+  fetchImpl?: typeof fetch;
+}
+
+/** ELEVENLABS_AGENT_ID va kalit bo'lsa — yoqiq; LIVE_ENGINE=gemini o'chiradi. */
+export function agentConfigFromEnv(env: NodeJS.ProcessEnv = process.env): AgentConfig | null {
+  const engine = (env.LIVE_ENGINE ?? '').trim().toLowerCase();
+  if (engine === 'gemini') return null;
+  const agentId = (env.ELEVENLABS_AGENT_ID ?? '').trim();
+  const key = ((env.ELEVENLABS_AGENT_KEY ?? '').trim() || (env.ELEVENLABS_API_KEY ?? '').trim());
+  if (!agentId || !key) return null;
+  return {
+    key, agentId,
+    voiceMale: (env.ELEVENLABS_AGENT_VOICE ?? '').trim() || null,
+    voiceFemale: (env.ELEVENLABS_AGENT_VOICE_FEMALE ?? '').trim() || null,
+    pricePerMin: Number(env.PRICE_AGENT_PER_MIN ?? 0.1) || 0.1,
+    baseUrl: (env.ELEVENLABS_BASE_URL ?? '').trim() || 'https://api.elevenlabs.io',
+    readyTimeoutMs: Math.min(20_000, Math.max(2000, Number(env.LIVE_AGENT_READY_MS ?? 8000) || 8000)),
+    fallback: (env.LIVE_AGENT_FALLBACK ?? '1').trim() !== '0',
+  };
+}
+
+/** Agent uchun xarajat yozuvidagi "model" nomi (onEnd'da provayderni ajratish uchun). */
+export const AGENT_MODEL = 'elevenlabs-agent';
+
+/** Server kalit bilan bir martalik imzolangan WebSocket manzilini oladi (kalit brauzerga ham, WS manziliga ham tushmaydi). */
+export async function signedUrl(cfg: AgentConfig, timeoutMs = 5000): Promise<string> {
+  const r = await (cfg.fetchImpl ?? fetch)(`${cfg.baseUrl}/v1/convai/conversation/get-signed-url?agent_id=${encodeURIComponent(cfg.agentId)}`, { headers: { 'xi-api-key': cfg.key }, signal: AbortSignal.timeout(timeoutMs) });
+  if (!r.ok) { const body = await r.text().catch(() => ''); throw new Error(`signed-url HTTP ${r.status}: ${body.replace(/\s+/g, ' ').slice(0, 160)}`); }
+  const j = await r.json() as { signed_url?: string };
+  if (!j.signed_url || !/^wss?:\/\//.test(j.signed_url)) throw new Error('signed-url: javobda manzil yo‘q');
+  return j.signed_url;
+}
+
+/** O'quvchi interfeysi tili → agent tili (ASR/TTS). Ingliz interfeysi — o'zbekcha (Sellzen standarti, NATIVE_STT_CODE bilan bir xil). */
+export function agentLanguage(lang: string): string {
+  return ['uz', 'ru', 'kk', 'ky', 'tg'].includes(lang) ? lang : 'uz';
+}
+
+/** Ovozli agent uchun qo'shimcha: javoblar qisqa bo'lsin (kechikish ham, xarajat ham qisqaradi). */
+export const AGENT_BREVITY = 'VOICE AGENT NOTE: this call runs on a low-latency voice pipeline. Keep EVERY reply short — usually 1 to 3 short sentences (about 15–40 words) — then hand the turn back with one question or one small speaking task. Never read lists or long explanations aloud.';
+
+/** Bosib-gapirish rejimida tugma qo'yilgach agentga jimlik yuboriladi (100 ms, 16 kHz PCM16 = 3200 bayt): navbat tugashi tez aniqlanadi. */
+const SILENCE = Buffer.alloc(3200);
+const SILENCE_B64 = SILENCE.toString('base64');
+/** Ustoz ovozining oxirgi bo'lagidan keyin shuncha ms yangi bo'lak kelmasa — javob tugadi deb hisoblanadi (mijozga `turn`). */
+export const TURN_GAP_MS = 900;
+
+export function agentEngine(cfg: AgentConfig): LiveEngine {
+  return (client, url, token, d, log, fallback) => handleAgentClient(cfg, client, url, token, d, log, fallback);
+}
+
+function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token: string, d: LiveDeps, log: (m: string) => void, fallback: () => void): void {
+  const gate = openCall(client, url, token, d, log);
+  if (!gate) return;
+  const { who, allowance, lang, tr, send } = gate;
+  const ptt = url.searchParams.get('ptt') === '1';
+  const ctx = d.context?.(who.id) ?? { firstCall: false, memory: '' };
+  const adult = url.searchParams.get('adult') === '1';
+  const style = clampStyle(url.searchParams.get('style') ?? (adult ? 2 : 0), adult);
+  const female = url.searchParams.get('voice') === 'f';
+  const voiceId = female ? cfg.voiceFemale : cfg.voiceMale;
+  const cont = url.searchParams.get('cont') === '1';
+  // asr: true — agentga o'quvchi gapi matn bo'lib boradi (ElevenLabs o'zi tanidi), ko'rsatma shunga mos
+  const systemText = `${d.prompt({ adult, native: d.native(lang), level: url.searchParams.get('level'), firstCall: ctx.firstCall, memory: ctx.memory, style, ptt, asr: true })}\n\n${AGENT_BREVITY}`;
+
+  const turns: { who: 'learner' | 'coach'; text: string }[] = [];
+  const addText = (w: 'learner' | 'coach', t: string) => { const last = turns[turns.length - 1]; if (last && last.who === w) last.text = `${last.text} ${t}`.slice(-600); else turns.push({ who: w, text: t.slice(0, 600) }); if (turns.length > 80) turns.shift(); };
+  let learnerCtx: LearnerCtx | null = null;
+  let ctxResolve: () => void = () => undefined;
+  const ctxWait: Promise<void> = url.searchParams.get('ctx') === '1' ? new Promise<void>((r) => { ctxResolve = r; const t = setTimeout(r, 800); t.unref?.(); }) : Promise.resolve();
+  const early: RawData[] = []; // tayyor bo'lguncha kelgan JSON xabarlar — Gemini'ga o'tilsa qayta beriladi
+  const pending: Buffer[] = []; // tayyor bo'lguncha kelgan ovoz (qo'lsiz rejim)
+
+  let upstream: WebSocket | null = null, ready = false, closed = false, handedOver = false;
+  let readyTimer: NodeJS.Timeout | null = null, pump: NodeJS.Timeout | null = null, actTimer: NodeJS.Timeout | null = null, holdTimer: NodeJS.Timeout | null = null, activityPing: NodeJS.Timeout | null = null, turnTimer: NodeJS.Timeout | null = null;
+  let inAct = false, actMsgs = 0, wrapSent = false, navSent = false, learnerBuf = '';
+  // Ustoz javobi: agentning event_id raqamlari. dropUpTo — shu raqamgacha bo'lgan ovoz tashlanadi (o'quvchi to'xtatdi / noto'g'ri til)
+  let speaking = false, lastAudioId = -1, dropUpTo = -1, emo: LiveEmotion = 'neutral', wrongCount = 0;
+  let releasedAt = 0, playEnd = 0, conversationId = '';
+  const st = { acts: 0, taps: 0, replies: 0, audioSec: 0, emo: {} as Record<string, number>, waits: [] as number[], asrMs: [] as number[], gaps: 0, leadMs: 0, srvGaps: 0, interrupts: 0 };
+  const started = Date.now();
+
+  const up = (o: Record<string, unknown>) => { if (upstream?.readyState === WebSocket.OPEN) upstream.send(JSON.stringify(o)); };
+  const say = (text: string) => up({ type: 'user_message', text });
+  const clearTimers = () => {
+    for (const t of [readyTimer, pump, actTimer, holdTimer, activityPing, turnTimer, wrapTimer, capWait]) if (t) clearTimeout(t);
+    clearTimeout(cap);
+    readyTimer = pump = actTimer = holdTimer = activityPing = turnTimer = null;
+  };
+  const finish = (why: string) => {
+    if (closed) return;
+    closed = true;
+    if (activeCalls.get(who.id) === finish) activeCalls.delete(who.id);
+    clearTimers();
+    try { upstream?.close(); } catch { /* */ }
+    try { client.close(); } catch { /* */ }
+    const secs = ready ? (Date.now() - started) / 1000 : 0;
+    if (secs > 0) d.onEnd(who.id, secs, AGENT_MODEL, undefined, !who.staff && !who.plan);
+    if (turns.filter((t) => t.who === 'learner').length >= 3) { try { d.onTranscript?.(who.id, turns, lang); } catch { /* xotira ixtiyoriy */ } }
+    log(`[live] ${who.id} ${secs.toFixed(0)}s ${AGENT_MODEL}${conversationId ? ` ${conversationId}` : ''} (${why}) javob=${st.replies} hissiyot=${Object.entries(st.emo).map(([k, v]) => `${k}:${v}`).join(',') || '-'}${wrongCount ? ` til-xato:${wrongCount}` : ''}${ptt ? ` navbat=${st.acts} tegish=${st.taps} ${st.audioSec.toFixed(0)}s` : ''}${st.interrupts ? ` bo‘lindi=${st.interrupts}` : ''}${statLine(st)}`);
+  };
+  /** Agent tayyor bo'lmasdan ishlamay qoldi: shu mijoz Gemini yo'liga beriladi (o'quvchi qayta ulanmaydi). */
+  const handOver = (why: string) => {
+    if (closed || handedOver) return;
+    log(`[live] agent ishlamadi (${why}) — Gemini'ga o'tildi`);
+    if (!cfg.fallback || client.readyState !== WebSocket.OPEN) { send({ type: 'error', code: 503, message: 'Ovozli suhbat hozir ishlamayapti.' }); finish(`agent ${why}`); return; }
+    handedOver = true; closed = true;
+    if (activeCalls.get(who.id) === finish) activeCalls.delete(who.id);
+    clearTimers();
+    try { upstream?.removeAllListeners(); upstream?.close(); } catch { /* */ }
+    client.removeListener('message', onClientMessage); client.removeListener('close', onClientClose); client.removeListener('error', onClientError);
+    fallback();
+    for (const m of early) client.emit('message', m, false); // kontekst (ctx) yangi yo'lga ham yetib borsin
+  };
+
+  // Chegara (Gemini yo'li bilan bir xil): sessiya — ustoz gapini tugatguncha kutiladi va mijoz o'zi davom ettiradi; daqiqa tugasa — suhbat tugaydi
+  const capKind = allowance >= d.cfg.maxSessionSec ? 'session' : 'quota';
+  let capWait: NodeJS.Timeout | null = null, capDue = false;
+  const capNow = () => { if (closed) return; send({ type: 'limit', kind: capKind, resume: capKind === 'session', message: capKind === 'session' ? tr(lang, 'Suhbat vaqti tugadi — yangi suhbatni boshlashingiz mumkin.') : tr(lang, 'Ovozli suhbat vaqti tugadi.') }); finish('limit'); };
+  const cap = setTimeout(() => { if (capKind === 'session' && speaking) { capDue = true; capWait = setTimeout(capNow, 20_000); capWait.unref?.(); return; } capNow(); }, Math.max(1000, allowance * 1000));
+  const wrapLead = d.cfg.wrapLeadSec ?? 25;
+  const wrapTimer = capKind === 'quota' && allowance > wrapLead + 1 ? setTimeout(() => { if (ready && !closed) { wrapSent = true; say(`(System: the call ends in about ${wrapLead} seconds. Finish your current thought, give ONE short useful tip and say a warm goodbye — do not start a new topic.)`); } }, (allowance - wrapLead) * 1000) : null;
+  wrapTimer?.unref?.();
+
+  const maybeNavigate = (text: string) => {
+    if (navSent) return;
+    const kind = navIntent(text);
+    if (!kind) return;
+    navSent = true;
+    send({ type: 'navigate', route: navRoute(kind, learnerCtx), kind });
+  };
+  /** Ustoz ovozi tugadi (oxirgi bo'lakdan keyin jimlik): mijozga `turn` — u buferdagi ovozni o'ynab bo'ladi. */
+  const endTurn = () => {
+    if (!speaking) return;
+    speaking = false; playEnd = 0; st.replies++; emo = 'neutral'; learnerBuf = '';
+    send({ type: 'turn' });
+    if (capDue) { if (capWait) clearTimeout(capWait); capNow(); }
+  };
+  const armTurnEnd = (ms: number) => { if (turnTimer) clearTimeout(turnTimer); turnTimer = setTimeout(() => { turnTimer = null; endTurn(); }, ms); turnTimer.unref?.(); };
+  /** O'quvchi ustozni to'xtatdi yoki javob noto'g'ri tilda: shu javobning qolgan ovozi tashlanadi. */
+  const cutReply = () => {
+    if (!speaking) return;
+    dropUpTo = Math.max(dropUpTo, lastAudioId);
+    speaking = false; playEnd = 0; st.interrupts++;
+    if (turnTimer) { clearTimeout(turnTimer); turnTimer = null; }
+    send({ type: 'interrupted' });
+  };
+
+  const connect = async () => {
+    let wsUrl: string;
+    try { wsUrl = await signedUrl(cfg); } catch (e) { handOver((e as Error).message.slice(0, 120)); return; }
+    if (closed) return;
+    const ws = new WebSocket(wsUrl);
+    upstream = ws;
+    ws.on('open', () => {
+      up({
+        type: 'conversation_initiation_client_data',
+        conversation_config_override: {
+          agent: { prompt: { prompt: systemText }, first_message: '', language: agentLanguage(lang) },
+          ...(voiceId ? { tts: { voice_id: voiceId } } : {}),
+          conversation: { max_duration_seconds: Math.ceil(allowance) + 30 },
+        },
+        dynamic_variables: { sellzen_player: String(who.id), sellzen_lang: lang },
+      });
+    });
+    ws.on('message', (raw: RawData) => {
+      let m: Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+      try { m = JSON.parse(raw.toString()); } catch { return; }
+      switch (m.type) {
+        case 'conversation_initiation_metadata': {
+          if (ready) return;
+          ready = true; if (readyTimer) { clearTimeout(readyTimer); readyTimer = null; }
+          conversationId = String(m.conversation_initiation_metadata_event?.conversation_id ?? '').slice(0, 60);
+          send({ type: 'ready', capSec: Math.floor(allowance), ptt, asr: true });
+          for (const b of pending.splice(0)) up({ user_audio_chunk: b.toString('base64') });
+          // Bosib-gapirish: tugma qo'yilgan paytda agentga jimlik oqadi — navbat tugashi tez aniqlanadi va ulanish faol qoladi
+          if (ptt) { pump = setInterval(() => { if (!inAct) up({ user_audio_chunk: SILENCE_B64 }); }, 100); pump.unref?.(); }
+          void ctxWait.then(() => {
+            if (closed) return;
+            const kick = cont ? continueKick(learnerCtx?.recent, d.native(lang)) : d.kickoff?.({ firstCall: ctx.firstCall, hasMemory: !!ctx.memory, plan: ctxPrompt(learnerCtx) || undefined, followUp: ctx.followUp, level: url.searchParams.get('level'), native: d.native(lang) }) ?? `(The learner just joined the voice call. Greet them in your style in one or two sentences and ask a question.)${learnerCtx ? `\n${ctxPrompt(learnerCtx)}` : ''}`;
+            say(kick);
+          });
+          return;
+        }
+        case 'ping': up({ type: 'pong', event_id: m.ping_event?.event_id }); return;
+        case 'audio': {
+          const ev = m.audio_event ?? {};
+          const id = Number(ev.event_id ?? -1);
+          if (id <= dropUpTo || !ev.audio_base_64) return;
+          lastAudioId = Math.max(lastAudioId, id);
+          if (releasedAt) { st.waits.push(Date.now() - releasedAt); releasedAt = 0; }
+          speaking = true;
+          const pcm = Buffer.from(String(ev.audio_base_64), 'base64');
+          const now = Date.now(); if (!playEnd) playEnd = now + 200; else if (now > playEnd) { st.srvGaps++; playEnd = now + 200; } playEnd += (pcm.length / 2 / 24000) * 1000;
+          if (client.readyState === WebSocket.OPEN) client.send(pcm);
+          armTurnEnd(TURN_GAP_MS);
+          return;
+        }
+        case 'agent_response': {
+          const text = String(m.agent_response_event?.agent_response ?? '').trim();
+          if (!text) return;
+          const id = Number(m.agent_response_event?.event_id ?? -1);
+          if (id >= 0 && id <= dropUpTo) return;
+          // Noto'g'ri til (odatda o'quvchi gapi noto'g'ri tanilgan): javob to'xtatiladi va ustozga qayta so'rash aytiladi
+          if (wrongLanguage(text, lang)) {
+            wrongCount++; dropUpTo = Math.max(dropUpTo, id, lastAudioId); speaking = true; cutReply();
+            const nat = d.native(lang).replace(/\s*\(.*\)\s*$/, '');
+            say(`(System: your last reply was in a forbidden language — the learner's audio was misheard. Speak ONLY English or ${nat}. Now say ONE short line in ${nat}, in your style, that you did not catch that and ask them to say it again (do not tell them to speak louder).)`);
+            return;
+          }
+          send({ type: 'out', text }); addText('coach', text);
+          const e = emotionOf(text);
+          if (e !== 'neutral' && e !== emo) { emo = e; st.emo[e] = (st.emo[e] ?? 0) + 1; send({ type: 'emotion', value: e }); }
+          if (!speaking) armTurnEnd(4000); // ovoz hali kelmagan — kelmasa ham mijoz "o'ylayapman"da qolib ketmasin
+          return;
+        }
+        case 'agent_response_correction': {
+          // O'quvchi gapni bo'ldi: ustoz aslida aytgan qism (xotira uchun)
+          const t = String(m.agent_response_correction_event?.corrected_agent_response ?? '').trim();
+          const last = turns[turns.length - 1];
+          if (t && last?.who === 'coach') last.text = t.slice(0, 600);
+          return;
+        }
+        case 'user_transcript': {
+          const text = String(m.user_transcription_event?.user_transcript ?? '').trim();
+          if (!text) { if (ptt) send({ type: 'noVoice' }); return; }
+          send({ type: 'in', text }); addText('learner', text);
+          learnerBuf = `${learnerBuf} ${text}`.slice(-300); maybeNavigate(learnerBuf);
+          return;
+        }
+        case 'interruption': { st.interrupts++; const id = Number(m.interruption_event?.event_id ?? lastAudioId); dropUpTo = Math.max(dropUpTo, id); if (speaking) { speaking = false; playEnd = 0; send({ type: 'interrupted' }); } return; }
+        default: return;
+      }
+    });
+    ws.on('close', (code: number, reason: Buffer) => {
+      if (closed) return;
+      const r = reason.toString().slice(0, 200);
+      log(`[live] agent yopildi ${code}${r ? `: ${r}` : ''}`);
+      if (!ready) { handOver(`close ${code}${r ? ` ${r}` : ''}`); return; }
+      // Suhbat o'rtasida uzildi — mijoz o'zi qayta ulanadi va suhbat davom etadi (cont=1)
+      send({ type: 'error', code: code === 1011 ? 503 : 502, resume: true, message: 'Aloqa uzildi.' });
+      finish(`agent ${code}`);
+    });
+    ws.on('error', (e: Error) => log(`[live] agent xato: ${e.message.slice(0, 160)}`));
+  };
+
+  // Bosib-gapirish: "bosildi" — ovoz agentga oqadi (oqimli tanish), ustoz gapirayotgan bo'lsa — to'xtatiladi; "qo'yib yuborildi" — jimlik, agent darhol javob beradi.
+  const setActivity = (on: boolean, discard = false, barge = false) => {
+    if (!ptt || !ready || on === inAct || ++actMsgs > 400) return;
+    inAct = on;
+    if (actTimer) { clearTimeout(actTimer); actTimer = null; }
+    if (activityPing) { clearInterval(activityPing); activityPing = null; }
+    if (on) {
+      if (speaking && barge) cutReply();
+      else if (speaking) { if (holdTimer) clearTimeout(holdTimer); holdTimer = setTimeout(() => { holdTimer = null; if (inAct) cutReply(); }, HOLD_MS); holdTimer.unref?.(); }
+      // O'quvchi o'ylab, tugmani bosib turib jim qolsa — agent gapni kesib javob boshlamasin
+      up({ type: 'user_activity' });
+      activityPing = setInterval(() => up({ type: 'user_activity' }), 1000); activityPing.unref?.();
+      actTimer = setTimeout(() => setActivity(false), 60_000); actTimer.unref?.();
+      return;
+    }
+    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; if (!discard) cutReply(); }
+    if (discard) { st.taps++; return; }
+    st.acts++; releasedAt = Date.now();
+  };
+
+  const onClientMessage = (data: RawData, isBinary: boolean) => {
+    if (isBinary) {
+      const b = Buffer.isBuffer(data) ? data : Buffer.from(data as ArrayBuffer);
+      if (ptt) { if (inAct && ready) { st.audioSec += b.length / 32000; up({ user_audio_chunk: b.toString('base64') }); } return; }
+      if (ready) up({ user_audio_chunk: b.toString('base64') }); else if (pending.length < 50) pending.push(b);
+      return;
+    }
+    if (!ready && early.length < 10) early.push(data);
+    try {
+      const m = JSON.parse(data.toString()) as { type?: string; on?: unknown; discard?: unknown; barge?: unknown; ctx?: unknown; gaps?: unknown; leadMs?: unknown };
+      if (m.type === 'end') finish('client');
+      else if (m.type === 'activity') setActivity(m.on === true, m.on !== true && m.discard === true, m.on === true && m.barge === true);
+      else if (m.type === 'stats') { const g = Number(m.gaps), l = Number(m.leadMs); if (Number.isFinite(g) && g >= 0 && g < 10_000) st.gaps = Math.max(st.gaps, Math.floor(g)); if (Number.isFinite(l) && l >= 0 && l < 5000) st.leadMs = Math.round(l); }
+      else if (m.type === 'ctx' && !learnerCtx) {
+        learnerCtx = sanitizeCtx(m.ctx); ctxResolve();
+        // Kontekst kech kelsa (kickoff yuborilgan) — agentga jimgina qo'shiladi
+        if (ready && learnerCtx) { const c = ctxPrompt(learnerCtx); if (c) up({ type: 'contextual_update', text: c }); }
+      }
+    } catch { /* */ }
+  };
+  const onClientClose = () => finish('client-close');
+  const onClientError = () => finish('client-error');
+  client.on('message', onClientMessage);
+  client.on('close', onClientClose);
+  client.on('error', onClientError);
+  activeCalls.set(who.id, finish);
+  readyTimer = setTimeout(() => { readyTimer = null; if (!ready) handOver('ready-timeout'); }, cfg.readyTimeoutMs);
+  readyTimer.unref?.();
+  void connect();
+}

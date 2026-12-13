@@ -5,7 +5,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { ApiError } from './db';
 import { tzDay } from './day';
 
-export interface SttConfig { key: string; model: string; dailySecondsPerUser: number; globalDailySeconds: number; pricePerHour: number; fetchImpl?: typeof fetch; /** faqat sinov uchun (STT_BASE_URL): soxta Scribe serveri; standart — ElevenLabs */ baseUrl?: string }
+export interface SttConfig { key: string; model: string; dailySecondsPerUser: number; globalDailySeconds: number; pricePerHour: number; fetchImpl?: typeof fetch; /** faqat sinov uchun (STT_BASE_URL): soxta Scribe serveri; standart — ElevenLabs */ baseUrl?: string; /** bitta so'rov muddati (ms), standart 30 000; jonli suhbatda qisqaroq — navbat uzoq qotmasin */ timeoutMs?: number }
 export const MAX_AUDIO = 3 * 1024 * 1024; // ~90 soniya opus
 const MIMES = ['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/aac', 'video/webm'];
 
@@ -80,11 +80,22 @@ export async function transcribeLearner(cfg: SttConfig, audio: Buffer, mime: str
   const sure = (r: SttResult) => !!r.text && (r.score === null || r.score === undefined || r.score >= LOW_CONFIDENCE) && !(firstEn && /[\u0400-\u04FF]/.test(r.text));
   // Odatda BITTA so'rov. Ikkinchi til so'rovi: birinchisi ishonchsiz/bo'sh chiqsa YOKI hedgeMs dan uzoq cho'zilsa — parallel boshlanadi
   // (jurnal 2026-11-26: navbatlarning ~28 % ida ikkinchi tanish ketma-ket kutilardi — "qotib qolish"). Birinchisi ishonchli chiqsa ikkinchisi bekor qilinadi.
-  const stop = new AbortController();
+  const stop = new AbortController(), stopA = new AbortController();
   let secondP: Promise<SttResult | null> | null = null;
-  const startSecond = (): Promise<SttResult | null> => (secondP ??= transcribe(cfg, audio, mime, firstEn ? native : 'eng', stop.signal).catch(() => null));
+  let onSecond: () => void = () => undefined;
+  const secondStarted = new Promise<void>((r) => { onSecond = r; });
+  const startSecond = (): Promise<SttResult | null> => { if (!secondP) { secondP = transcribe(cfg, audio, mime, firstEn ? native : 'eng', stop.signal).catch(() => null); onSecond(); } return secondP; };
   const hedge = setTimeout(() => { void startSecond(); }, hedgeMs); hedge.unref?.();
-  const a = await transcribe(cfg, audio, mime, firstEn ? 'eng' : native).catch(async (err: unknown) => { clearTimeout(hedge); const b = await startSecond(); if (b?.text) return null; throw err; });
+  // Ikkinchi so'rov boshlangach — qaysi biri avval ISHONCHLI natija bersa, o'sha olinadi. Avval birinchisi har doim oxirigacha kutilardi:
+  // u osilib qolsa (30 s gacha), ikkinchisi tayyor bo'lsa ham navbat qotib turardi (audit 2026-12-13, "osilib qolish").
+  const sureB = (r: SttResult | null): r is SttResult => !!r?.text && (r.score === null || r.score === undefined || r.score >= LOW_CONFIDENCE) && (firstEn || !/[\u0400-\u04FF]/.test(r.text));
+  const bWins = secondStarted.then(() => secondP!).then((r) => (sureB(r) ? r : new Promise<never>(() => undefined)));
+  const aRun = transcribe(cfg, audio, mime, firstEn ? 'eng' : native, stopA.signal).then((r) => ({ ok: true as const, r }), (err: unknown) => ({ ok: false as const, err }));
+  const first = await Promise.race([aRun.then((x) => ({ k: 'a' as const, x })), bWins.then((r) => ({ k: 'b' as const, r }))]);
+  if (first.k === 'b') { clearTimeout(hedge); stopA.abort(); return { ...first.r, forced: !firstEn, billedSeconds: first.r.seconds }; }
+  let a: SttResult | null;
+  if (first.x.ok) a = first.x.r;
+  else { clearTimeout(hedge); const b = await startSecond(); if (!b?.text) throw first.x.err; a = null; }
   clearTimeout(hedge);
   if (a && sure(a)) { if (secondP) stop.abort(); return { ...a, forced: firstEn, billedSeconds: a.seconds }; }
   const e = await startSecond();
@@ -123,7 +134,7 @@ export async function transcribe(cfg: SttConfig, audio: Buffer, mime: string, la
   form.append('tag_audio_events', 'false');
   if (language) form.append('language_code', language);
   form.append('file', new Blob([new Uint8Array(audio)], { type }), `turn.${type.split('/')[1]}`);
-  const r = await (cfg.fetchImpl ?? fetch)(`${cfg.baseUrl ?? 'https://api.elevenlabs.io'}/v1/speech-to-text`, { method: 'POST', headers: { 'xi-api-key': cfg.key }, body: form, signal: signal ? AbortSignal.any([AbortSignal.timeout(30_000), signal]) : AbortSignal.timeout(30_000) });
+  const r = await (cfg.fetchImpl ?? fetch)(`${cfg.baseUrl ?? 'https://api.elevenlabs.io'}/v1/speech-to-text`, { method: 'POST', headers: { 'xi-api-key': cfg.key }, body: form, signal: signal ? AbortSignal.any([AbortSignal.timeout(cfg.timeoutMs ?? 30_000), signal]) : AbortSignal.timeout(cfg.timeoutMs ?? 30_000) });
   markSttUpstream(r.status);
   if (!r.ok) { const body = await r.text().catch(() => ''); console.error(`[stt] ElevenLabs HTTP ${r.status}${[401, 402, 429].includes(r.status) ? ' (key, credit or rate limit — owner action needed)' : ''}: ${body.replace(/\s+/g, ' ').slice(0, 200)}`); }
   if (!r.ok) throw new ApiError([401, 402, 429].includes(r.status) ? 503 : 502, [401, 402, 429].includes(r.status) ? 'Ovozli tanish bugun vaqtincha band. Yozib yuboring.' : `Nutqni tanib bo‘lmadi (${r.status})`);
