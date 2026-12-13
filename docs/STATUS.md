@@ -23,7 +23,7 @@
 | **Free** | — | kuniga 1 dars, mock testlar, haftasiga 1+1 AI baho, ovozli ustoz haftasiga 5 daq, tillar — boshlanish bepul | 0 |
 | **Starter** | `general` | General English cheksiz + barcha chet tillari (koreys, nemis, turk, rus — hamma darajalar), ustoz oyiga 30 daq | `PLAN_PRICE_GENERAL` |
 | **Premium** | `all` | Starter + IELTS, CEFR, SAT cheksiz, AI baho oyiga 20+20, ustoz oyiga 80 daq | `PLAN_PRICE_ALL` |
-| **VIP** | `premium` | Premium + ustoz kuniga 15 daq, AI baho oyiga 60+60 | `PLAN_PRICE_PREMIUM` |
+| VIP | `premium` | Legacy: yangi xarid yopiq, amaldagi to‘lov muddati tugaguncha ishlaydi | — |
 | Kun / Hafta pass | `pass_day`, `pass_week` | Starter bo'limlari 1 yoki 7 kunga (`PASSES.md`) | `PASS_DAY_PRICE`, `PASS_WEEK_PRICE` |
 
 - Eski `exam` va `lang` tariflari sotilmaydi (legacy), olinganlari muddati tugaguncha ishlaydi.

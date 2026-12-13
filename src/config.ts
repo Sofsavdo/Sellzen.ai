@@ -50,12 +50,12 @@ export const SALE_PLANS: SalePlan[] = [
   {
     // Egasi (2026-11-26): "AI ustozni cheksiz qilib yoqish uchun kattaroq tarif" → 499 000 so'm/oy; ovoz daqiqasi 2026-12-01 dan kuniga 15 (jonli xarajat ≈ $0,058/daq); eng yuqori AI baholash limitlari.
     // 2026-12-02 dan nomi — VIP. Daqiqa, narx va limitlar admin panelda (PREMIUM_DAILY_MINUTES, PLAN_PRICE_PREMIUM, PLAN_PREMIUM_*).
-    id: 'premium', title: 'VIP', short: L('Premium’dagi hamma narsa + har kuni Sellzen ustoz bilan uzoq ovozli suhbat.'), monthlyUzs: 499_000, usd: '$38.99',
+    id: 'premium', title: 'VIP', short: L('Premium’dagi hamma narsa + har kuni Sellzen ustoz bilan uzoq ovozli suhbat.'), monthlyUzs: 499_000, usd: '$38.99', legacy: true,
     tracks: ['exam', 'grammar', 'mocks', 'voice', 'lang'], voiceMin: 450, voiceDaily: 15, writing: 60, speaking: 60,
     get features() { return [L('Sellzen bilan ovozli suhbat: kuniga {0} daqiqa ({1} daqiqa / oy)', [this.voiceDaily ?? 15, this.voiceMin]), L('Premium’dagi hamma narsa'), L('Erkak yoki ayol ustoz, barcha xarakterlar'), ...(this.writing > 0 ? [L('AI Writing baholash: {0} ta / oy', [this.writing])] : []), ...(this.speaking > 0 ? [L('AI Speaking baholash: {0} ta / oy', [this.speaking])] : [])]; },
   },
 ];
-/** Sotuvdagi tariflar (Starter, Premium, VIP) — tariflar sahifasi va to'lov shu ro'yxatdan. */
+/** Sotuvdagi tariflar: Starter (general) va Premium (all). Eski obunalar SALE_PLANS'da legacy sifatida qoladi. */
 export const PLANS_ON_SALE: SalePlan[] = SALE_PLANS.filter((p) => !p.legacy);
 // ---------------- «Tillar» (eski alohida tarif, 2026-12-02 dan Starter ichida; sotilmaydi, ilgari olinganlari ishlaydi) ----------------
 // Tillar (nemis, koreys, rus) uchun ish vaqtidagi xarajat deyarli nol (tayyor kontent va audio), shuning uchun ovoz daqiqasi/AI kvotasi yo'q: sotiladigan narsa — kontent.

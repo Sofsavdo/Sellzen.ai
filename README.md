@@ -41,7 +41,7 @@ npm run build    # statik fayllar: dist/
 | **Sellzen AI ustoz** | Ovozli suhbat (Speaking), Writing AI bahosi, kunlik limitlar admin panelda |
 | **Maqolalar** | 36 ta SEO maqola × 6 til (`/maqolalar`, `/ru/stati`, ...); ilova menyusida yo'q — kompyuterda sahifa pastida va admin panelda havola (`docs/SEO_ARTICLES.md`) |
 
-Tariflar: **Free · Starter · Premium · VIP** + 1/7 kunlik pass (`docs/STATUS.md` → «Tariflar»). Narx va limitlar faqat admin panelda o'zgaradi (Admin → Narxlar / Limitlar). To'lov: Hamyon (kartaga o'tkazma, production'da yoqilgan), ixtiyoriy o'z karta-to'lov moduli (`docs/OWN_CARD_PAYMENTS.md`).
+Tariflar: **Free · Starter · Premium** + 1/7 kunlik pass (`docs/STATUS.md` → «Tariflar»). VIP reja yangi xarid uchun yopiq; avvalgi obunalar muddati tugaguncha ishlaydi. Narx va limitlar faqat admin panelda o'zgaradi (Admin → Narxlar / Limitlar). To'lov: Hamyon (kartaga o'tkazma, production'da yoqilgan), ixtiyoriy o'z karta-to'lov moduli (`docs/OWN_CARD_PAYMENTS.md`).
 
 ## O'yinlashtirish
 

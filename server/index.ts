@@ -445,7 +445,7 @@ const httpServer = createServer(async (req, res) => {
         try { useAi(db, String(req.headers['x-token'] ?? ''), now, 20, 'help', 'Bugungi yordamchi savollari tugadi. Adminga yozishingiz mumkin.'); } catch (e) { refundGlobalAi(db, now); throw e; }
         try {
           const hist = Array.isArray(b.history) ? b.history.slice(-6).map((t) => ({ role: (t as { role?: unknown }).role === 'ai' ? 'ai' as const : 'user' as const, text: String((t as { text?: unknown }).text ?? '') })) : [];
-          return send(res, 200, await withAiCtx({ playerId: me.id, feature: 'support' }, () => askAssistant(coachAi, question, hist, reqLang(req), `Starter ${settingValue('PLAN_PRICE_GENERAL')}/month, Premium ${settingValue('PLAN_PRICE_ALL')}/month, VIP ${settingValue('PLAN_PRICE_PREMIUM')}/month, day pass ${settingValue('PASS_DAY_PRICE') || 'off'}, week pass ${settingValue('PASS_WEEK_PRICE') || 'off'}`)));
+          return send(res, 200, await withAiCtx({ playerId: me.id, feature: 'support' }, () => askAssistant(coachAi, question, hist, reqLang(req), `Free, Starter ${settingValue('PLAN_PRICE_GENERAL')}/month, Premium ${settingValue('PLAN_PRICE_ALL')}/month, day pass ${settingValue('PASS_DAY_PRICE') || 'off'}, week pass ${settingValue('PASS_WEEK_PRICE') || 'off'}`)));
         } catch (e) { refundAi(db, me.id, 'help', now); refundGlobalAi(db, now); throw e; }
       }
       if (req.method === 'GET' && sub === 'file') {

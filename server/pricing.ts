@@ -6,7 +6,7 @@ import type { TrackId } from '../src/lib/types';
 // PLAN_PRICE_GENERAL / PLAN_PRICE_EXAM / PLAN_PRICE_ALL (so'm) bilan almashtirish mumkin (30 kunlik narx testi uchun).
 export interface Period { days: number; label: string; note?: string }
 export const PERIODS: Period[] = SALE_PERIODS;
-/** Sotuvdagi tariflar: Starter (general), Premium (all), VIP (premium). Exam Preparation va «Tillar» sotilmaydi (eski to'lovlar tracksOf orqali ishlaydi). */
+/** Sotuvdagi tariflar: Starter (general) va Premium (all). Eski plan yozuvlari tracksOf orqali ishlaydi. */
 export const PLAN_IDS: PayPlanId[] = PLANS_ON_SALE.map((p) => p.id);
 /** Eski alohida obunalar (faqat qo'lda berish va mavjud yozuvlar uchun; endi sotilmaydi). */
 export const TRACKS: TrackId[] = ['exam', 'grammar', 'mocks', 'voice', 'lang'];

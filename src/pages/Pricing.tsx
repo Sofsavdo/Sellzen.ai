@@ -17,12 +17,12 @@ import { L } from '../i18n';
 const ICON: Record<'free' | PlanId, typeof Bot> = { free: Gift, general: Bot, exam: Target, all: Crown, premium: Mic };
 const TONE: Record<'free' | PlanId, string> = { free: 'green', general: 'blue', exam: 'red', all: 'orange', premium: 'purple' };
 
-/** Tariflar sahifasi (egasi, 2026-12-02): Free · Starter · Premium · VIP, 1 / 3 / 12 oy. Har kartada bir xil 5 qator (planRows) — farq bir qarashda ko'rinadi. */
+/** Tariflar sahifasi: Free · Starter · Premium, 1 / 3 / 12 oy. */
 export default function Pricing() {
   const p = useProfile();
   const [cfg, setCfg] = useState<PayConfig | null>(null);
   const [ai, setAi] = useState<boolean | null>(null);
-  const [days, setDays] = useState(90); // 3 oy standart: bir marta to'laydi, har oy qo'lda o'tkazish ishqalanishi yo'q (egasi, 2026-12-09)
+  const [days, setDays] = useState(30); // Birinchi ko'rinadigan narx — 1 oylik.
   const disc = useDiscount(); // promo-chegirma (kod kiritilgan bo'lsa): tarif narxlari arzonlashadi
   useEffect(() => {
     track('pricing_view'); trackUser('pricing_view');
