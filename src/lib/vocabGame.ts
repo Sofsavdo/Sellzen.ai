@@ -49,5 +49,5 @@ export function blankExample(w: Word): string {
   return w.example.replace(re, '_____');
 }
 
-/** So'zni eshittirish: avval tayyor neyron ovoz, bo'lmasa brauzer ovozi. */
+/** So'zni tayyor neyron klip orqali eshittirish; klip bo'lmasa matn qoladi. */
 export const speak = (text: string): void => { void say(text, { cancelled: false }, 'en-GB'); };

@@ -75,7 +75,6 @@ export const AGENT_TEMPLATE = {
     },
     tts: {
       model_id: 'eleven_v4_turbo', voice_id: 'RaNVfTYq3HYeFPLng6XN',
-      supported_voices: [{ label: 'Dilzoda', voice_id: 'dQR1p9Ft6NUixxE7xn1l', description: 'Ayol ovozi (voice=f)' }],
       agent_output_audio_format: 'pcm_24000', optimize_streaming_latency: 3, stability: 0.5, similarity_boost: 0.75, speed: 1,
     },
     asr: { quality: 'high', provider: 'scribe_v3_live', user_input_audio_format: 'pcm_16000' },
@@ -122,7 +121,7 @@ async function findOrCreateAgent(cfg: AgentConfig, log: (m: string) => void): Pr
   if (!c.ok && c.status >= 400 && c.status < 500 && c.status !== 401 && c.status !== 402) {
     // ovoz yoki yangi maydon bu hisobda qabul qilinmasa — standart ovoz bilan qayta urinamiz
     log(`[live] agent yaratish rad etildi (${(await elErr('create', c)).message}) — standart ovoz bilan qayta urinish`);
-    const { voice_id: _v, supported_voices: _s, ...tts } = AGENT_TEMPLATE.conversation_config.tts;
+    const { voice_id: _v, ...tts } = AGENT_TEMPLATE.conversation_config.tts;
     c = await create({ ...AGENT_TEMPLATE, conversation_config: { ...AGENT_TEMPLATE.conversation_config, tts } });
   }
   if (!c.ok) throw await elErr('agent create', c);
@@ -132,25 +131,36 @@ async function findOrCreateAgent(cfg: AgentConfig, log: (m: string) => void): Pr
   return id;
 }
 
-/** Female selection must not silently reuse the agent's default male voice. Prefer a configured ID;
- * otherwise resolve a female voice available to this API account once during startup. */
-async function resolveFemaleVoice(cfg: AgentConfig, log: (m: string) => void): Promise<void> {
-  if (cfg.voiceFemale) {
-    const check = await elGet(cfg, `/v1/voices/${encodeURIComponent(cfg.voiceFemale)}`).catch(() => null);
-    if (check?.ok) return;
-    if (check?.status !== 404) { log('[live] sozlangan ayol ovozi tekshirilmadi; mavjud ID saqlanadi'); return; }
-    log('[live] sozlangan ayol ovozi bu hisobda yo‘q; standart ayol ovozi qidirilmoqda');
-    cfg.voiceFemale = null;
+/** Validate configured gender-specific voices against this key; never silently route female to male. */
+async function resolveVoice(cfg: AgentConfig, gender: 'male' | 'female', log: (m: string) => void): Promise<void> {
+  const key = gender === 'female' ? 'voiceFemale' : 'voiceMale';
+  const current = cfg[key];
+  if (current) {
+    try {
+      const check = await elGet(cfg, `/v1/voices/${encodeURIComponent(current)}`);
+      if (check.ok) {
+        const body = await check.json() as { labels?: Record<string, string>; sharing?: { labels?: Record<string, string> } };
+        const actual = String(body.labels?.gender ?? body.sharing?.labels?.gender ?? '').toLowerCase();
+        if (actual === gender) return;
+        log(`[live] sozlangan ${gender} ovoz jins mos emas yoki tasdiqlanmadi; hisobdan ${gender} ovoz qidiriladi`);
+      } else log(`[live] sozlangan ${gender} ovoz ID’si hisobda tasdiqlanmadi (HTTP ${check.status}); yangisi qidiriladi`);
+    } catch (e) { log(`[live] sozlangan ${gender} ovozini tekshirib bo‘lmadi: ${(e as Error).message.slice(0, 100)}; hisobdan qidiriladi`); }
+    cfg[key] = null;
   }
   try {
-    const r = await elGet(cfg, '/v2/voices?voice_type=default&gender=female&use_cases=conversational&page_size=100&include_total_count=false');
+    const r = await elGet(cfg, `/v2/voices?voice_type=default&gender=${gender}&use_cases=conversational&page_size=100&include_total_count=false`);
     if (!r.ok) throw await elErr('voices', r);
     const voices = ((await r.json()) as { voices?: { voice_id?: string; name?: string; labels?: Record<string, string>; sharing?: { labels?: Record<string, string> } }[] }).voices ?? [];
-    const voice = voices.find((v) => v.voice_id && String(v.labels?.gender ?? v.sharing?.labels?.gender ?? '').toLowerCase() === 'female') ?? voices.find((v) => !!v.voice_id);
-    if (!voice?.voice_id) { log('[live] ElevenLabs hisobida female voice topilmadi; ayol ovozi tanlovi ishlamasligi mumkin'); return; }
-    cfg.voiceFemale = voice.voice_id;
-    log(`[live] ayol ovozi topildi: ${String(voice.name ?? voice.voice_id).slice(0, 60)}`);
-  } catch (e) { log(`[live] ayol ovozi avtomatik topilmadi: ${(e as Error).message.slice(0, 120)}`); }
+    const voice = voices.find((v) => v.voice_id && String(v.labels?.gender ?? v.sharing?.labels?.gender ?? '').toLowerCase() === gender) ?? voices.find((v) => !!v.voice_id);
+    if (!voice?.voice_id) { log(`[live] ElevenLabs hisobida ${gender} ovoz topilmadi; agentning standart ovozi ishlaydi`); return; }
+    cfg[key] = voice.voice_id;
+    log(`[live] ${gender} ovozi topildi: ${String(voice.name ?? voice.voice_id).slice(0, 60)}`);
+  } catch (e) { log(`[live] ${gender} ovozini topib bo‘lmadi: ${(e as Error).message.slice(0, 120)}`); }
+}
+
+/** Hide ElevenLabs speaker labels accidentally emitted as transcript markup, while keeping the spoken words. */
+export function cleanAgentResponse(raw: unknown): string {
+  return String(raw ?? '').replace(/<\/?(?:Dilzoda|speaker_id_\d+)>/giu, '').replace(/\s+/gu, ' ').trim();
 }
 
 /** Existing agents were created before soft-timeout overrides were allowed. Migrate their setting and
@@ -162,14 +172,18 @@ async function ensureAgentNoThinkingFiller(cfg: AgentConfig, agentId: string, lo
     const current = await get.json() as Record<string, any>;
     const conversation = current.conversation_config ?? {};
     const turn = conversation.turn ?? {};
+    const tts = conversation.tts ?? {};
     const soft = turn.soft_timeout_config ?? {};
     const platform = current.platform_settings ?? {};
     const overrides = platform.overrides ?? {};
     const callOverrides = overrides.conversation_config_override ?? {};
     const turnOverrides = callOverrides.turn ?? {};
-    if (Number(soft.timeout_seconds) <= 0 && turnOverrides.soft_timeout_config?.timeout_seconds === true) return;
+    const hasSpeakerLabels = Array.isArray(tts.supported_voices) && tts.supported_voices.length > 0;
+    if (Number(soft.timeout_seconds) <= 0 && turnOverrides.soft_timeout_config?.timeout_seconds === true && !hasSpeakerLabels) return;
+    const { supported_voices: _speakerLabels, ...cleanTts } = tts;
     const updatedConversation = {
       ...conversation,
+      tts: cleanTts,
       turn: { ...turn, soft_timeout_config: { ...soft, timeout_seconds: -1 } },
     };
     const updatedPlatform = {
@@ -196,7 +210,7 @@ async function ensureAgentNoThinkingFiller(cfg: AgentConfig, agentId: string, lo
 export function resolveAgent(cfg: AgentConfig, log: (m: string) => void = console.log): Promise<string> {
   if (cfg.resolved) return cfg.resolved;
   if (cfg.resolveFailedAt && Date.now() - cfg.resolveFailedAt < RESOLVE_RETRY_MS && cfg.resolveError) return Promise.reject(cfg.resolveError);
-  const p = findOrCreateAgent(cfg, log).then(async (id) => { await Promise.all([ensureAgentNoThinkingFiller(cfg, id, log), resolveFemaleVoice(cfg, log)]); return id; });
+  const p = findOrCreateAgent(cfg, log).then(async (id) => { await Promise.all([ensureAgentNoThinkingFiller(cfg, id, log), resolveVoice(cfg, 'male', log), resolveVoice(cfg, 'female', log)]); return id; });
   cfg.resolved = p;
   p.catch((e: Error) => { if (cfg.resolved === p) { cfg.resolved = null; cfg.resolveFailedAt = Date.now(); cfg.resolveError = e; } });
   return p;
@@ -335,6 +349,7 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
     try { wsUrl = await signedUrl(cfg, 5000, log); } catch (e) { handOver((e as Error).message.slice(0, 120)); return; }
     if (closed) return;
     const voiceId = female ? cfg.voiceFemale : cfg.voiceMale;
+    log(`[live] voice selected: ${female ? 'female' : 'male'}${voiceId ? ` (${voiceId})` : ' (agent default)'}`);
     const ws = new WebSocket(wsUrl);
     upstream = ws;
     ws.on('open', () => {
@@ -384,7 +399,7 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
           return;
         }
         case 'agent_response': {
-          const text = String(m.agent_response_event?.agent_response ?? '').trim();
+          const text = cleanAgentResponse(m.agent_response_event?.agent_response);
           if (!text) return;
           const id = Number(m.agent_response_event?.event_id ?? -1);
           if (id >= 0 && id <= dropUpTo) return;

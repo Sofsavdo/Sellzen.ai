@@ -57,12 +57,8 @@ export function chunkReply(text: string): string[] {
   return out.length ? out : [text.slice(0, 270)];
 }
 
-/** Ustoz gapini aytadi: neyron ovoz gapma-gap — birinchi gap tayyor bo'lishi bilan chalinadi, keyingisi shu payt tayyorlanadi.
- *  Neyron ovoz bo'lmasa — brauzer ovozi. */
-/** Bitta qo'ng'iroqda bitta ovoz: neyron ovoz ishlasa — faqat u (bir bo'lak xato bo'lsa, qayta urinadi, boshqa ovozga o'tmaydi);
- *  kunlik limit tugasa — butun qo'ng'iroq bitta doimiy brauzer (erkak) ovoziga o'tadi. Ayol/erkak ovozi aralashmaydi. */
-type VoiceMode = 'neural' | 'browser' | null;
-let callVoice: VoiceMode = null;
+/** Ustoz javobi ElevenLabs server TTS bilan gapma-gap ijro etiladi; limit/xatoda javob matn bo'lib qoladi. */
+let callVoice: 'neural' | null = null;
 export const resetCallVoice = (): void => { callVoice = null; };
 
 /** Limit tugaganda: tinch, aniq xabar (qizil ogohlantirish emas). Obunachiga «bepul» yoki sotuv matni ko'rsatilmaydi. */
@@ -84,19 +80,17 @@ function LimitNote({ msg, kind, subscribed }: { msg: string; kind: 'session' | '
 export async function speakLine(text: string, signal: { cancelled: boolean }, emotion: 'happy' | 'angry' | 'laugh' = 'happy'): Promise<'ok' | 'limit' | 'silent'> {
   const parts = chunkReply(text);
   let limited = false; let played = false;
-  if (callVoice !== 'browser') {
-    let next: Promise<string | null> = prepareUz(parts[0]!, emotion, 'coach', 0);
-    for (let i = 0; i < parts.length; i++) {
-      if (signal.cancelled) return 'ok';
-      let url = await next;
-      if (!url && i === 0 && callVoice === null) { limited = lastTtsStatus === 429; break; } // neyron ovoz ishlamadi (limit yoki o'chiq) — brauzer ovozi ishlatilmaydi, javob matnda qoladi
-      if (!url && !signal.cancelled) url = await prepareUz(parts[i]!, emotion, 'coach', i); // bir marta qayta
-      if (i + 1 < parts.length) next = prepareUz(parts[i + 1]!, emotion, 'coach', i + 1);
-      if (url) { callVoice = 'neural'; played = true; if (!signal.cancelled) await playPrepared(url, signal); else URL.revokeObjectURL(url); }
-      // url yo'q (tarmoq xatosi) — bu bo'lak o'tkazib yuboriladi, boshqa ovoz bilan aytilmaydi
-    }
-    if (!limited) return played || signal.cancelled ? 'ok' : 'silent';
+  let next: Promise<string | null> = prepareUz(parts[0]!, emotion, 'coach', 0);
+  for (let i = 0; i < parts.length; i++) {
+    if (signal.cancelled) return 'ok';
+    let url = await next;
+    if (!url && i === 0 && callVoice === null) { limited = lastTtsStatus === 429; break; } // neyron ovoz ishlamadi — javob matnda qoladi
+    if (!url && !signal.cancelled) url = await prepareUz(parts[i]!, emotion, 'coach', i); // bir marta qayta
+    if (i + 1 < parts.length) next = prepareUz(parts[i + 1]!, emotion, 'coach', i + 1);
+    if (url) { callVoice = 'neural'; played = true; if (!signal.cancelled) await playPrepared(url, signal); else URL.revokeObjectURL(url); }
+    // url yo'q (tarmoq xatosi) — bu bo'lak o'tkazib yuboriladi, boshqa ovoz bilan aytilmaydi
   }
+  if (!limited) return played || signal.cancelled ? 'ok' : 'silent';
   if (lastTtsStatus === 429) limited = true;
   // Brauzer ovozi ishlatilmaydi (egasi qarori): ElevenLabs ovozi ishlamasa, javob matn ko'rinishida qoladi.
   return limited ? 'limit' : 'silent';
@@ -313,7 +307,7 @@ export default function Coach() {
     } catch (e) {
       setLvl(0);
       if (e instanceof SttError) {
-        if (e.status === 429 || e.status === 503) setServerDown(true); // limit tugadi — bu qo'ng'iroqda brauzer tanishiga o'tamiz
+        if (e.status === 429 || e.status === 503) setServerDown(true); // limit tugadi — yozma rejim taklif qilinadi
         setErr(e.message); setTextMode(true); setPhase('error'); return;
       }
       const code = e instanceof SpeechError ? e.code : 'unstable';

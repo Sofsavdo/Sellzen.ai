@@ -28,7 +28,7 @@ export interface TurnOptions {
   signal: Signal;
   endRef: { current: (() => void) | null }; // "Tugatdim" tugmasi
 }
-/** heard: mikrofon biror ovoz oldimi (false — mikrofon jim; undefined — brauzer tanishi, bilinmaydi) */
+/** heard: mikrofon biror ovoz oldimi (false — mikrofon jim; undefined — o'lchov mavjud emas) */
 export interface TurnResult { text: string; seconds: number; latencyMs: number; heard?: boolean; /** Ovoz bo'lagi (faqat Speaking: hisobotda AI talaffuzni eshitib baholashi uchun, xotirada, saqlanmaydi) */ blob?: Blob; mime?: string; /** Server tanishi (Scribe): so'zlar ishonchining o'rtacha logprob'i (≤ 0) va noaniq so'zlar */ score?: number | null; weak?: string[] }
 
 export class SpeechError extends Error {

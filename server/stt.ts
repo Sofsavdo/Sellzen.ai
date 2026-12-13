@@ -9,7 +9,7 @@ export interface SttConfig { key: string; model: string; dailySecondsPerUser: nu
 export const MAX_AUDIO = 3 * 1024 * 1024; // ~90 soniya opus
 const MIMES = ['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/aac', 'video/webm'];
 
-/** Kalit va limitlar bo'lmasa — o'chiq (mijoz brauzer tanishiga qaytadi). */
+/** Kalit yoki limit bo'lmasa STT o'chiq; mijoz yozma javob rejimiga o'tadi. */
 export function sttConfigFromEnv(env: NodeJS.ProcessEnv = process.env): SttConfig | null {
   const key = (env.ELEVENLABS_API_KEY ?? '').trim();
   const global = Number(env.STT_GLOBAL_DAILY_MINUTES ?? 600);

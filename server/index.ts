@@ -109,7 +109,7 @@ const liveGeminiKey = ai.provider === 'gemini' ? ai.key : null;
 if (liveAgent && !liveGeminiKey && !(process.env.GEMINI_LIVE_KEY ?? '').trim()) liveAgent.fallback = false;
 // agentni oldindan topish/yaratish (kalit boshqa ElevenLabs hisobiga almashtirilgan bo'lsa — shu hisobda yaratiladi)
 if (liveAgent) resolveAgent(liveAgent).then((id) => console.log(`[live] ElevenLabs agent tayyor: ${id}`), (e: Error) => console.log(`[live] ElevenLabs agent topilmadi: ${e.message.slice(0, 160)} — suhbatlar Gemini'da`));
-const live = liveConfigFromEnv(liveGeminiKey ?? (liveAgent ? 'agent-only' : null)); // Gemini Live: ovozdan-ovozga Sellzen // ovozli suhbat uchun tez model (Gemini: Flash-Lite birinchi) // ElevenLabs Scribe (Sellzen uchun nutqni tanish); bo'lmasa brauzer tanishi
+const live = liveConfigFromEnv(liveGeminiKey ?? (liveAgent ? 'agent-only' : null)); // Gemini Live zaxirasi; asosiy nutqni tanish ElevenLabs Scribe orqali
 const COACH_DAILY_LIMIT = () => settingValue('AI_COACH_DAILY_LIMIT');
 const HOST = process.env.HOST ?? (process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1');
 const DIST = fileURLToPath(new URL('../dist', import.meta.url));
@@ -1095,12 +1095,13 @@ const httpServer = createServer(async (req, res) => {
       const xl = String(req.headers['x-lang'] ?? 'uz').slice(0, 2);
       const r = await transcribeLearner(stt, audio, String(req.headers['content-type'] ?? ''), NATIVE_STT_CODE[xl] ?? 'uzb', expectOf(req.headers['x-expect']));
       const secs = r.seconds || audio.length / 4000; // so'z vaqti bo'lmasa — hajmdan taxmin
+      const billed = Math.max(secs, r.billedSeconds || 0); // past ishonch/sekin javobda parallel Scribe so'rovi ham haq olinadi
       recordStt(db, p.id, secs);
       console.log(`[stt] ${secs.toFixed(1)}s til=${r.lang ?? '?'}${r.forced ? ' (inglizcha qayta tanildi)' : ''} ishonch=${r.score === null || r.score === undefined ? '?' : r.score.toFixed(2)} belgi=${r.text.length}`); // matnning o'zi yozilmaydi
       // Tarifdagi «ovozli suhbat daqiqalari» — Sellzen ustoz bilan suhbat uchun. Inglizcha mashqlar (x-expect: en: dars «Gapir», Shadow, Speaking imtihoni, Challenge)
       // bu daqiqalardan AYIRILMAYDI: ular uchun alohida kunlik tanish limiti (STT_DAILY_MINUTES) bor.
       if (expectOf(req.headers['x-expect']) === 'any') addCall(db, p.id, secs); // til kursi mashqlari ham ustoz daqiqalaridan ayirilmaydi
-      recordAiCost(db, { playerId: p.id, feature: 'stt', provider: 'elevenlabs', model: stt.model, units: Math.round(secs), unitKind: 'seconds', costUsd: (secs / 3600) * stt.pricePerHour, estimated: true });
+      recordAiCost(db, { playerId: p.id, feature: 'stt', provider: 'elevenlabs', model: stt.model, units: Math.round(billed), unitKind: 'seconds', costUsd: (billed / 3600) * stt.pricePerHour, estimated: true });
       return send(res, 200, { text: r.text, lang: r.lang, score: r.score ?? null, weak: r.weak ?? [] });
     }
     if (req.method === 'POST' && url.pathname === '/api/ai/coach') {

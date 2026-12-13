@@ -27,7 +27,7 @@ const STEPS: { id: StepId; label: string; icon: LucideIcon; tip: string }[] = [
 let speakerMap: Map<string, 'A' | 'B'> | null = null; // TEMBEL: modul yuklanayotganda `scenes` hali tayyor bo'lmasligi mumkin (alohida chunk) — oq ekranga olib kelgan edi
 const speakerOf = (text: string): 'A' | 'B' | undefined => { speakerMap ??= new Map(scenes.flatMap((sc) => sc.lines.map((l) => [l.text, l.sp] as const))); return speakerMap.get(text); };
 
-/** Gap audiosini chaladi (tayyor neyron ovoz; bo'lmasa brauzer ovozi). */
+/** Gap audiosini chaladi (tayyor neyron ovoz; u yo'q bo'lsa matn ko'rinib turadi). */
 function usePlayer() {
   const sig = useRef<Signal>({ cancelled: false });
   const [active, setActive] = useState<number | null>(null);
