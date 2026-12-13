@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { ApiError, byToken, createDb, join } from './db';
 import { entitlements } from './payments';
 import { redeemCode } from './promo';
-import { checkPartnerKey, deliverDue, ensurePartnerTables, issueBatch, partnerReconcile, partnerStats, signCode, wirePartnerHooks } from './partnerDavra';
+import { checkPartnerKey, deliverDue, ensurePartnerTables, issueBatch, partnerReconcile, partnerStats, signCode, validatePartnerCallbackUrl, isPublicWebhookAddress, wirePartnerHooks } from './partnerDavra';
 
 const DAY = 86_400_000;
 const T0 = Date.UTC(2026, 11, 8);
@@ -23,6 +23,17 @@ assert.equal(status(() => checkPartnerKey('k'.repeat(32), env)), 0);
 assert.equal(status(() => issueBatch(db, req({ prize: 'gold' }), T0, env)), 400);
 assert.equal(status(() => issueBatch(db, req({ count: 501 }), T0, env)), 400);
 assert.equal(status(() => issueBatch(db, req({ callbackUrl: 'http://x.uz/a' }), T0, env)), 400, 'faqat https');
+assert.equal(status(() => validatePartnerCallbackUrl('https://localhost/hook')), 400, 'localhost rad');
+assert.equal(status(() => validatePartnerCallbackUrl('https://127.0.0.1/hook')), 400, 'loopback IP rad');
+assert.equal(status(() => validatePartnerCallbackUrl('https://user:pass@davra.example/hook')), 400, 'credential URL rad');
+assert.equal(status(() => validatePartnerCallbackUrl('https://davra.example/hook')), 0, 'public HTTPS domain qabul');
+assert.equal(isPublicWebhookAddress('8.8.8.8'), true);
+assert.equal(isPublicWebhookAddress('10.0.0.1'), false);
+assert.equal(isPublicWebhookAddress('127.0.0.1'), false);
+assert.equal(isPublicWebhookAddress('169.254.169.254'), false);
+assert.equal(isPublicWebhookAddress('::1'), false);
+assert.equal(isPublicWebhookAddress('fc00::1'), false);
+assert.equal(isPublicWebhookAddress('2606:4700:4700::1111'), true);
 assert.equal(status(() => issueBatch(db, req({ webhookSecret: 'short' }), T0, env)), 400);
 assert.equal(status(() => issueBatch(db, req({ days: 0 }), T0, env)), 400);
 

@@ -35,7 +35,7 @@ import { activityReport, ensureActivityTables, logBeat } from './activity';
 import { costReport, financeReport } from './finance';
 import { beat as presenceBeat, snapshot as presenceSnapshot } from './presence';
 import { userTimeline } from './adminUsers';
-import { deliverDue, ensurePartnerTables, issueBatch, checkPartnerKey, partnerStats, partnerReconcile, wirePartnerHooks } from './partnerDavra';
+import { deliverDue, ensurePartnerTables, issueBatch, checkPartnerKey, partnerStats, partnerReconcile, postPartnerWebhook, wirePartnerHooks } from './partnerDavra';
 import { ensurePassTable } from './passes';
 import { activeDiscount, createCode, listCodes, redeemCode, setCodeActive } from './promo';
 import { addCall, callLeft, planMonthSeconds, premiumDailySeconds, ttsSeconds, voiceLeft } from './callMinutes';
@@ -157,7 +157,7 @@ ensureReminderTables(db);
 ensureActivityTables(db);
 ensurePartnersTable(db);
 ensurePassTable(db); ensurePartnerTables(db); wirePartnerHooks(db); // Davra hamkorligi: kodlar partiyasi + «ishlatildi» webhooki
-setInterval(() => { void deliverDue(db, async (url, init) => (await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-davra-signature': init.signature }, body: init.body, signal: AbortSignal.timeout(10_000) })).status).catch((e) => console.warn('[davra-webhook]', (e as Error).message)); }, 60_000).unref();
+setInterval(() => { void deliverDue(db, postPartnerWebhook).catch((e) => console.warn('[davra-webhook]', (e as Error).message)); }, 60_000).unref();
 ensureElchiTables(db);
 ensureCardPayTables(db);
 ensureResetTable(db);

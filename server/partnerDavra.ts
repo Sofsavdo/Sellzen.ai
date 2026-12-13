@@ -1,4 +1,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { lookup } from 'node:dns/promises';
+import { isIP } from 'node:net';
+import { request as httpsRequest, type RequestOptions } from 'node:https';
 import type { DatabaseSync } from 'node:sqlite';
 import { ApiError, tx } from './db';
 import { createCode, onPlanCodeRedeemed } from './promo';
@@ -14,6 +17,61 @@ const PRIZE_PLAN = { starter: 'general', premium: 'all', vip: 'premium' } as con
 export type DavraPrize = keyof typeof PRIZE_PLAN;
 const DAY = 86_400_000;
 const sha = (x: string): Buffer => createHash('sha256').update(x).digest();
+
+export const isPublicWebhookAddress = (address: string): boolean => {
+  const family = isIP(address);
+  if (family === 4) {
+    const [a, b, c] = address.split('.').map(Number);
+    if (a === 0 || a === 10 || a === 127 || a! >= 224) return false;
+    if (a === 100 && b! >= 64 && b! <= 127) return false;
+    if (a === 169 && b === 254) return false;
+    if (a === 172 && b! >= 16 && b! <= 31) return false;
+    if (a === 192 && (b === 168 || b === 0 || (b === 88 && c === 99))) return false;
+    if (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) return false;
+    if (a === 203 && b === 0 && c === 113) return false;
+    return true;
+  }
+  if (family === 6) {
+    const ip = address.toLowerCase();
+    if (!/^[23][0-9a-f]{3}:/i.test(ip)) return false;
+    if (/^(?:2001:db8:|2001:0:|2002:|3fff:)/i.test(ip)) return false;
+    return true;
+  }
+  return false;
+};
+
+export function validatePartnerCallbackUrl(raw: string): URL {
+  let url: URL;
+  try { url = new URL(raw); } catch { throw new ApiError(400, 'callbackUrl yaroqsiz'); }
+  const hostname = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443') || url.hash ||
+      hostname.length > 253 || !hostname.includes('.') || /(?:^|\.)(?:localhost|local|internal|home\.arpa)$/.test(hostname) || isIP(hostname)) {
+    throw new ApiError(400, 'callbackUrl xavfsiz HTTPS manzili bo‘lsin');
+  }
+  return url;
+}
+
+export async function postPartnerWebhook(rawUrl: string, init: { body: string; signature: string }): Promise<number> {
+  const url = validatePartnerCallbackUrl(rawUrl);
+  const addresses = await lookup(url.hostname, { all: true, verbatim: true });
+  if (!addresses.length || addresses.some((entry) => !isPublicWebhookAddress(entry.address))) throw new Error('Webhook host public IP manziliga yechilmaydi');
+  const selected = addresses[0]!;
+  const pinnedLookup = ((_hostname: string, _options: unknown, callback: (error: NodeJS.ErrnoException | null, address: string, family: number) => void) =>
+    callback(null, selected.address, selected.family)) as NonNullable<RequestOptions['lookup']>;
+  return new Promise<number>((resolve, reject) => {
+    const request = httpsRequest({
+      protocol: 'https:', hostname: url.hostname, port: url.port ? Number(url.port) : 443,
+      path: url.pathname + url.search, method: 'POST', lookup: pinnedLookup, timeout: 10_000,
+      headers: { 'content-type': 'application/json', 'x-davra-signature': init.signature, 'content-length': Buffer.byteLength(init.body) },
+    }, (response) => {
+      response.resume();
+      response.on('end', () => resolve(response.statusCode ?? 0));
+    });
+    request.on('timeout', () => request.destroy(new Error('Webhook timeout')));
+    request.on('error', reject);
+    request.end(init.body);
+  });
+}
 
 export function ensurePartnerTables(db: DatabaseSync): void {
   db.exec('CREATE TABLE IF NOT EXISTS partner_batches (batch_id TEXT PRIMARY KEY, source TEXT NOT NULL, prize TEXT NOT NULL, plan TEXT NOT NULL, count INTEGER NOT NULL, days INTEGER NOT NULL, callback_url TEXT NOT NULL, secret TEXT NOT NULL, created_at INTEGER NOT NULL)');
@@ -45,7 +103,8 @@ export function issueBatch(db: DatabaseSync, b: BatchRequest, now = Date.now(), 
   const claimDays = b.claimDays === undefined ? 30 : Number(b.claimDays);
   if (!Number.isInteger(claimDays) || claimDays < 1 || claimDays > 365) throw new ApiError(400, 'claimDays 1–365');
   const callbackUrl = String(b.callbackUrl ?? '');
-  if (!/^https:\/\/[^\s]{8,300}$/.test(callbackUrl)) throw new ApiError(400, 'callbackUrl https bo‘lsin');
+  if (callbackUrl.length < 8 || callbackUrl.length > 300) throw new ApiError(400, 'callbackUrl 8–300 belgi');
+  validatePartnerCallbackUrl(callbackUrl);
   const secret = String(b.webhookSecret ?? '');
   if (secret.length < 16 || secret.length > 128) throw new ApiError(400, 'webhookSecret 16–128 belgi');
   const plan = PRIZE_PLAN[prize];
