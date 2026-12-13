@@ -1,7 +1,6 @@
 import { Accent, Rich } from '../components/Accent';
 import { InstallBanner } from '../components/InstallBanner';
-import { LangCard, TILES } from '../components/LangCard';
-import { Flag } from '../components/Flags';
+import { LangCard } from '../components/LangCard';
 import { ArrowRight, BookOpenCheck, Check, Compass, Flame, Headphones, Megaphone, Plus, Send } from 'lucide-react';
 import { UserAvatar } from '../components/UserAvatar';
 import { useEffect, useState } from 'react';
@@ -65,8 +64,8 @@ export default function Home({ preview = false }: { preview?: boolean }) {
       <section className="w-hero">
         <div>
           <div className="row"><span className="eyebrow" style={{ whiteSpace: 'nowrap', marginBottom: 0 }}>{L('General English · IELTS · CEFR · SAT')}</span></div>
-          <h1><HeroTitle text={L('Ingliz tilini [[o‘yin kabi]] o‘rganing')} /></h1>
-          <p className="lead">{L('A1–C2 darslar, bepul mock testlar va o‘zbekcha tushuntiradigan Sellzen.')}</p>
+          <h1><HeroTitle text={L('Tilni [[o‘yin kabi]] o‘rganing')} /></h1>
+          <p className="lead">{L('Interfeys 6 tilda; ingliz tili A1–C2, IELTS, CEFR, SAT va boshqa til kurslari bitta joyda.')}</p>
           <div className="cta">
             {!acc ? <>
               {/* Mehmon faqat landingni ko'radi: ro'yxatdan o'tish → maqsad va reja → daraja testi (natija darhol hisobda) */}
@@ -104,11 +103,6 @@ export default function Home({ preview = false }: { preview?: boolean }) {
         <a className="course c-pink" href="#/coach"><h3>{L('Sellzen')}</h3><p>{L('Ovozli suhbat')}</p><span className="go"><ArrowRight size={17} /></span><Illo kind="chat" /></a>
         <a className="course c-sky wide" href="#/shadow"><h3>{L('Shadowing')}</h3><p>{L('Eshit va takrorla: sahnalar, ovoz va subtitr')}</p><span className="go"><ArrowRight size={17} /></span><Illo kind="headphones" /></a>
         <a className="course c-lilac wide" href="#/exam" onClick={() => openExamTab('ielts')}><h3>{L('Mock Arena')}</h3><p>{tests}  {L('ta test, taymer va izohlar')}</p><span className="go"><ArrowRight size={17} /></span><span className="tag">{L('Bepul')}</span><Illo kind="clock" /></a>
-        {/* Boshqa til kurslari: bosh sahifada ingliz tilidan tashqari kurslar ham ko'rinsin (audit, 2026-12-13) */}
-        <div className="course c-peach wide lang-course">
-          <h3>{L('Boshqa tillar')}</h3><p>{L('Noldan B2 gacha darslar')}</p>
-          <div className="lc-flags">{TILES.filter((x) => x.code !== 'en' && !(x.code === 'ru' && getLang() === 'ru')).map((x) => <a key={x.code} href={x.href}><Flag code={x.code} /><b>{x.name()}</b></a>)}</div>
-        </div>
       </div>
 
       {!acc && (

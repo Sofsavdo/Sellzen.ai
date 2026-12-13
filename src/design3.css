@@ -2025,7 +2025,7 @@ main p a:not(.btn):not(.chip):not([class]), main .evidence a:not([class]), main 
 .lang-strip { display: grid; gap: 10px; padding: 14px 14px 12px; }
 .ls-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .ls-head h3 { margin: 0; font-size: 18px; }
 .ls-head a { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-size: 13px; color: var(--brand-700); text-decoration: none; min-height: 32px; }
-.ls-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.ls-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .ls-tile { display: grid; gap: 8px; justify-items: center; align-content: center; padding: 12px 4px 10px; border-radius: 16px; background: var(--surface-2, rgba(120,120,160,.08)); text-decoration: none; color: var(--ink); min-height: 92px; text-align: center; }
 .ls-tile b { font-size: 12.5px; line-height: 1.2; overflow-wrap: anywhere; }
 .ls-tile:hover { box-shadow: var(--shadow-2); }
@@ -2135,15 +2135,6 @@ main p a:not(.btn):not(.chip):not([class]), main .evidence a:not([class]), main 
 :root[data-theme="dark"] .promo-bar .pb-timer { color: #ffb46b; }
 .promo-bar .pb-btns .btn { white-space: nowrap; font-size: 13.5px; padding-left: 10px; padding-right: 10px; }
 .tariff-matrix td:nth-child(2) input { min-width: 120px; width: 120px; }
-/* Tillar: bitta qator, chapdan o'ngga sekin aylanadi (LangCard) */
-.ls-marquee { overflow: hidden; margin: 0 -14px; padding: 2px 0; -webkit-mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent); }
-.ls-track { display: flex; width: max-content; animation: ls-roll 28s linear infinite; }
-.ls-track .ls-tile { flex: none; margin-right: 8px; grid-auto-flow: column; justify-content: start; justify-items: start; align-items: center; gap: 8px; min-height: 46px; padding: 8px 14px 8px 10px; border-radius: 14px; }
-.ls-track .ls-tile .cflag { width: 32px; height: 22px; }
-.ls-track .ls-tile b { font-size: 13.5px; white-space: nowrap; }
-.ls-marquee:hover .ls-track, .ls-marquee:focus-within .ls-track, .ls-marquee:active .ls-track { animation-play-state: paused; }
-@keyframes ls-roll { from { transform: translateX(-50%); } to { transform: translateX(0); } }
-@media (prefers-reduced-motion: reduce) { .ls-marquee { overflow-x: auto; scrollbar-width: none; } .ls-track { animation: none; } .ls-track .ls-tile[aria-hidden="true"] { display: none; } }
 
 /* Kompyuter: keng ekranda ham asosiy maydon bo'sh qolmasin (2026-12-04) */
 @media (min-width: 1280px) {
@@ -2184,7 +2175,7 @@ input.gap-input:disabled { opacity: .75; }
 .w-proof.card > div { min-width: 0; }
 .w-proof.card b { font-size: 22px; }
 .w-proof.card span { font-size: 12px; line-height: 1.25; display: block; }
-/* Telefon: ikki tugma bir qatorda, imtihon yorliqlari bir qatorda */
+/* Telefon: tor joyda CTA tugmalari siqilmasin. */
 .w-hero .cta { flex-wrap: nowrap; }
 .w-hero .cta .btn { white-space: nowrap; }
 .w-hero .cta .btn.primary { flex: 1 1 auto; justify-content: center; }
@@ -2196,7 +2187,11 @@ input.gap-input:disabled { opacity: .75; }
 .w-art .illo.main { width: min(220px, 62%); }
 .w-art .illo.a { width: 64px; height: 64px; } .w-art .illo.b { width: 70px; height: 70px; }
 .burst { width: 64px; height: 64px; font-size: 13px; }
-@media (max-width: 380px) { .w-hero .cta .btn.lg { padding-inline: 14px; } .w-proof.card b { font-size: 19px; } }
+@media (max-width: 380px) {
+  .w-hero .cta { display: grid; grid-template-columns: 1fr; }
+  .w-hero .cta .btn.lg { width: 100%; justify-content: center; padding-inline: 14px; white-space: normal; }
+  .w-proof.card b { font-size: 19px; }
+}
 @media (min-width: 640px) { .w-art { min-height: 220px; } .w-art .illo.main { width: min(280px, 70%); } }
 @media (min-width: 920px) {
   .w-hero { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); grid-template-areas: "text art" "foot foot"; gap: 26px 28px; padding: 44px 44px 30px; align-items: center; }
@@ -2210,12 +2205,6 @@ input.gap-input:disabled { opacity: .75; }
   .w-hero .lead { font-size: 18px; max-width: 540px; }
   .w-proof.card { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; padding: 20px 24px; }
   .w-proof.card b { font-size: 32px; } .w-proof.card span { font-size: 13.5px; }
-  /* Tillar: sekin aylanish o'rniga hamma bayroqlar bir qatorda ko'rinadi */
-  .w-foot .ls-marquee { overflow: visible; margin: 0; -webkit-mask-image: none; mask-image: none; }
-  .w-foot .ls-track { width: auto; animation: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
-  .w-foot .ls-track .ls-tile { margin: 0; grid-auto-flow: row; justify-items: center; justify-content: center; padding: 14px 6px 12px; min-height: 92px; }
-  .w-foot .ls-track .ls-tile[aria-hidden="true"] { display: none; }
-  .w-foot .ls-track .ls-tile .cflag { width: 44px; height: 30px; }
   .w-foot .ls-exams { flex-wrap: wrap; }
 }
 
