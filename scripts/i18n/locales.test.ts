@@ -36,6 +36,9 @@ for (const l of LANGS) {
     if (l !== 'en' && /[A-Za-z]{3}/.test(src) && looksUz(src) && !CYR.test(tr) && !englishOnly(tr)) errs.push(`kirill yo'q: ${tr.slice(0, 60)}`);
     if (tr === src && /[‘’'ʻ]/.test(src) && looksUz(src)) errs.push(`tarjima qilinmagan (manba bilan bir xil): ${src.slice(0, 60)}`);
     for (const q of quotedEnglish(src)) if (!tr.includes(q)) errs.push(`inglizcha o'quv iborasi o'zgargan «${q}»: ${tr.slice(0, 70)}`);
+    // Bitta so'zda lotin va kirill aralash ("testтер", "кирesiz") — ekranda xato ko'rinadi; lotin atamaga qo'shimcha chiziqcha yoki apostrof bilan qo'shiladi (Dativ-де, IELTS’тин).
+    const mixed = tr.match(/[A-Za-z][А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіЈјӢӣӮӯҶҷ]|[А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіЈјӢӣӮӯҶҷ][A-Za-z]/);
+    if (l !== 'en' && mixed) errs.push(`bir so'zda lotin+kirill aralash «${mixed[0]}»: ${tr.slice(0, 60)}`);
   }
   const missingUi = ui.filter((s) => !d[s]);
   if (COMPLETE.includes(l) && missingUi.length) errs.push(`interfeysda ${missingUi.length} ta tarjima yo'q, masalan: ${missingUi.slice(0, 3).join(' | ')}`);

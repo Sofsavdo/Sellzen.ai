@@ -13,6 +13,9 @@ const localized = new Map<string, { ver: number; c: LangCourse }>();
 let ver = 0;
 const subs = new Set<() => void>();
 const bump = () => { ver++; subs.forEach((f) => f()); };
+const waiting = new Set<string>();
+const FIRST_WAIT_MS = 4000;
+const settle = (k: string) => { if (waiting.delete(k)) bump(); };
 const KEY = (lang: string, id: string) => `bandly.i18n.course.${lang}.${id}`;
 
 function readCache(lang: string, id: string): { v: string; dict: Dict } | null {
@@ -28,15 +31,20 @@ export function ensureCourseDict(id: string, fetchImpl: typeof fetch = fetch): v
   loading.add(k);
   const cached = readCache(lang, id);
   if (cached) { dicts.set(k, cached.dict); bump(); }
+  else { waiting.add(k); setTimeout(() => settle(k), FIRST_WAIT_MS); } // birinchi kirish: lug'at kelguncha (ko'pi bilan 4 s) o'zbekcha matn ko'rinmasin
   void fetchImpl(`/api/i18n/${lang}/course/${id}?v=${encodeURIComponent(cached?.v ?? '')}`, { signal: AbortSignal.timeout(15000) })
     .then(async (r) => {
       if (r.status === 304 || !r.ok) return;
       const j = (await r.json()) as { v: string; dict: Dict };
-      dicts.set(k, j.dict ?? {}); bump();
+      dicts.set(k, j.dict ?? {}); waiting.delete(k); bump();
       try { localStorage.setItem(KEY(lang, id), JSON.stringify(j)); } catch { /* joy yo'q */ }
     })
-    .catch(() => undefined);
+    .catch(() => undefined)
+    .finally(() => settle(k));
 }
+
+/** Keshsiz birinchi kirishda kurs lug'ati hali kelmagan (sahifa o'zbekcha matnni bir zum ko'rsatmasin — yuklanish ko'rinadi). */
+export const courseDictPending = (id: string): boolean => waiting.has(`${getLang()}:${id}`);
 
 /** Kursning interfeys tilidagi nusxasi (tarjima bo'lmagan matnlar — umumiy lug'atdan, u ham bo'lmasa o'zbekcha). */
 export function localize(c: LangCourse): LangCourse {

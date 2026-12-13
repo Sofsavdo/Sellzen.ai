@@ -11,7 +11,9 @@ export function plural(locale: string, n: number, forms: PluralForms): string {
 /** Categories the locale requires that the given forms do not define — catalogue lint. */
 export const missingPluralForms = (locale: string, forms: PluralForms): Intl.LDMLPluralRule[] => pluralCategories(locale).filter((c) => !(c in forms));
 
-export const formatNumber = (locale: string, n: number, opts?: Intl.NumberFormatOptions): string => new Intl.NumberFormat(locale, opts).format(n);
+/** Some browsers ship without ICU data for kk/ky/tg/uz and fall back to English "1,744"; those locales group digits like Russian, so borrow its rules. */
+const numberLocale = (locale: string): string => (locale === 'en' || Intl.NumberFormat.supportedLocalesOf(locale).length ? locale : 'ru');
+export const formatNumber = (locale: string, n: number, opts?: Intl.NumberFormatOptions): string => new Intl.NumberFormat(numberLocale(locale), opts).format(n);
 export const formatDate = (locale: string, ts: number, timeZone: string, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' }): string => new Intl.DateTimeFormat(locale, { timeZone, ...opts }).format(ts);
 /** amountMinor is in the currency's minor unit (e.g. tiyin); the number of decimals comes from Intl, not from us. */
 export function formatMoney(locale: string, amountMinor: number, currency: string): string {

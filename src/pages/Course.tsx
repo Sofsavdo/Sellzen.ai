@@ -23,7 +23,7 @@ import { track } from '../lib/track';
 import { getLang, L } from '../i18n';
 import { Flag } from '../components/Flags';
 import '../lang/lang.css';
-import { ensureCourseDict, localize, useCourseDictVersion } from '../lang/courseDict';
+import { courseDictPending, ensureCourseDict, localize, useCourseDictVersion } from '../lang/courseDict';
 
 const KO = COURSES.ko;
 const DE = COURSES.de;
@@ -62,6 +62,7 @@ function Screens({ hash }: { hash: string }) {
   useCourseDictVersion(); // kurs lug'ati yuklanganda qayta chiziladi
   const raw = lang === 'ko' ? KO : lang === 'de' && DE_LIVE ? DE : lang === 'ru' ? RU : lang === 'tr' && TR_LIVE ? TR : null;
   if (raw) ensureCourseDict(raw.id);
+  if (raw && courseDictPending(raw.id)) return <div className="page-loading" role="status" aria-label={L('Yuklanmoqda…')}><div className="card skel" /><div className="card skel" /></div>;
   // Interfeys tili o'zbekcha bo'lmasa — tushuntirish, ma'no va topshiriqlar shu tilda (o'rganilayotgan til matni o'zgarmaydi)
   const course = raw ? localize(raw) : null;
   if (lang === 'ko' && lessonId === 'check') return <HangulCheck course={course!} />;

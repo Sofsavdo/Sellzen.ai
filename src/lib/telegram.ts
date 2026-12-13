@@ -2,6 +2,7 @@
 // Mini App havolasi: /?tg=1&r=/mocks — Telegram URL hash'iga o'z ma'lumotini (tgWebAppData) qo'shadi;
 // telegram-web-app.js uni o'qib bo'lgach, hash bizning marshrutga almashtiriladi.
 import { getAccount, loginTelegram, logout as accountLogout } from './account';
+import { getLang } from '../i18n';
 
 interface TgWebApp {
   initData: string; colorScheme?: 'light' | 'dark'; ready(): void; expand(): void;
@@ -60,7 +61,9 @@ export function mountLoginWidget(el: HTMLElement, bot: string, onDone: (err: str
   s.setAttribute('data-size', 'large');
   s.setAttribute('data-radius', '12');
   s.setAttribute('data-userpic', 'false');
-  s.setAttribute('data-lang', 'uz');
+  // Tugma matni sayt tilida: Telegram widget'i qozoq/qirg'iz/tojik tillarini bilmaydi — ularga ruscha (o'zbekcha emas).
+  const lang = getLang();
+  s.setAttribute('data-lang', lang === 'uz' || lang === 'en' || lang === 'ru' ? lang : 'ru');
   s.setAttribute('data-request-access', 'write');
   s.setAttribute('data-onauth', 'sellzenTgAuth(user)');
   el.appendChild(s);
