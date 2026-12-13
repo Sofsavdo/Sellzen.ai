@@ -2299,6 +2299,42 @@ input.gap-input:disabled { opacity: .75; }
 @keyframes lang-drift { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { .ls-track { animation: none !important; } }
 
+/* Remove the nested landing cards: language choices now sit edge-to-edge inside the hero. */
+.w-foot { margin-inline: -24px; }
+.w-foot .lang-strip { margin: 0; padding: 14px 24px 4px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+@media (min-width: 920px) { .w-foot { margin-inline: -44px; } .w-foot .lang-strip { padding-inline: 44px; } }
+@media (max-width: 640px) {
+  .w-foot { margin-inline: -16px; }
+  .w-foot .lang-strip { padding: 12px 16px 2px; }
+}
+
+/* Mobile header: reserve a stable slot for each control instead of squeezing a nested action row. */
+@media (max-width: 979px) {
+  .app-header .container {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-areas: "brand language plans menu";
+    gap: clamp(4px, 1.8vw, 8px);
+    padding-inline: 12px;
+  }
+  .app-header .logo { grid-area: brand; min-width: 0; padding-inline: 0; }
+  .app-header .logo-lockup { gap: 6px; min-width: 0; }
+  .app-header .logo-mark { width: 32px; height: 32px; }
+  .app-header .logo-word { font-size: .78em; white-space: nowrap; }
+  .app-header .lang-pick.compact { grid-area: language; justify-self: center; }
+  .app-header .header-right { display: contents; }
+  .app-header .header-right .stats, .app-header .header-right .guest-cta, .app-header .icon-btn.desk-only { display: none !important; }
+  .app-header .plans-pill { grid-area: plans; padding: 8px 10px; }
+  .app-header .menu-btn { grid-area: menu; width: 40px; height: 40px; border-radius: 13px; }
+}
+@media (max-width: 359px) {
+  .app-header .container { padding-inline: 8px; gap: 4px; }
+  .app-header .logo-word { font-size: .7em; }
+  .app-header .plans-pill span { display: none; }
+  .app-header .plans-pill { width: 38px; height: 38px; padding: 0; justify-content: center; }
+  .app-header .lang-pick.compact .lang-btn { padding-inline: 7px; }
+}
+
 /* Promo-chegirma: banner, eski narx (chizilgan), to'lov oynasidagi qator */
 .promo-disc { display: flex; gap: 10px; align-items: center; margin: 12px 0; padding: 12px 14px; background: color-mix(in srgb, var(--mint, #d6f5e6) 55%, var(--surface)); border: 1.5px solid color-mix(in srgb, var(--green, #16a34a) 45%, transparent); font-size: 14.5px; }
 .promo-disc svg { flex: none; color: var(--green, #16a34a); }

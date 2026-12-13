@@ -5,31 +5,24 @@ import { ArrowRight, BookOpenCheck, Check, Compass, Flame, Headphones, Plus, Sen
 import { UserAvatar } from '../components/UserAvatar';
 import { useEffect, useState } from 'react';
 import { authConfig, getAccount } from '../lib/account';
-import { ALL_LESSONS, UNITS } from '../content/lessons';
+import { UNITS } from '../content/lessons';
 import { PlanCard } from '../components/PlanCard';
 import { ExamHero } from '../components/ExamHero';
 import { Illo } from '../components/Illo';
 import { PRing } from '../components/PRing';
 import { WeekBars } from '../components/WeekBars';
-import { listeningTests, readingTests } from '../content/mockTests';
-import { vocab } from '../content/vocab';
 import { useProfile } from '../lib/store';
 import { dayKey, displayStreak, levelProgress } from '../lib/game';
 import { loadProgress, nextLesson } from '../lib/lessons';
 import { openExamTab } from '../lib/examTab';
 import { loadAnswers } from '../lib/onboarding';
 import { L, getLang } from '../i18n';
-import { formatNumber } from '../i18n/format';
 
 import { FREE_INFO, PLANS_ON_SALE, type PlanId } from '../config';
 import { planRows } from '../lib/planRows';
 import { fmtSum } from '../lib/pay';
 import { QuickLinks } from '../components/QuickLinks';
 import { track } from '../lib/track';
-
-/** Raqam alohida ko'rsatilganda unga mos so'z: "396 уроков", "1 lesson" (o'zbekchada — qisqa nom). */
-const unitOf = (n: number, withNum: string, bare: string): string => (getLang() === 'uz' ? bare : withNum.replace(String(n), '').replace(/\s+/g, ' ').trim());
-const num = (n: number): string => formatNumber(getLang(), n);
 
 /** Ro'yxatdan o'tish → shaxsiy reja (maqsad) → daraja testi: mehmon uchun yagona yo'l. */
 const SIGNUP = `#/login?next=${encodeURIComponent('#/start')}`;
@@ -55,7 +48,6 @@ export default function Home({ preview = false }: { preview?: boolean }) {
   const isNew = preview || !acc || (!lvl && p.xp === 0);
   const [bot, setBot] = useState<string | null>(null);
   useEffect(() => { void authConfig().then((c) => setBot(c.telegram?.bot ?? null)); }, []);
-  const tests = readingTests.length + listeningTests.length;
   const onboarded = !!loadAnswers();
   useEffect(() => { if (isNew && !acc) track('landing_view'); }, [isNew, acc]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -85,12 +77,6 @@ export default function Home({ preview = false }: { preview?: boolean }) {
         </div>
         <div className="w-foot">
           <LangCard />
-          <div className="w-proof card">
-            <div><b>{num(ALL_LESSONS.length)}</b><span>{unitOf(ALL_LESSONS.length, L('{0} ta dars', [ALL_LESSONS.length]), L('dars'))}</span></div>
-            <div><b>{num(tests)}</b><span>{unitOf(tests, L('{0} ta bepul test', [tests]), L('bepul test'))}</span></div>
-            <div><b>{num(vocab.length)}</b><span>{unitOf(vocab.length, L('{0} so‘z', [vocab.length]), L('so‘z'))}</span></div>
-            <div><b>{L('3 daq')}</b><span>{L('daraja testi')}</span></div>
-          </div>
         </div>
       </section>
 
@@ -102,7 +88,7 @@ export default function Home({ preview = false }: { preview?: boolean }) {
         <a className="course c-sky" href="#/exam" onClick={() => openExamTab('sat')}><h3>{L('SAT')}</h3><p>{L('Reading & Writing')}</p><span className="go"><ArrowRight size={17} /></span><Illo kind="pencil" /></a>
         <a className="course c-pink" href="#/coach"><h3>{L('Sellzen')}</h3><p>{L('Ovozli suhbat')}</p><span className="go"><ArrowRight size={17} /></span><Illo kind="chat" /></a>
         <a className="course c-sky" href="#/shadow"><h3>{L('Shadowing')}</h3><p>{L('Eshit va takrorla: sahnalar, ovoz va subtitr')}</p><span className="go"><ArrowRight size={17} /></span><Illo kind="headphones" /></a>
-        <a className="course c-lilac wide" href="#/exam" onClick={() => openExamTab('ielts')}><h3>{L('Mock Arena')}</h3><p>{tests}  {L('ta test, taymer va izohlar')}</p><span className="go"><ArrowRight size={17} /></span><span className="tag">{L('Bepul')}</span><Illo kind="clock" /></a>
+        <a className="course c-lilac wide" href="#/exam" onClick={() => openExamTab('ielts')}><h3>{L('Mock Arena')}</h3><p>{L('Testlar, taymer va izohlar')}</p><span className="go"><ArrowRight size={17} /></span><span className="tag">{L('Bepul')}</span><Illo kind="clock" /></a>
       </div>
 
       {!acc && (
