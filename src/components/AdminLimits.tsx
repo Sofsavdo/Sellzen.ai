@@ -20,7 +20,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 /** Bo'limlar: bir vaqtda bittasi ko'rinadi. `keys` — guruhdan faqat shu prefiksli kalitlar (narxlar guruhi uch bo'limga bo'lingan). */
 interface Section { id: string; title: string; note: string; groups: Group[]; keys?: RegExp }
 const SECTIONS: Section[] = [
-  { id: 'plans', title: L('Tariflar'), note: L('Starter · Premium · VIP. Tariflar sahifasidagi narx va raqamlar shu qiymatlardan avtomatik yangilanadi. 3 oylik (−10%) va 12 oylik (10 oy narxi) oylik narxdan hisoblanadi.'), groups: ['plans', 'prices'], keys: /^(PLAN_|COACH_CALL_MONTH|PREMIUM_DAILY)/ },
+  { id: 'plans', title: L('Tariflar'), note: L('Sotuvdagi tariflar: Starter va Premium. Bepul tarif alohida bo‘limda; 1 oylik narx asosiy ko‘rinish, 3 va 12 oylik narxlar shu summadan chegirma bilan hisoblanadi.'), groups: ['plans', 'prices'], keys: /^(PLAN_|COACH_CALL_MONTH|PREMIUM_DAILY)/ },
   { id: 'passes', title: L('Kun/Hafta pass va aksiya'), note: L('Obunasiz qisqa muddatga ochish (o‘zi yangilanmaydi). Narx 0 — o‘chiq. Aksiya tugash vaqti qo‘yilsa, mijozga orqaga sanovchi taymer ko‘rinadi.'), groups: ['prices'], keys: /^PASS_/ },
   { id: 'free', title: L('Bepul tarif'), note: L('Obunasiz o‘quvchilar uchun kunlik va haftalik chegaralar.'), groups: ['free'] },
   { id: 'lang', title: L('Tillar'), note: L('Nemis, koreys, rus: tarifsiz o‘quvchilar uchun ochish shartlari. Starter va undan yuqori tariflarda hammasi ochiq.'), groups: ['prices'], keys: /^LANG_/ },
@@ -33,7 +33,6 @@ const SECTIONS: Section[] = [
 const TARIFFS: { name: string; price: string; voice: string; voiceDaily?: boolean; writing: string; speaking: string }[] = [
   { name: 'Starter', price: 'PLAN_PRICE_GENERAL', voice: 'COACH_CALL_MONTH_MINUTES', writing: 'PLAN_GENERAL_WRITING', speaking: 'PLAN_GENERAL_SPEAKING' },
   { name: 'Premium', price: 'PLAN_PRICE_ALL', voice: 'PLAN_ALL_VOICE_MINUTES', writing: 'PLAN_ALL_WRITING', speaking: 'PLAN_ALL_SPEAKING' },
-  { name: 'VIP', price: 'PLAN_PRICE_PREMIUM', voice: 'PREMIUM_DAILY_MINUTES', voiceDaily: true, writing: 'PLAN_PREMIUM_WRITING', speaking: 'PLAN_PREMIUM_SPEAKING' },
 ];
 const TARIFF_KEYS = new Set(TARIFFS.flatMap((t) => [t.price, t.voice, t.writing, t.speaking]));
 const UNIT: Record<string, string> = { min: L('daqiqa'), day: L('kun'), uzs: L('so‘m') };
