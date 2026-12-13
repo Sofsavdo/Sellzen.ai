@@ -96,12 +96,12 @@ export default function Home({ preview = false }: { preview?: boolean }) {
 
       <div className="section-title" style={{ marginTop: 26 }}><h2><Accent text={L('Nimani *o‘rganasiz?*')} /></h2></div>
       <div className="courses">
-        <a className="course c-coral tall" href="#/learn"><h3>{L('Ingliz tili')}</h3><p>{L('A1–C2 darslari')}</p><span className="go"><ArrowRight size={17} /></span><span className="tag">{L('Boshlash bepul')}</span><Illo kind="books" /></a>
+        <a className="course c-coral" href="#/learn"><h3>{L('Ingliz tili')}</h3><p>{L('A1–C2 darslari')}</p><span className="go"><ArrowRight size={17} /></span><span className="tag">{L('Boshlash bepul')}</span><Illo kind="books" /></a>
         <a className="course c-butter" href="#/exam" onClick={() => openExamTab('ielts')}><h3>{L('IELTS')}</h3><p>{L('4 ko‘nikma, AI baho')}</p><span className="go"><ArrowRight size={17} /></span><Illo kind="target" /></a>
         <a className="course c-mint" href="#/exam" onClick={() => openExamTab('cefr')}><h3>{L('CEFR')}</h3><p>{L('Multilevel')}</p><span className="go"><ArrowRight size={17} /></span><Illo kind="cap" /></a>
         <a className="course c-sky" href="#/exam" onClick={() => openExamTab('sat')}><h3>{L('SAT')}</h3><p>{L('Reading & Writing')}</p><span className="go"><ArrowRight size={17} /></span><Illo kind="pencil" /></a>
         <a className="course c-pink" href="#/coach"><h3>{L('Sellzen')}</h3><p>{L('Ovozli suhbat')}</p><span className="go"><ArrowRight size={17} /></span><Illo kind="chat" /></a>
-        <a className="course c-sky wide" href="#/shadow"><h3>{L('Shadowing')}</h3><p>{L('Eshit va takrorla: sahnalar, ovoz va subtitr')}</p><span className="go"><ArrowRight size={17} /></span><Illo kind="headphones" /></a>
+        <a className="course c-sky" href="#/shadow"><h3>{L('Shadowing')}</h3><p>{L('Eshit va takrorla: sahnalar, ovoz va subtitr')}</p><span className="go"><ArrowRight size={17} /></span><Illo kind="headphones" /></a>
         <a className="course c-lilac wide" href="#/exam" onClick={() => openExamTab('ielts')}><h3>{L('Mock Arena')}</h3><p>{tests}  {L('ta test, taymer va izohlar')}</p><span className="go"><ArrowRight size={17} /></span><span className="tag">{L('Bepul')}</span><Illo kind="clock" /></a>
       </div>
 

@@ -119,9 +119,9 @@ function NickJoin({ onJoined, text, title }: { onJoined: (a: Account) => void; t
   return (
     <div className="card">
       <h3>{title ?? L('Hisob oching')}</h3>
-      <p>{text ?? L('Parol shart emas. Laqabingiz reyting va duellarda ko‘rinadi.')}</p>
+      <p>{text ?? L('Parol shart emas. Ismingiz reyting va duellarda ko‘rinadi.')}</p>
       <div className="row">
-        <input type="text" value={nick} maxLength={20} placeholder={L('Laqab')} onChange={(e) => setNick(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void go(); }}
+        <input type="text" value={nick} maxLength={20} placeholder={L('Ismingiz')} onChange={(e) => setNick(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void go(); }}
           style={{ padding: 10, borderRadius: 10, border: '2px solid var(--line)', background: 'var(--bg)', color: 'var(--text)', fontSize: 16 }} />
         <button className="btn primary" disabled={busy || nick.trim().length < 2} onClick={() => void go()}>{L('Davom etish')}</button>
       </div>

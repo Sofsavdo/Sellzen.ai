@@ -17176,5 +17176,18 @@
  "🏆 Sellzen haftalik til bellashuvi {0} Javobni tanlang — natija va reyting shu xabarda yangilanadi. Har bir ishtirokchi bir marta javob bera oladi.": "🏆 Еженедельная языковая викторина Sellzen {0} Выберите ответ — результаты и рейтинг будут обновляться в этом сообщении. Каждый участник может ответить один раз.",
  "🏆 Sellzen haftalik til bellashuvi {0} ✅ To‘g‘ri javoblar: {1} · Ishtirokchilar: {2} Reyting: {3}": "🏆 Еженедельная языковая викторина Sellzen {0} ✅ Правильные ответы: {1} · Участники: {2} Рейтинг: {3}",
  "5 ta til kursi · Ingliz tili A1–C2 · AI ustoz": "5 языковых курсов · Английский A1–C2 · ИИ-репетитор",
- "A1–C2 darslari": "Уроки A1–C2"
+ "A1–C2 darslari": "Уроки A1–C2",
+ "Ism": "Имя",
+ "Ism bo‘yicha qidirish": "Поиск по имени",
+ "Ism, telefon yoki izoh": "Имя, телефон или примечание",
+ "Ism yoki izoh": "Имя или примечание",
+ "Hamkor ismi": "Имя партнёра",
+ "Xodim avval saytda hisob ochadi, so‘ng rolni tanlab, ismini kiriting. Metodist — darslar, hamkor — referal, o‘qituvchi — guruhlar, operator — lidlar.": "Сотрудник сначала регистрируется на сайте. Затем выберите роль и введите его имя. Методист — уроки, партнёр — рефералы, учитель — группы, оператор — заявки.",
+ "Ismim va umumiy ko‘rsatkichlarim reytingda ko‘rinsin": "Показывать моё имя и общую статистику в рейтинге",
+ "Avval ismingizni tanlang": "Сначала укажите имя",
+ "Bu ism band": "Это имя уже занято",
+ "Ism 2–20 belgi: harf, raqam, bo‘shliq, _ . -": "Имя: 2–20 символов — буквы, цифры, пробел, _ . -",
+ "Parol shart emas. Ismingiz reyting va duellarda ko‘rinadi.": "Пароль не нужен. Ваше имя будет видно в рейтинге и дуэлях.",
+ "Reytingda qatnashish uchun hisobingizga kiring. Ismingiz reytingda ko‘rinadi.": "Войдите, чтобы участвовать в рейтинге. Ваше имя будет в таблице.",
+ "Bu bo‘lim faqat metodist va adminlar uchun. Ruxsat olish uchun administratorga ismingizni yuboring:": "Этот раздел доступен только методистам и администраторам. Отправьте администратору своё имя, чтобы запросить доступ:"
 }

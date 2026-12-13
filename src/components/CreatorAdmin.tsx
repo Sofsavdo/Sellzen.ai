@@ -53,7 +53,7 @@ function Creators({ run }: { run: Run }) {
   return (
     <>
       <div className="row" style={{ margin: '10px 0' }}>
-        <input className="input" value={q} placeholder={L('Laqab bo‘yicha qidirish')} onChange={(e) => setQ(e.target.value)} />
+        <input className="input" value={q} placeholder={L('Ism bo‘yicha qidirish')} onChange={(e) => setQ(e.target.value)} />
         <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label={L('Holat')}><option value="">{L('Barcha holatlar')}</option>{STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}</select>
         <select value={locale} onChange={(e) => setLocale(e.target.value)} aria-label={L('Til')}><option value="">{L('Barcha tillar')}</option>{['uz', 'en', 'ru', 'tg', 'ky', 'kk'].map((l) => <option key={l} value={l}>{l}</option>)}</select>
         <select value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label={L('Davr')}>{[7, 30, 90, 365].map((n) => <option key={n} value={n}>{L('Oxirgi {0} kun', [n])}</option>)}</select>
@@ -74,7 +74,7 @@ function Creators({ run }: { run: Run }) {
       <AdminTable rows={d ? d.creators : null} rowKey={(c) => c.id} empty={L('Hamkor topilmadi. Xodimlar bo‘limida «hamkor» rolini bering.')} initialSort={{ key: 'paid', dir: 'desc' }}
         expand={(c) => (open === c.id ? <ProfileForm c={c} save={(b) => save(c, b)} /> : null)}
         cols={[
-          { key: 'n', label: L('Laqab'), primary: true, value: (c) => c.nickname, render: (c) => <><button className="linkbtn" onClick={() => setOpen(open === c.id ? null : c.id)}><b>{c.nickname}</b></button><small className="muted"> {c.locale ?? ''}</small></> },
+          { key: 'n', label: L('Ism'), primary: true, value: (c) => c.nickname, render: (c) => <><button className="linkbtn" onClick={() => setOpen(open === c.id ? null : c.id)}><b>{c.nickname}</b></button><small className="muted"> {c.locale ?? ''}</small></> },
           { key: 's', label: L('Holat'), value: (c) => c.status, render: (c) => <select value={c.status} aria-label={L('Holat')} onChange={(e) => save(c, { status: e.target.value })}>{STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}</select> },
           { key: 'cl', label: L('Noyob klik'), align: 'right', value: (c) => c.funnel.uniqueClicks },
           { key: 'su', label: L('Ro‘yxat'), align: 'right', value: (c) => c.funnel.signups },
@@ -351,7 +351,7 @@ function Ledger({ run }: { run: Run }) {
       {d && <div className="kpis"><div className="kpi2"><span>{L('Kutilmoqda')}</span><b>{minorToSom(d.balances.pending)}</b></div><div className="kpi2"><span>{L('Tasdiqlangan')}</span><b>{minorToSom(d.balances.approved)}</b></div><div className="kpi2"><span>{L('To‘langan')}</span><b>{minorToSom(d.balances.paid)}</b></div></div>}
       <div className="card"><b>{L('Creator boshiga xarajat')}</b>
         <AdminTable rows={costs} rowKey={(c) => c.creatorId} empty={L('Hali xarajat yo‘q.')} initialSort={{ key: 't', dir: 'desc' }} cols={[
-          { key: 'n', label: L('Laqab'), primary: true, value: (c) => c.nickname },
+          { key: 'n', label: L('Ism'), primary: true, value: (c) => c.nickname },
           { key: 'p', label: L('Kutilmoqda'), align: 'right', value: (c) => c.pending, render: (c) => minorToSom(c.pending) },
           { key: 'a', label: L('Tasdiqlangan'), align: 'right', value: (c) => c.approved, render: (c) => minorToSom(c.approved) },
           { key: 'pd', label: L('To‘langan'), align: 'right', value: (c) => c.paid, render: (c) => minorToSom(c.paid) },
@@ -360,18 +360,18 @@ function Ledger({ run }: { run: Run }) {
       </div>
       <div className="card"><b>{L('Qo‘lda bonus / tuzatish kiritish')}</b>
         <p className="muted" style={{ fontSize: 13 }}>{L('Musbat summa — bonus, manfiy — tuzatish. Sabab majburiy; yozuv «kutilmoqda» bo‘ladi va umumiy tasdiqlash oqimidan o‘tadi.')}</p>
-        <div className="row"><input className="input" value={man.nickname} placeholder={L('Hamkor laqabi')} onChange={(e) => setMan({ ...man, nickname: e.target.value })} /><input className="input" value={man.amount} placeholder={L('Summa (tiyin; manfiy — tuzatish)')} onChange={(e) => setMan({ ...man, amount: e.target.value })} /><input className="input" value={man.note} placeholder={L('Sabab')} onChange={(e) => setMan({ ...man, note: e.target.value })} />
+        <div className="row"><input className="input" value={man.nickname} placeholder={L('Hamkor ismi')} onChange={(e) => setMan({ ...man, nickname: e.target.value })} /><input className="input" value={man.amount} placeholder={L('Summa (tiyin; manfiy — tuzatish)')} onChange={(e) => setMan({ ...man, amount: e.target.value })} /><input className="input" value={man.note} placeholder={L('Sabab')} onChange={(e) => setMan({ ...man, note: e.target.value })} />
           <select value={man.ruleId} onChange={(e) => setMan({ ...man, ruleId: e.target.value })} aria-label={L('Qoida')}><option value="">{L('Qoidasiz')}</option>{rules.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
           <button className="btn sm" onClick={() => void run(async () => { await call('/api/creatoradmin/manual', { nickname: man.nickname, amountMinor: Number(man.amount), note: man.note, ruleId: man.ruleId || null }); setMan({ nickname: '', amount: '', note: '', ruleId: '' }); load(); loadRules(); }, L('Yozuv qo‘shildi'))}>{L('Qo‘shish')}</button></div></div>
       <div className="card"><b>{L('Qaytarilgan to‘lovni qayd etish')}</b>
         <div className="row"><input className="input" value={refund.paymentId} placeholder={L('To‘lov identifikatori')} onChange={(e) => setRefund({ ...refund, paymentId: e.target.value })} /><input className="input" value={refund.amount} placeholder={L('Summa (tiyin; bo‘sh — to‘liq)')} onChange={(e) => setRefund({ ...refund, amount: e.target.value })} /><input className="input" value={refund.note} placeholder={L('Izoh')} onChange={(e) => setRefund({ ...refund, note: e.target.value })} />
           <button className="btn sm" onClick={() => void run(async () => { await call('/api/creatoradmin/refund', { paymentId: refund.paymentId, amountMinor: refund.amount ? Number(refund.amount) : undefined, note: refund.note }); setRefund({ paymentId: '', amount: '', note: '' }); load(); }, L('Qaytarish qayd etildi'))}>{L('Qayd etish')}</button></div></div>
       <AdminTable rows={d ? d.entries.filter((e) => !ledgerSt || e.status === ledgerSt) : null} rowKey={(e) => e.id} csv="sellzen-creator-ledger" initialSort={{ key: 'd', dir: 'desc' }}
-        search={{ placeholder: L('Laqab yoki izoh'), text: (e) => `${e.creator} ${e.note ?? ''}` }}
+        search={{ placeholder: L('Ism yoki izoh'), text: (e) => `${e.creator} ${e.note ?? ''}` }}
         filters={[{ id: 'st', label: L('Holat'), value: ledgerSt, onChange: setLedgerSt, options: [{ value: '', label: L('Hamma holatlar') }, ...Object.entries(st).map(([k, v]) => ({ value: k, label: String(v) }))] }]}
         cols={[
           { key: 'd', label: L('Sana'), primary: true, value: (e) => e.createdAt, render: (e) => <b>{new Date(e.createdAt).toLocaleDateString('ru-RU')}</b> },
-          { key: 'c', label: L('Laqab'), value: (e) => e.creator },
+          { key: 'c', label: L('Ism'), value: (e) => e.creator },
           { key: 'k', label: L('Turi'), value: (e) => kinds[e.kind] ?? e.kind, render: (e) => <>{kinds[e.kind] ?? e.kind}{e.basis?.capped ? <small className="muted"> · {L('chegara')}</small> : null}{e.note ? <span className="a-sub">{e.note}</span> : null}</> },
           { key: 'a', label: L('Summa'), align: 'right', value: (e) => e.amountMinor, render: (e) => <b>{minorToSom(e.amountMinor)}</b> },
           { key: 's', label: L('Holat'), value: (e) => st[e.status] ?? e.status, render: (e) => <span className={`tone tone-${e.status === 'paid' ? 'ok' : e.status === 'approved' ? 'info' : e.status === 'rejected' ? 'bad' : 'warn'}`}>{st[e.status] ?? e.status}</span> },

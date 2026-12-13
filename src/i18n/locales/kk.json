@@ -17176,5 +17176,18 @@
  "🏆 Sellzen haftalik til bellashuvi {0} Javobni tanlang — natija va reyting shu xabarda yangilanadi. Har bir ishtirokchi bir marta javob bera oladi.": "🏆 Еженедельная языковая викторина Sellzen {0} Выберите ответ — результаты и рейтинг будут обновляться в этом сообщении. Каждый участник может ответить один раз.",
  "🏆 Sellzen haftalik til bellashuvi {0} ✅ To‘g‘ri javoblar: {1} · Ishtirokchilar: {2} Reyting: {3}": "🏆 Еженедельная языковая викторина Sellzen {0} ✅ Правильные ответы: {1} · Участники: {2} Рейтинг: {3}",
  "5 ta til kursi · Ingliz tili A1–C2 · AI ustoz": "5 тіл курсы · Ағылшын тілі A1–C2 · AI-ұстаз",
- "A1–C2 darslari": "A1–C2 сабақтары"
+ "A1–C2 darslari": "A1–C2 сабақтары",
+ "Ism": "Аты",
+ "Ism bo‘yicha qidirish": "Аты бойынша іздеу",
+ "Ism, telefon yoki izoh": "Аты, телефон немесе ескертпе",
+ "Ism yoki izoh": "Аты немесе ескертпе",
+ "Hamkor ismi": "Серіктестің аты",
+ "Xodim avval saytda hisob ochadi, so‘ng rolni tanlab, ismini kiriting. Metodist — darslar, hamkor — referal, o‘qituvchi — guruhlar, operator — lidlar.": "Қызметкер алдымен сайтта аккаунт ашады. Содан кейін рөлді таңдап, атын енгізіңіз. Әдіскер — сабақтар, серіктес — рефералдар, мұғалім — топтар, оператор — өтінімдер.",
+ "Ismim va umumiy ko‘rsatkichlarim reytingda ko‘rinsin": "Атым мен жалпы көрсеткіштерім рейтингте көрсетілсін",
+ "Avval ismingizni tanlang": "Алдымен атыңызды енгізіңіз",
+ "Bu ism band": "Бұл ат бос емес",
+ "Ism 2–20 belgi: harf, raqam, bo‘shliq, _ . -": "Аты 2–20 таңба: әріп, сан, бос орын, _ . -",
+ "Parol shart emas. Ismingiz reyting va duellarda ko‘rinadi.": "Құпиясөз қажет емес. Атыңыз рейтинг пен дуэльдерде көрінеді.",
+ "Reytingda qatnashish uchun hisobingizga kiring. Ismingiz reytingda ko‘rinadi.": "Рейтингке қатысу үшін аккаунтыңызға кіріңіз. Атыңыз рейтингте көрсетіледі.",
+ "Bu bo‘lim faqat metodist va adminlar uchun. Ruxsat olish uchun administratorga ismingizni yuboring:": "Бұл бөлім әдіскерлер мен әкімшілерге ғана арналған. Рұқсат алу үшін әкімшіге атыңызды жіберіңіз:"
 }

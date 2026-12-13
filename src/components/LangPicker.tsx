@@ -2,7 +2,7 @@
 // brauzer ro'yxatni oq fonda chizib, matn ham oq bo'lib ko'rinmay qolardi; emoji bayroqlar esa Windows'da chiqmaydi (SVG ishlatiladi).
 import { Check, ChevronDown } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { LANG_NAMES, enabledLangs, getLang, setLang, type Lang } from '../i18n';
+import { LANG_NAMES, LANGS, getLang, setLang, type Lang } from '../i18n';
 import { L } from '../i18n';
 
 const W = 24, H = 16;
@@ -23,7 +23,7 @@ function Flag({ lang }: { lang: Lang }) {
 }
 
 export function LangPicker({ compact = false }: { compact?: boolean }) {
-  const langs = enabledLangs();
+  const langs = LANGS;
   const cur = getLang();
   const [open, setOpen] = useState(false);
   const [up, setUp] = useState(false);
@@ -34,7 +34,6 @@ export function LangPicker({ compact = false }: { compact?: boolean }) {
     document.addEventListener('mousedown', close); document.addEventListener('keydown', close);
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close); };
   }, [open]);
-  if (langs.length < 2) return null; // faqat o'zbekcha tayyor — tanlov ko'rsatilmaydi
   const toggle = () => { const r = ref.current?.getBoundingClientRect(); setUp(!!r && r.bottom > window.innerHeight - 300); setOpen(!open); };
   return (
     <div ref={ref} className={`lang-pick${compact ? ' compact' : ''}${open ? ' open' : ''}`}>

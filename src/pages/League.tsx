@@ -37,7 +37,7 @@ export default function League() {
         <Illo kind="trophy" size={130} />
       </div>
 
-      {!acc && <JoinForm text={L('Reytingda qatnashish uchun hisobingizga kiring. Laqabingiz reytingda ko‘rinadi.')} onJoined={(a) => { setAcc(a); void load(); }} />}
+      {!acc && <JoinForm text={L('Reytingda qatnashish uchun hisobingizga kiring. Ismingiz reytingda ko‘rinadi.')} onJoined={(a) => { setAcc(a); void load(); }} />}
       {err && <p className="notice">{err}</p>}
 
       {period === 'league' && acc && lg && <LeagueCard v={lg} />}
@@ -46,7 +46,7 @@ export default function League() {
         {board && board.top.length >= 3 && <Podium rows={board.top.slice(0, 3).map((r) => ({ nickname: r.nickname, xp: r.xp, me: r.me }))} />}
         {board && board.top.length > 0 && (
           <div className="table-scroll"><table className="data" style={{ width: '100%' }}>
-            <thead><tr><th>#</th><th>{L('Laqab')}</th><th>{L('XP')}</th><th><Flame size={14} /></th></tr></thead>
+            <thead><tr><th>#</th><th>{L('Ism')}</th><th>{L('XP')}</th><th><Flame size={14} /></th></tr></thead>
             <tbody>
               {board.top.map((r) => (
                 <tr key={r.rank} style={r.me ? { background: 'var(--lilac-50)', fontWeight: 700 } : undefined}>

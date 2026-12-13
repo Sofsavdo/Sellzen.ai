@@ -130,7 +130,7 @@ export async function initI18n(fetchImpl: typeof fetch = fetch): Promise<void> {
 
 /** Tilni almashtiradi va ilovani qayta yuklaydi (barcha matnlar yangi tilda qayta hosil bo'ladi). */
 export function setLang(l: string): void {
-  if (!isLang(l) || l === lang || !enabled.includes(l)) return;
+  if (!isLang(l) || l === lang) return;
   try { store()?.setItem(KEY, l); } catch { /* ruxsat yo'q */ }
   if (typeof location !== 'undefined' && typeof window !== 'undefined') {
     // Lug'atni avval yuklab olamiz (eski sahifa ko'rinib turadi), keyin qayta yuklaymiz — yangi til darhol, oq ekransiz chiqadi
