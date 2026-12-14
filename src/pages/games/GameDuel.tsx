@@ -6,7 +6,7 @@ import { GameHero, GameIcon } from '../../components/gameLook';
 import { L } from '../../i18n';
 import { fetchGameDuel, myRefCode, type GameDuelInfo } from '../../lib/account';
 import { resultLink } from '../../lib/shareCard';
-import { gamePath, gameTitle, myPlays, ResultShare } from './RoundKit';
+import { ChallengeGate, gamePath, gameTitle, myPlays, ResultShare } from './RoundKit';
 import '../../iq.css';
 import '../../rounds.css';
 
@@ -39,19 +39,31 @@ export function GameDuelRoom({ code }: { code: string }) {
   const link = resultLink(`/games/duel/${d.code}`, ref);
   const text = L('«{0}» duelida eng yaxshi natija {1}. Mendan o‘ta olasanmi?', [what, top?.score ?? 0]);
   const card = { eyebrow: L('Duel'), big: String(top?.score ?? 0), title: what, sub: L('{0} ta ishtirokchi', [d.board.length]), cta: L('Mendan o‘ta olasanmi?'), link: 'sellzen.uz', play: L('Bepul o‘yna') };
+  const board = (
+    <section className="card iq-rating rk-board">
+      <h3><Trophy size={18} style={{ verticalAlign: -3 }} />  {L('Duel jadvali')}</h3>
+      <ol className="iq-rating-list">
+        {d.board.map((r, i) => <li key={r.id} className={mine.has(r.id) ? 'me' : ''}><span>{i + 1}</span><span>{r.nickname || L('Mehmon')}</span><strong>{r.score}</strong></li>)}
+      </ol>
+    </section>
+  );
+  // Havola orqali kelgan do'st: avval «Alisher «Blits» o'yinida 1240 ball oldi. Undan o'ta olasanmi?» va «O'ynash»
+  if (!played && top) return (
+    <ChallengeGate
+      look={d.game === 'iq' ? 'iq' : d.game === 'blitz' ? 'blitz' : d.game === 'daily' ? 'daily' : 'wordtop'}
+      name={top.nickname} score={top.score} href={`#${gamePath(d.game)}?c=${d.play}&go=1`}
+      line={d.game === 'iq'
+        ? (top.nickname ? L('{0} IQ testida', [top.nickname]) : L('Do‘stingiz IQ testida'))
+        : (top.nickname ? L('{0} «{1}» o‘yinida', [top.nickname, what]) : L('Do‘stingiz «{0}» o‘yinida', [what]))}
+      note={L('Bepul, ro‘yxatdan o‘tishsiz. {0} ta ishtirokchi, natijangiz shu jadvalga tushadi.', [d.board.length])}
+    >{board}</ChallengeGate>
+  );
   return (
     <div className="iq-page rk-page">
-      <p className="card iq-versus iq-invite">
-        {played ? L('Duel kodi: {0}. Do‘stlaringizni chaqiring!', [d.code]) : d.creator ? L('{0} sizni «{1}» dueliga chaqirdi. Eng yaxshi natija: {2}. Undan o‘ta olasizmi?', [d.creator, what, top?.score ?? 0]) : L('Sizni «{0}» dueliga chaqirishdi. Eng yaxshi natija: {1}. Undan o‘ta olasizmi?', [what, top?.score ?? 0])}
-      </p>
+      <p className="card iq-versus iq-invite">{L('Duel kodi: {0}. Do‘stlaringizni chaqiring!', [d.code])}</p>
       <GameHero look="duel" title={L('Duel')} />
       {!played && <a className="btn primary big" href={`#${gamePath(d.game)}?c=${d.play}`}>{L('Duelni boshlash')}</a>}
-      <section className="card iq-rating rk-board">
-        <h3><Trophy size={18} style={{ verticalAlign: -3 }} />  {L('Duel jadvali')}</h3>
-        <ol className="iq-rating-list">
-          {d.board.map((r, i) => <li key={r.id} className={mine.has(r.id) ? 'me' : ''}><span>{i + 1}</span><span>{r.nickname || L('Mehmon')}</span><strong>{r.score}</strong></li>)}
-        </ol>
-      </section>
+      {board}
       <ResultShare card={card} link={link} text={text} file={`sellzen-duel-${d.code}`} />
     </div>
   );

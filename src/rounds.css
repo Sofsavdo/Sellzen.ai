@@ -195,3 +195,33 @@ html[data-kb] .rk-spell .question-card { padding: 10px; gap: 4px; }
 .rk-share .rk-name { justify-self: stretch; }
 .rk-share > .btn.big { width: 100%; justify-content: center; }
 .rk-share > .evidence { margin: 0; text-align: center; }
+
+/* ---------- Chaqiruv oynasi (egasi 2026-12-14): havolani ochgan do'st avval «X ... ball oldi. Undan o'ta olasanmi?» ni ko'radi ---------- */
+.chg-page { gap: 14px; }
+.chg {
+  position: relative; overflow: hidden; isolation: isolate; text-align: center; color: #fff;
+  padding: 26px 20px 22px; border-radius: 28px;
+  background: linear-gradient(160deg, #160f5c 0%, #2a22b5 55%, #0a0b33 100%);
+  box-shadow: 0 18px 40px -18px rgba(42, 34, 181, .7);
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+}
+.chg > * { margin: 0; }
+.chg-glow { position: absolute; inset: -30% -20% auto; height: 70%; z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(236, 72, 153, .45), transparent 70%), radial-gradient(closest-side at 80% 60%, rgba(250, 204, 21, .3), transparent 70%); }
+.chg-top { position: relative; width: 104px; height: 88px; margin-bottom: 6px; }
+.chg-ava { position: absolute; left: 0; top: 4px; width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center;
+  font: 900 2.2rem/1 Outfit, Inter, system-ui, sans-serif; color: #160f5c; background: linear-gradient(135deg, #fde68a, #f9a8d4);
+  border: 3px solid rgba(255, 255, 255, .85); }
+.chg-art { position: absolute; right: 0; bottom: 0; width: 48px; height: 48px; border-radius: 14px; background: #fff; padding: 4px; box-shadow: 0 6px 16px rgba(0, 0, 0, .3); }
+.chg-line { font-weight: 700; font-size: 1.05rem; color: rgba(255, 255, 255, .88); overflow-wrap: anywhere; }
+.chg-score { display: flex; align-items: baseline; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.chg-score b { font: 900 clamp(3.4rem, 16vw, 4.6rem)/1 Outfit, Inter, system-ui, sans-serif;
+  background: linear-gradient(180deg, #fff 30%, #fde68a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.chg-score span { font-weight: 800; font-size: 1.15rem; }
+.chg-ask { font: 900 clamp(1.6rem, 7vw, 2rem)/1.15 Outfit, Inter, system-ui, sans-serif; color: #facc15; margin-top: 4px !important; }
+.chg .chg-play { width: 100%; margin-top: 14px !important; background: #facc15; color: #160f5c; border: 0; font-weight: 900; font-size: 1.2rem; min-height: 56px; box-shadow: 0 10px 24px -10px rgba(250, 204, 21, .8); }
+.chg .chg-play:disabled { opacity: .7; }
+.chg-note { font-size: .88rem; color: rgba(255, 255, 255, .72); }
+.chg .notice { color: var(--ink); width: 100%; }
+.chg-other { align-self: center; }
+.chg-loading { text-align: center; padding: 40px 0; }
