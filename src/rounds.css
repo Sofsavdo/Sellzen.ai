@@ -21,7 +21,10 @@ html[data-playing] main.container {
 }
 html[data-playing] main.container > * { flex: 0 0 auto; }
 html[data-playing] main.container > .play-stage { flex: 1 1 auto; }
-.play-stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; text-align: center; }
+/* Sahna o'z balandligini biladi (cqh): shakl va javoblar shu balandlikka qarab kichrayadi. Juda past ekranda ham
+   sahna ichida aylanadi, pastdagi tugmalar esa doim ko'rinib turadi — raund hech qachon kesilib qolmaydi. */
+.play-stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; text-align: center; container-type: size; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.play-stage::-webkit-scrollbar { display: none; }
 .play-stage > * { margin: 0; }
 .play-exit { position: absolute; top: 0; left: 0; z-index: 3; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); cursor: pointer; }
 .play-stage > .play-head { padding-left: 52px; min-height: 40px; }
@@ -43,13 +46,13 @@ html[data-playing] main.container > .play-stage { flex: 1 1 auto; }
 /* Savol kartasi: savol — asosiy narsa */
 .play-stage .question-card { flex: 0 0 auto; display: grid; gap: 8px; justify-items: center; padding: 14px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-1); animation: rk-in .22s ease-out; }
 .rk-ask { margin: 0; color: var(--ink-2); font-size: 13.5px; font-weight: 600; }
-.play-stage .play-question { display: grid; place-items: center; min-height: 10svh; margin: 0; font-size: clamp(1.3rem, 6vw, 1.85rem); font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.play-stage .play-question { display: grid; place-items: center; min-height: min(10svh, 9cqh); margin: 0; font-size: clamp(1.3rem, 6vw, 1.85rem); font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
 .speak-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 4px 14px; border-radius: 999px; background: var(--brand-50); color: var(--ink); border: 1px solid color-mix(in srgb, var(--brand) 45%, transparent); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 @keyframes rk-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .play-stage .question-card { animation: none; } }
 
 /* To'rtta javob: tinch kartochkalar va rangli harf belgisi (rang o'rniga savolni o'qishga undaydi) */
-.play-stage .rk-answers { flex: 1 1 auto; min-height: 0; display: grid; grid-template-rows: repeat(4, minmax(52px, 76px)); align-content: start; gap: 10px; }
+.play-stage .rk-answers { flex: 1 1 auto; display: grid; grid-template-rows: repeat(4, minmax(46px, min(76px, 14cqh))); align-content: start; gap: 10px; }
 .play-stage .rk-answer { display: flex; align-items: center; gap: 12px; min-height: 0; height: 100%; padding: 8px 14px; text-align: left; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; font: inherit; font-size: clamp(1rem, 4.4vw, 1.2rem); font-weight: 650; cursor: pointer; box-shadow: var(--shadow-1); transition: background .12s, border-color .12s, transform .12s; }
 .play-stage .rk-answer:disabled { opacity: 1; cursor: default; }
 .answer-letter { flex: 0 0 auto; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; font-weight: 800; font-size: .95rem; color: #fff; background: #2f6fe4; }
@@ -77,6 +80,8 @@ html[data-playing] main.container > .play-stage { flex: 1 1 auto; }
 .play-stage .found-words { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .play-stage .found-words li { padding: 5px 12px; border-radius: 999px; background: var(--green-50); font-weight: 700; }
 .rk-finish { flex: 0 0 auto; width: 100%; }
+/* Pastdagi tugmalar sahna aylansa ham ko'rinadi */
+.play-stage > .rk-finish, .iq-play .iq-actions { position: sticky; bottom: 0; z-index: 2; margin-top: auto; padding-top: 8px; background: var(--bg); }
 
 /* Kichik ekranda hammasi sig'sin */
 @media (max-height: 640px) {
@@ -92,9 +97,8 @@ html[data-playing] main.container > .play-stage { flex: 1 1 auto; }
 /* ---------- O'yin oldi sahifasi ---------- */
 .rk-page { gap: 14px; }
 .rk-levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-.rk-level { display: grid; justify-items: center; gap: 2px; padding: 10px 4px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; box-shadow: var(--shadow-1); }
+.rk-level { display: grid; place-items: center; min-height: 48px; padding: 8px 2px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; box-shadow: var(--shadow-1); }
 .rk-level b { font-size: 1.1rem; }
-.rk-level small { color: var(--ink-2); font-size: 11px; line-height: 1.2; text-align: center; }
 .rk-level.on { border-color: var(--brand); background: var(--brand-50); box-shadow: 0 0 0 1px var(--brand) inset; }
 .rk-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .rk-choice { display: grid; gap: 4px; justify-items: center; align-content: center; min-height: 92px; padding: 12px; border-radius: 20px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; text-align: center; cursor: pointer; box-shadow: var(--shadow-1); }
@@ -121,20 +125,19 @@ html[data-playing] main.container > .play-stage { flex: 1 1 auto; }
 .rk-review li.miss { opacity: .7; }
 
 /* IQ test raundi: bitta ekranga sig'adi — shakl balandligi ekranga qarab, javoblar va tugmalar pastda */
-.iq-play .iq-head { display: flex; align-items: center; gap: 10px; padding-left: 52px; min-height: 40px; }
+/* Balandlik sahnaning o'zidan (cqh): sarlavha, savol, shakl (~27%), ikki qator javob (~2×15%) va tugmalar doim sig'adi */
+.iq-play { gap: 8px; }
+.iq-play .iq-head { display: flex; align-items: center; gap: 10px; padding-left: 52px; min-height: 40px; flex: 0 0 auto; }
 .iq-play .iq-head .evidence { flex: 0 0 auto; font-weight: 700; }
-.iq-play .iq-prompt { font-size: clamp(1rem, 4.2vw, 1.25rem); line-height: 1.25; }
-.iq-play .iq-stem { flex: 0 1 auto; min-height: 0; width: min(100%, 240px, 30svh); }
+.iq-play .iq-prompt { flex: 0 0 auto; font-size: clamp(.98rem, 4vw, 1.2rem); line-height: 1.25; }
+.iq-play .iq-stem { flex: 0 0 auto; width: min(100%, 240px, 27cqh); padding: 6px; }
 .iq-play .iq-options { flex: 0 0 auto; gap: 8px; }
-.iq-play .iq-option { min-height: 56px; max-height: 17svh; }
-.iq-play .iq-option .iq-svg { max-height: calc(17svh - 18px); width: auto; max-width: 100%; }
-.iq-play .iq-actions { margin-top: auto; flex: 0 0 auto; }
+.iq-play .iq-option { min-height: 44px; height: min(15cqh, 120px); padding: 4px; overflow: hidden; }
+.iq-play .iq-option .iq-svg { height: 100%; width: auto; max-width: 100%; }
+.iq-play .iq-options-text .iq-option { height: auto; min-height: min(48px, 11cqh); }
+.iq-play .iq-actions { flex: 0 0 auto; }
 .iq-play .iq-actions .btn { height: 48px; }
 .iq-play .iq-break { margin: auto 0; display: grid; gap: 12px; justify-items: center; }
-@media (max-height: 640px) {
-  .iq-play .iq-stem { width: min(100%, 180px, 26svh); padding: 6px; }
-  .iq-play .iq-option { min-height: 48px; }
-}
 
 /* Javob holati (so'z poygasi): to'g'risi yashil, tanlangan xato qizil */
 .play-stage .rk-answer.right { background: var(--green-50); border-color: #129a7a; }
