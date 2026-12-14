@@ -2460,3 +2460,7 @@ select.lead-st.tone-mute { background-color: var(--surface-2); color: var(--ink-
 .creator-sec .card { box-shadow: none; background: var(--surface-2); margin: 12px 0; }
 .creator-sec > :first-child { margin-top: 0; }
 .creator-sec .row { flex-wrap: wrap; gap: 8px; }
+
+/* Bosh sahifa o'yinlar bloki bilan tugaydi: pastda ortiqcha bo'sh joy qolmasin (egasi, 2026-12-14) */
+main.container:has(> .home) { min-height: 0; padding-bottom: 12px; }
+body.has-planrun main.container:has(> .home) { padding-bottom: 96px; }

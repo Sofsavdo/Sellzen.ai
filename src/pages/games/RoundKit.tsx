@@ -152,7 +152,7 @@ export function ChoiceRound({ start, onDone, onExit }: { start: RoundStart; onDo
       <div className="question-card" key={`q-${q.id}`}>
         <p className="rk-ask">{english ? L('Ma’nosini toping') : L('Inglizchasini toping')}</p>
         <h2 className="play-question" lang={english ? 'en' : 'uz'}>{q.text}</h2>
-        {english && <button type="button" className="speak-btn" onClick={() => sayEn(q.text)}><Volume2 size={16} aria-hidden="true" />  {L('Eshitish')}</button>}
+        {english && <button type="button" className="rk-speak" onClick={() => sayEn(q.text)}><Volume2 size={16} aria-hidden="true" />  {L('Eshitish')}</button>}
       </div>
       <div className="rk-answers">
         {q.options.map((o, k) => (
@@ -328,17 +328,33 @@ function RoundShare({ r }: { r: RoundResult }) {
   );
 }
 
-export function RoundRatingCard({ rating, title }: { rating: RoundRating | null; title: string }) {
-  if (!rating || rating.players === 0) return null;
+/** Reyting: yig'iq holda bitta qator (nom va o'rningiz), bosilganda eng yaxshi 5 ta va o'zingiz ochiladi.
+ * Ekranni to'sib qo'ymaydi va o'yinchilar ko'paygani sari cho'zilib ketmaydi (egasi, 2026-12-14). */
+export function RatingBox({ title, rows, me, players, empty }: { title: string; rows: { key: string; rank: number; name: string; score: number; me: boolean }[]; me: { rank: number } | null; players: number; empty: string }) {
+  if (players === 0 || rows.length === 0) return null;
+  const top = rows.slice(0, 5);
+  const mine = rows.find((r) => r.me);
+  const extra = mine && !top.includes(mine) ? mine : null;
   return (
-    <section className="card iq-rating">
-      <h3><Trophy size={18} style={{ verticalAlign: -3 }} />  {title}</h3>
+    <details className="card rk-rating">
+      <summary>
+        <Trophy size={18} aria-hidden="true" />
+        <b>{title}</b>
+        {me && <span className="rk-rating-me">{L('Sizning o‘rningiz: {0} / {1}', [me.rank, players])}</span>}
+      </summary>
       <ol className="iq-rating-list">
-        {rating.top.map((row) => <li key={`${row.rank}-${row.nickname}`} className={row.me ? 'me' : ''}><span>{row.rank}</span><span>{row.nickname}</span><strong>{row.score}</strong></li>)}
+        {top.map((row) => <li key={row.key} className={row.me ? 'me' : ''}><span>{row.rank}</span><span>{row.name}</span><strong>{row.score}</strong></li>)}
+        {extra && <li key={extra.key} className="me gap"><span>{extra.rank}</span><span>{extra.name}</span><strong>{extra.score}</strong></li>}
       </ol>
-      <p className="evidence">{rating.me ? L('Sizning o‘rningiz: {0} / {1}', [rating.me.rank, rating.players]) : L('Reytingga kirish uchun o‘yinni hisob bilan yakunlang.')}</p>
-    </section>
+      {!me && <p className="evidence">{empty}</p>}
+    </details>
   );
+}
+
+export function RoundRatingCard({ rating, title }: { rating: RoundRating | null; title: string }) {
+  if (!rating) return null;
+  return <RatingBox title={title} players={rating.players} me={rating.me} empty={L('Reytingga kirish uchun o‘yinni hisob bilan yakunlang.')}
+    rows={rating.top.map((r) => ({ key: `${r.rank}-${r.nickname}`, rank: r.rank, name: r.nickname, score: r.score, me: r.me }))} />;
 }
 
 /** Davra natija kartasi: kubok rasmi, o'yin nomi, katta ball va qisqa izoh. */

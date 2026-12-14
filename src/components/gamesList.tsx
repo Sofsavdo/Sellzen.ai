@@ -2,16 +2,19 @@
 import { L } from '../i18n';
 import type { GameLook } from './gameLook';
 
-export interface GameEntry { href: string; look: GameLook; title: string; text: string }
+export interface GameEntry { href: string; look: GameLook; title: string; text: string; closed?: boolean }
 
 /** Hamma o'yinlar ingliz tilida (egasi, 2026-12-14). Har birining Davra'dagidek o'z rangi va rasmi bor (gameLook). */
-export const gamesList = (): GameEntry[] => [
+export const gamesList = (): GameEntry[] => allGames().filter((g) => !g.closed);
+
+const allGames = (): GameEntry[] => [
   { href: '#/games/blitz', look: 'blitz', title: L('Blits'), text: L('60 soniya: inglizcha so‘z va 4 variant') },
   { href: '#/games/iq', look: 'iq', title: L('IQ test'), text: L('25 ta mantiq topshirig‘i, sertifikat va reyting') },
   { href: '#/games/wordtop', look: 'wordtop', title: L('So‘z top'), text: L('Harflardan inglizcha so‘z yig‘ing') },
   { href: '#/games/daily', look: 'daily', title: L('Kunlik chaqiruv'), text: L('Har kuni hamma uchun bir xil 10 savol') },
   { href: '#/games/duel', look: 'duel', title: L('Duel'), text: L('Do‘stlar bilan bir xil savollarda, ro‘yxatsiz ham') },
-  { href: '#/challenge', look: 'challenge', title: L('Jim qolma! — Minora'), text: L('Inglizcha gapiring, minora o‘sadi') },
+  // «Jim qolma! — Minora» vaqtincha yopilgan (egasi, 2026-12-14): ro'yxatda ko'rinmaydi, kod va #/challenge sahifasi saqlanadi. Qaytarish: closed belgisini olib tashlang.
+  { href: '#/challenge', look: 'challenge', title: L('Jim qolma! — Minora'), text: L('Inglizcha gapiring, minora o‘sadi'), closed: true },
   { href: '#/games/rush', look: 'rush', title: L('So‘z poygasi'), text: L('60 soniya, 3 jon, kombo ball') },
   { href: '#/games/pairs', look: 'pairs', title: L('Juftlik'), text: L('So‘z va ma’noni juftlang') },
   { href: '#/games/spell', look: 'spell', title: L('Imlo sinovi'), text: L('Ma’noga qarab inglizcha so‘zni yozing') },

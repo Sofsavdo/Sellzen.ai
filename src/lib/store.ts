@@ -54,7 +54,8 @@ const tListeners = new Set<() => void>();
 let tid = 0;
 export function pushToast(text: string, kind: Toast['kind'] = 'xp'): void {
   const t: Toast = { id: ++tid, text, kind };
-  toasts = [...toasts, t].slice(-4);
+  // Bir xil turdagi xabar yangisi bilan almashadi, ekranda ko'pi bilan ikkitasi: xabarlar ustma-ust yig'ilib, ekranni to'smaydi
+  toasts = [...toasts.filter((x) => x.kind !== kind), t].slice(-2);
   tListeners.forEach((l) => l());
   setTimeout(() => {
     toasts = toasts.filter((x) => x.id !== t.id);
