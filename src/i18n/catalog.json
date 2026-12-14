@@ -120,6 +120,7 @@
 "(siz)",
 "(x − 2)(x − 3) = 0 → x = 2 yoki x = 3.",
 "(x − 3)(x + 3) = x² − 9; x² − 3² = x² − 9. Qolganlari boshqa ifodalar.",
+"(yana {0} ta nusxa bor, o'chirish mumkin)",
 "*Mock* testlar",
 "+ gap → – tag: isn’t it.",
 "+ gap, – tag",

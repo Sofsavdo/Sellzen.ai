@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { WebSocket, WebSocketServer } from 'ws';
 import { attachLive, ensureLiveTable, liveConfigFromEnv } from './live';
-import { agentConfigFromEnv, agentEngine, agentLanguage, AGENT_BREVITY, AGENT_MODEL, AGENT_NAME, TURN_GAP_MS, cleanAgentResponse, resolveAgent, signedUrl, agentIdStore, type AgentConfig } from './liveAgent';
+import { agentConfigFromEnv, agentEngine, idleSecFromEnv, DEFAULT_IDLE_SEC, agentLanguage, AGENT_BREVITY, AGENT_MODEL, AGENT_NAME, TURN_GAP_MS, cleanAgentResponse, resolveAgent, signedUrl, agentIdStore, type AgentConfig } from './liveAgent';
 
 // Sozlama: agent ID va kalit bo'lsa yoqiq; LIVE_ENGINE=gemini — eski yo'l; kalit ELEVENLABS_API_KEY'dan ham olinadi
 assert.equal(agentConfigFromEnv({}), null);
@@ -14,6 +14,9 @@ assert.equal(agentConfigFromEnv({ ELEVENLABS_AGENT_ID: 'agent_x', ELEVENLABS_API
 assert.equal(agentConfigFromEnv({ ELEVENLABS_AGENT_ID: 'agent_x', ELEVENLABS_API_KEY: 'sk', LIVE_ENGINE: 'gemini' }), null, 'LIVE_ENGINE=gemini — eski yo‘l');
 assert.equal(agentConfigFromEnv({ ELEVENLABS_AGENT_ID: 'agent_x', ELEVENLABS_API_KEY: 'sk', LIVE_AGENT_FALLBACK: '0' })!.fallback, false);
 assert.equal(agentConfigFromEnv({ ELEVENLABS_API_KEY: 'sk', LIVE_ENGINE: 'elevenlabs' })!.agentId, '', 'ID’siz ham yoqiladi — agent o‘zi topiladi/yaratiladi');
+// Jimlikda suhbatni tugatish: standart 45 s, 0 — o'chiq, chegaralar 15–600 s
+assert.equal(ec.idleSec, DEFAULT_IDLE_SEC); assert.equal(DEFAULT_IDLE_SEC, 45);
+assert.equal(idleSecFromEnv('0'), 0); assert.equal(idleSecFromEnv('5'), 15); assert.equal(idleSecFromEnv('9999'), 600); assert.equal(idleSecFromEnv('90'), 90); assert.equal(idleSecFromEnv('abc'), 45);
 assert.equal(cleanAgentResponse('<Dilzoda>Salom, qalaysiz?</Dilzoda>'), 'Salom, qalaysiz?');
 assert.equal(cleanAgentResponse('<speaker_id_0>Hello!</speaker_id_0>'), 'Hello!');
 assert.equal(agentLanguage('ru'), 'ru'); assert.equal(agentLanguage('tg'), 'tg'); assert.equal(agentLanguage('en'), 'uz', 'ingliz interfeysi — o‘zbekcha (standart)');
@@ -250,6 +253,33 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const broke: AgentConfig = { ...agent, agentId: 'agent_test', resolved: null, fetchImpl: (async (i: RequestInfo | URL, o?: RequestInit) => (String(i).includes('/v1/convai/agents/') ? new Response('{"detail":"quota"}', { status: 402 }) : fetch(i, o))) as typeof fetch };
   await assert.rejects(resolveAgent(broke, quiet), /HTTP 402/); assert.equal(created.length, 2);
   await assert.rejects(resolveAgent(broke, quiet), /HTTP 402/, '60 s ichida qayta so‘ramaydi');
+}
+
+// 6) O'quvchi jim qoldi (ilova ochiq, tugma bosilmaydi): agent ulanishi yopiladi, faqat faol vaqt yoziladi; tugma bosib turilganda yopilmaydi
+{
+  agent.idleSec = 0.4;
+  const before = ended.length;
+  const ws = open('lang=uz&ptt=1');
+  let limit = null as Record<string, unknown> | null; let readyAt = 0, turns = 0, closedEarly = false;
+  const closedP = new Promise<number>((r) => ws.on('close', () => r(Date.now())));
+  ws.on('message', (d, bin) => {
+    if (bin) return;
+    const m = JSON.parse(d.toString());
+    if (m.type === 'ready') readyAt = Date.now();
+    if (m.type === 'limit') limit = m;
+    if (m.type === 'turn' && ++turns === 1) { // salomdan keyin o'quvchi tugmani bosib, uzoq o'ylaydi
+      ws.send(JSON.stringify({ type: 'activity', on: true }));
+      setTimeout(() => { closedEarly = ws.readyState !== WebSocket.OPEN; ws.send(JSON.stringify({ type: 'activity', on: false, discard: true })); }, 700);
+    }
+  });
+  const closedAt = await closedP; await wait(30);
+  assert.equal(closedEarly, false, 'tugma bosib turilganda suhbat yopilmaydi');
+  assert.ok(limit, 'mijozga sabab yuborildi');
+  assert.equal(limit!.kind, 'session'); assert.equal(limit!.resume, false, 'jimlikdan keyin avtomatik qayta ulanmaydi');
+  assert.ok(closedAt - readyAt < 3000, 'jimlikda tez yopildi (10 daqiqa kutilmaydi)');
+  assert.equal(ended.length, before + 1); assert.ok(ended[ended.length - 1]!.secs < 3, 'faqat faol vaqt yozildi');
+  assert.ok(logs.some((l) => l.includes('(idle)')), 'jurnalda sabab: idle');
+  agent.idleSec = undefined;
 }
 
 assert.ok(TURN_GAP_MS >= 500 && TURN_GAP_MS <= 1500);
