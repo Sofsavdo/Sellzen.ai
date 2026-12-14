@@ -30,6 +30,8 @@ export interface AgentConfig {
   readyTimeoutMs: number;
   /** false — agent ishlamasa Gemini'ga o'tilmaydi (xato ko'rsatiladi) */
   fallback: boolean;
+  /** o'quvchi ham, ustoz ham shuncha soniya jim qolsa — suhbat tugatiladi (agent daqiqasi behuda yonmasin). 0 — o'chiq; standart 45 */
+  idleSec?: number;
   fetchImpl?: typeof fetch;
   /** shu kalit uchun topilgan/yaratilgan agent ID (ichki kesh) */
   resolved?: Promise<string> | null;
@@ -49,6 +51,16 @@ export function agentIdStore(db: DatabaseSync, key: string): NonNullable<AgentCo
   };
 }
 
+/** LIVE_AGENT_IDLE_SEC: 0 — o'chiq, aks holda 15–600 s oralig'ida; berilmasa 45 s. */
+export function idleSecFromEnv(raw: string | undefined): number {
+  const v = (raw ?? '').trim();
+  if (v === '') return DEFAULT_IDLE_SEC;
+  const n = Number(v);
+  if (!Number.isFinite(n)) return DEFAULT_IDLE_SEC;
+  return n <= 0 ? 0 : Math.min(600, Math.max(15, n));
+}
+export const DEFAULT_IDLE_SEC = 45;
+
 /** Kalit va (ELEVENLABS_AGENT_ID yoki LIVE_ENGINE=elevenlabs) bo'lsa — yoqiq; LIVE_ENGINE=gemini o'chiradi. */
 export function agentConfigFromEnv(env: NodeJS.ProcessEnv = process.env): AgentConfig | null {
   const engine = (env.LIVE_ENGINE ?? '').trim().toLowerCase();
@@ -64,6 +76,7 @@ export function agentConfigFromEnv(env: NodeJS.ProcessEnv = process.env): AgentC
     baseUrl: (env.ELEVENLABS_BASE_URL ?? '').trim() || 'https://api.elevenlabs.io',
     readyTimeoutMs: Math.min(20_000, Math.max(2000, Number(env.LIVE_AGENT_READY_MS ?? 8000) || 8000)),
     fallback: (env.LIVE_AGENT_FALLBACK ?? '1').trim() !== '0',
+    idleSec: idleSecFromEnv(env.LIVE_AGENT_IDLE_SEC),
   };
 }
 
@@ -302,7 +315,7 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
   const pending: Buffer[] = []; // tayyor bo'lguncha kelgan ovoz (qo'lsiz rejim)
 
   let upstream: WebSocket | null = null, ready = false, closed = false, handedOver = false;
-  let readyTimer: NodeJS.Timeout | null = null, pump: NodeJS.Timeout | null = null, actTimer: NodeJS.Timeout | null = null, holdTimer: NodeJS.Timeout | null = null, activityPing: NodeJS.Timeout | null = null, turnTimer: NodeJS.Timeout | null = null;
+  let readyTimer: NodeJS.Timeout | null = null, pump: NodeJS.Timeout | null = null, actTimer: NodeJS.Timeout | null = null, holdTimer: NodeJS.Timeout | null = null, activityPing: NodeJS.Timeout | null = null, turnTimer: NodeJS.Timeout | null = null, idleTimer: NodeJS.Timeout | null = null;
   let inAct = false, actMsgs = 0, wrapSent = false, navSent = false, learnerBuf = '';
   // Ustoz javobi: agentning event_id raqamlari. dropUpTo — shu raqamgacha bo'lgan ovoz tashlanadi (o'quvchi to'xtatdi / noto'g'ri til)
   let speaking = false, lastAudioId = -1, dropUpTo = -1, emo: LiveEmotion = 'neutral', wrongCount = 0;
@@ -313,9 +326,9 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
   const up = (o: Record<string, unknown>) => { if (upstream?.readyState === WebSocket.OPEN) upstream.send(JSON.stringify(o)); };
   const say = (text: string) => up({ type: 'user_message', text });
   const clearTimers = () => {
-    for (const t of [readyTimer, pump, actTimer, holdTimer, activityPing, turnTimer, wrapTimer, capWait]) if (t) clearTimeout(t);
+    for (const t of [readyTimer, pump, actTimer, holdTimer, activityPing, turnTimer, idleTimer, wrapTimer, capWait]) if (t) clearTimeout(t);
     clearTimeout(cap);
-    readyTimer = pump = actTimer = holdTimer = activityPing = turnTimer = null;
+    readyTimer = pump = actTimer = holdTimer = activityPing = turnTimer = idleTimer = null;
   };
   const finish = (why: string) => {
     if (closed) return;
@@ -352,6 +365,23 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
   const wrapLead = d.cfg.wrapLeadSec ?? 25;
   const wrapTimer = capKind === 'quota' && allowance > wrapLead + 1 ? setTimeout(() => { if (ready && !closed) { wrapSent = true; say(`(System: the call ends in about ${wrapLead} seconds. Finish your current thought, give ONE short useful tip and say a warm goodbye — do not start a new topic.)`); } }, (allowance - wrapLead) * 1000) : null;
   wrapTimer?.unref?.();
+
+  // Jimlik: o'quvchi tugmani bosmasa/gapirmasa va ustoz ham gapirmasa — agent ulanishi (daqiqasi hisoblanadi) yopiladi.
+  // Ilova ochiq qolib, o'quvchi chiqib ketganda suhbat 10 daqiqagacha jimlik bilan davom etib, pul va o'quvchi daqiqasi ketardi.
+  const idleMs = Math.max(0, (cfg.idleSec ?? DEFAULT_IDLE_SEC) * 1000);
+  const onIdle = () => {
+    idleTimer = null;
+    if (closed || !ready) return;
+    if (inAct || speaking) { touch(); return; }
+    send({ type: 'limit', kind: 'session', resume: false, message: tr(lang, 'Suhbat vaqti tugadi — yangi suhbatni boshlashingiz mumkin.') });
+    finish('idle');
+  };
+  /** O'quvchi yoki ustoz faol: jimlik hisobi qaytadan boshlanadi. */
+  const touch = () => {
+    if (!idleMs || closed) return;
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(onIdle, idleMs); idleTimer.unref?.();
+  };
 
   const maybeNavigate = (text: string) => {
     if (navSent) return;
@@ -406,6 +436,7 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
           ready = true; if (readyTimer) { clearTimeout(readyTimer); readyTimer = null; }
           conversationId = String(m.conversation_initiation_metadata_event?.conversation_id ?? '').slice(0, 60);
           send({ type: 'ready', capSec: Math.floor(allowance), ptt, asr: true });
+          touch();
           for (const b of pending.splice(0)) up({ user_audio_chunk: b.toString('base64') });
           // Bosib-gapirish: tugma qo'yilgan paytda agentga jimlik oqadi — navbat tugashi tez aniqlanadi va ulanish faol qoladi
           if (ptt) { pump = setInterval(() => { if (!inAct) up({ user_audio_chunk: SILENCE_B64 }); }, 100); pump.unref?.(); }
@@ -423,7 +454,7 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
           if (id <= dropUpTo || !ev.audio_base_64) return;
           lastAudioId = Math.max(lastAudioId, id);
           if (releasedAt) { st.waits.push(Date.now() - releasedAt); releasedAt = 0; }
-          speaking = true;
+          speaking = true; touch();
           const pcm = Buffer.from(String(ev.audio_base_64), 'base64');
           st.audioSec += pcm.length / 2 / 24000;
           const now = Date.now(); if (!playEnd) playEnd = now + 200; else if (now > playEnd) { st.srvGaps++; playEnd = now + 200; } playEnd += (pcm.length / 2 / 24000) * 1000;
@@ -464,7 +495,7 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
         case 'user_transcript': {
           const text = String(m.user_transcription_event?.user_transcript ?? '').trim();
           if (!text) { if (ptt) send({ type: 'noVoice' }); return; }
-          send({ type: 'in', text }); addText('learner', text);
+          send({ type: 'in', text }); addText('learner', text); touch();
           learnerBuf = `${learnerBuf} ${text}`.slice(-300); maybeNavigate(learnerBuf);
           return;
         }
@@ -487,7 +518,7 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
   // Bosib-gapirish: "bosildi" — ovoz agentga oqadi (oqimli tanish), ustoz gapirayotgan bo'lsa — to'xtatiladi; "qo'yib yuborildi" — jimlik, agent darhol javob beradi.
   const setActivity = (on: boolean, discard = false, barge = false) => {
     if (!ptt || !ready || on === inAct || ++actMsgs > 400) return;
-    inAct = on;
+    inAct = on; touch();
     if (actTimer) { clearTimeout(actTimer); actTimer = null; }
     if (activityPing) { clearInterval(activityPing); activityPing = null; }
     if (on) {
