@@ -76,31 +76,140 @@ export async function renderStory(o: StoryOpts): Promise<Blob | null> {
   return new Promise((r) => c.toBlob((b) => r(b), 'image/png'));
 }
 
-export interface ResultCardOpts { eyebrow: string; big: string; title: string; sub?: string; cta: string; link: string }
+export interface ResultCardOpts { eyebrow: string; big: string; title: string; sub?: string; cta: string; link: string; play?: string }
+
+/** "Mendan o'ta olasanmi?" ni ikki qatorga, kengliklari teng bo'ladigan joydan bo'ladi. */
+export function splitTwo(text: string, width: (s: string) => number): [string, string] {
+  const w = text.trim().split(/\s+/);
+  if (w.length < 2) return [text.trim(), ''];
+  let best: [string, string] = [w[0], w.slice(1).join(' ')], score = Infinity;
+  for (let i = 1; i < w.length; i++) {
+    const a = w.slice(0, i).join(' '), b = w.slice(i).join(' ');
+    const m = Math.max(width(a), width(b));
+    if (m < score) { score = m; best = [a, b]; }
+  }
+  return best;
+}
+
+const loadImg = (src: string) => new Promise<HTMLImageElement | null>((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+const SHOT = '/brand/shot-home.jpg';
 
 /**
- * O'yin natija kartasi (kvadrat 1080×1080): natija oynasida ko'rinadi va Telegram'da rasm bo'lib ketadi.
+ * O'yin natija kartasi (kvadrat 1080×1080), Sellzen reklama uslubida: to'q ko'k-binafsha fon, neon yoylar,
+ * logotip, ilova ekrani bilan telefon, katta natija va "Mendan o'ta olasanmi?" chaqirig'i.
+ * Dizayn manbasi: Figma "Sellzen — natija kartasi" (o'lchamlar va ranglar o'sha yerdan).
  * Telegram xabari uchun JPEG kerak (savePreparedInlineMessage faqat JPEG qabul qiladi), ekranga PNG.
  */
 export async function renderResultCard(o: ResultCardOpts, type: 'image/png' | 'image/jpeg' = 'image/png'): Promise<Blob | null> {
-  const S = 1080;
+  const S = 1080, L = 72, MAXW = 540;
   const c = document.createElement('canvas'); c.width = S; c.height = S;
   const g = c.getContext('2d'); if (!g) return null;
-  const bg = g.createLinearGradient(0, 0, S, S); bg.addColorStop(0, '#0B1F3A'); bg.addColorStop(1, '#123f4a');
+  const OUT = 'Outfit Variable, Outfit, system-ui, sans-serif', INT = 'Inter Variable, Inter, system-ui, sans-serif';
+  try { await Promise.all([document.fonts.load(`900 100px ${OUT}`), document.fonts.load(`800 100px ${OUT}`), document.fonts.load(`700 40px ${INT}`), document.fonts.load(`600 30px ${INT}`)]); } catch { /* shrift yo'q bo'lsa tizim shrifti */ }
+  const shot = await loadImg(SHOT);
+
+  // Fon: diagonal gradient + rangli nurlar
+  const bg = g.createLinearGradient(0, 0, S, S);
+  bg.addColorStop(0, '#160F5C'); bg.addColorStop(0.55, '#2A22B5'); bg.addColorStop(1, '#0A0B33');
   g.fillStyle = bg; g.fillRect(0, 0, S, S);
-  const glow = g.createRadialGradient(S * 0.82, S * 0.12, 20, S * 0.82, S * 0.12, S * 0.8); glow.addColorStop(0, 'rgba(45,212,191,.35)'); glow.addColorStop(1, 'rgba(45,212,191,0)');
-  g.fillStyle = glow; g.fillRect(0, 0, S, S);
-  g.textAlign = 'center';
-  const fit = (text: string, font: (px: number) => string, px: number, max: number) => { let p = px; g.font = font(p); while (p > 24 && g.measureText(text).width > max) { p -= 4; g.font = font(p); } };
-  g.fillStyle = '#5eead4'; g.font = '700 40px Outfit Variable, system-ui, sans-serif'; g.fillText(BRAND.name.toUpperCase(), S / 2, 110);
-  g.fillStyle = '#cbd5e1'; fit(o.eyebrow, (p) => `600 ${p}px Inter Variable, system-ui, sans-serif`, 46, S - 140); g.fillText(o.eyebrow, S / 2, 230);
-  g.fillStyle = '#ffffff'; fit(o.big, (p) => `800 ${p}px Outfit Variable, system-ui, sans-serif`, 280, S - 160); g.fillText(o.big, S / 2, 500);
-  g.fillStyle = '#ffffff'; fit(o.title, (p) => `700 ${p}px Inter Variable, system-ui, sans-serif`, 60, S - 140); g.fillText(o.title, S / 2, 610);
-  if (o.sub) { g.fillStyle = '#fbbf24'; fit(o.sub, (p) => `700 ${p}px Inter Variable, system-ui, sans-serif`, 46, S - 140); g.fillText(o.sub, S / 2, 690); }
-  g.fillStyle = '#ffffff'; fit(o.cta, (p) => `700 ${p}px Inter Variable, system-ui, sans-serif`, 58, S - 140); g.fillText(o.cta, S / 2, 830);
-  g.fillStyle = '#2dd4bf'; g.beginPath(); g.roundRect(S / 2 - 260, 890, 520, 100, 50); g.fill();
-  g.fillStyle = '#0B1F3A'; g.font = '800 46px Outfit Variable, system-ui, sans-serif'; g.fillText(o.link, S / 2, 957);
-  return new Promise((r) => c.toBlob((b) => r(b), type, 0.88));
+  const glow = (x: number, y: number, r: number, color: string, a: number) => {
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, color.replace('A', String(a))); gr.addColorStop(1, color.replace('A', '0'));
+    g.fillStyle = gr; g.fillRect(0, 0, S, S);
+  };
+  glow(900, 120, 560, 'rgba(139,92,246,A)', 0.55);
+  glow(50, 870, 520, 'rgba(59,130,246,A)', 0.5);
+  glow(970, 970, 380, 'rgba(236,72,153,A)', 0.35);
+  glow(280, 400, 330, 'rgba(250,204,21,A)', 0.14);
+
+  // Neon yoylar
+  const arc = (cx: number, cy: number, rx: number, ry: number, rot: number, c1: string, c2: string, w: number) => {
+    const gr = g.createLinearGradient(cx - rx, cy, cx + rx, cy);
+    gr.addColorStop(0, c1 + '00'); gr.addColorStop(0.5, c1); gr.addColorStop(1, c2);
+    g.save(); g.strokeStyle = gr; g.lineWidth = w; g.lineCap = 'round'; g.shadowColor = c1; g.shadowBlur = 22;
+    g.beginPath(); g.ellipse(cx, cy, rx, ry, rot, 3.4, 6.0); g.stroke(); g.restore();
+  };
+  arc(830, 450, 450, 150, -0.31, '#22D3EE', '#A78BFA', 4);
+  arc(710, 830, 410, 130, 0.21, '#F472B6', '#60A5FA', 3);
+
+  // Uchqunlar (4 qirrali yulduzcha)
+  const spark = (x: number, y: number, s: number, color: string) => {
+    g.save(); g.translate(x, y); g.fillStyle = color; g.shadowColor = color; g.shadowBlur = 16; g.beginPath();
+    for (let i = 0; i < 8; i++) { const r = i % 2 ? s * 0.14 : s / 2, a = (i * Math.PI) / 4 - Math.PI / 2; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    g.closePath(); g.fill(); g.restore();
+  };
+  spark(617, 167, 34, '#FDE68A'); spark(991, 271, 22, '#FFFFFF'); spark(573, 653, 26, '#A5F3FC'); spark(1025, 615, 30, '#FDE68A'); spark(479, 99, 18, '#FFFFFF');
+
+  // Telefon: ilovaning haqiqiy ekrani
+  g.save(); g.translate(842, 700); g.rotate(-9 * Math.PI / 180);
+  g.shadowColor = 'rgba(139,92,246,.55)'; g.shadowBlur = 70;
+  const pw = 380, ph = 790, px = -pw / 2, py = -ph / 2;
+  const body = g.createLinearGradient(0, py, 0, py + ph); body.addColorStop(0, '#2B2D42'); body.addColorStop(1, '#0B0C17');
+  g.fillStyle = body; g.beginPath(); g.roundRect(px, py, pw, ph, 60); g.fill();
+  g.shadowBlur = 0; g.strokeStyle = 'rgba(107,111,154,.7)'; g.lineWidth = 3; g.stroke();
+  g.beginPath(); g.roundRect(px + 14, py + 14, pw - 28, ph - 28, 48); g.save(); g.clip();
+  g.fillStyle = '#F4F3FF'; g.fillRect(px + 14, py + 14, pw - 28, ph - 28);
+  if (shot) {
+    // yuqorida kamera uchun joy qoldiriladi (holat paneli)
+    const top = 44, sw = pw - 28, sh = ph - 28 - top, k = Math.max(sw / shot.width, sh / shot.height);
+    const dw = shot.width * k, dh = shot.height * k;
+    g.drawImage(shot, px + 14 + (sw - dw) / 2, py + 14 + top, dw, dh);
+  }
+  g.restore();
+  g.fillStyle = '#0B0C17'; g.beginPath(); g.roundRect(-48, py + 24, 96, 26, 13); g.fill();
+  g.restore();
+
+  // Logotip plitkasi + SELLZEN
+  g.save(); g.shadowColor = 'rgba(11,10,46,.45)'; g.shadowBlur = 36; g.shadowOffsetY = 16;
+  g.fillStyle = '#FFFFFF'; g.beginPath(); g.roundRect(L, 64, 104, 104, 28); g.fill(); g.restore();
+  g.save(); g.translate(L + 16, 80); g.scale(0.72, 0.72);
+  const mg = g.createLinearGradient(0, 0, 100, 100); mg.addColorStop(0, '#3B3FE0'); mg.addColorStop(0.5, '#6D5BFF'); mg.addColorStop(1, '#1E1B8F');
+  g.strokeStyle = mg; g.lineWidth = 14; g.lineJoin = 'round';
+  g.stroke(new Path2D('M86 38V30.5L50 9.5L14 30.5V46.5L86 53.5V69.5L50 90.5L14 69.5V62')); g.restore();
+  g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+  g.fillStyle = '#FFFFFF'; g.font = `800 50px ${OUT}`; g.fillText(BRAND.name.toUpperCase(), 200, 135);
+
+  const fit = (text: string, font: (px: number) => string, px: number, max: number, min = 22) => { let p = px; g.font = font(p); while (p > min && g.measureText(text).width > max) { p -= 2; g.font = font(p); } return p; };
+
+  // Eyebrow: shisha tabletka
+  fit(o.eyebrow, (p) => `600 ${p}px ${INT}`, 32, MAXW - 52);
+  const ew = g.measureText(o.eyebrow).width + 52;
+  g.fillStyle = 'rgba(255,255,255,.12)'; g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = 2;
+  g.beginPath(); g.roundRect(L, 216, ew, 62, 31); g.fill(); g.stroke();
+  g.fillStyle = '#E0E7FF'; g.fillText(o.eyebrow, L + 26, 258);
+
+  // Katta natija
+  fit(o.big, (p) => `900 ${p}px ${OUT}`, 230, MAXW, 80);
+  const bigG = g.createLinearGradient(0, 300, 0, 490); bigG.addColorStop(0, '#FFFFFF'); bigG.addColorStop(1, '#FDE68A');
+  g.save(); g.shadowColor = 'rgba(250,204,21,.35)'; g.shadowBlur = 40; g.fillStyle = bigG; g.fillText(o.big, L - 8, 488); g.restore();
+
+  // Sarlavha va sariq chip
+  g.fillStyle = '#FFFFFF'; fit(o.title, (p) => `700 ${p}px ${INT}`, 46, MAXW); g.fillText(o.title, L, 576);
+  if (o.sub) {
+    fit(o.sub, (p) => `700 ${p}px ${INT}`, 32, MAXW - 44);
+    const sw = g.measureText(o.sub).width + 44;
+    g.fillStyle = '#FACC15'; g.beginPath(); g.roundRect(L, 604, sw, 58, 14); g.fill();
+    g.fillStyle = '#1E1B4B'; g.fillText(o.sub, L + 22, 645);
+  }
+
+  // Chaqiriq: ikki qator, ikkinchisi sariq
+  g.font = `800 92px ${OUT}`;
+  const [l1, l2] = splitTwo(o.cta, (s) => g.measureText(s).width);
+  const cp = Math.min(fit(l1, (p) => `800 ${p}px ${OUT}`, 92, MAXW, 50), fit(l2 || l1, (p) => `800 ${p}px ${OUT}`, 92, MAXW, 50));
+  g.font = `800 ${cp}px ${OUT}`;
+  g.fillStyle = '#FFFFFF'; g.fillText(l1, L - 4, 790);
+  if (l2) { g.fillStyle = '#FACC15'; g.fillText(l2, L - 4, 790 + cp + 2); }
+
+  // CTA: oq tabletka, yashil nuqta, "Bepul o'yna — sellzen.uz"
+  const cta = o.play ? `${o.play} — ${o.link}` : o.link;
+  fit(cta, (p) => `700 ${p}px ${INT}`, 38, 560 - 160 + 40);
+  const cw = Math.max(420, Math.min(600, g.measureText(cta).width + 140));
+  g.save(); g.shadowColor = 'rgba(11,10,46,.5)'; g.shadowBlur = 40; g.shadowOffsetY = 18;
+  g.fillStyle = '#FFFFFF'; g.beginPath(); g.roundRect(L, 916, cw, 104, 52); g.fill(); g.restore();
+  g.save(); g.shadowColor = 'rgba(34,197,94,.6)'; g.shadowBlur = 12; g.fillStyle = '#22C55E'; g.beginPath(); g.arc(L + 53, 968, 15, 0, Math.PI * 2); g.fill(); g.restore();
+  g.fillStyle = '#1E1B4B'; g.fillText(cta, L + 88, 982);
+
+  return new Promise((r) => c.toBlob((b) => r(b), type, 0.9));
 }
 
 /** Ulashish (mobil) yoki yuklab olish. */

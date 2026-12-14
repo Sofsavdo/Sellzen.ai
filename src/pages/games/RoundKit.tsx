@@ -348,7 +348,7 @@ function RoundShare({ r }: { r: RoundResult }) {
   const guest = useGuestName('round', r.id);
   const link = resultLink(`${gamePath(r.game)}?c=${r.id}`, ref);
   const sub = r.level !== 'all' ? L('Ingliz tili · {0}', [r.level]) : L('Ingliz tili');
-  const card = { eyebrow: guest.name ? L('{0}ning natijasi: {1}', [guest.name, gameTitle(r.game)]) : L('Mening natijam: {0}', [gameTitle(r.game)]), big: String(r.score), title: L('{0} ta to‘g‘ri javob', [r.correct]), sub, cta: L('Mendan o‘ta olasanmi?'), link: 'sellzen.uz' };
+  const card = { eyebrow: guest.name ? L('{0}ning natijasi: {1}', [guest.name, gameTitle(r.game)]) : L('Mening natijam: {0}', [gameTitle(r.game)]), big: String(r.score), title: L('{0} ta to‘g‘ri javob', [r.correct]), sub, cta: L('Mendan o‘ta olasanmi?'), link: 'sellzen.uz', play: L('Bepul o‘yna') };
   return <ResultShare card={card} link={link} text={shareText(r.game, r.score)} file={`sellzen-${r.game}-${r.score}`} before={guest.ensure}>{guest.field}</ResultShare>;
 }
 

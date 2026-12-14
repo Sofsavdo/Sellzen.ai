@@ -153,7 +153,7 @@ function Rating({ rating }: { rating: IqRating | null }) {
 function Share({ r, guest }: { r: IqResult; guest: ReturnType<typeof useGuestName> }) {
   const [ref, setRef] = useState<string | null>(null);
   useEffect(() => { void myRefCode().then(setRef); }, []);
-  const card = { eyebrow: guest.name ? L('{0}ning IQ natijasi', [guest.name]) : L('Mening IQ natijam'), big: String(r.iq), title: bandTitle(r.band), sub: L('odamlarning {0}% idan yuqori', [r.percentile]), cta: L('Mendan o‘ta olasanmi?'), link: 'sellzen.uz' };
+  const card = { eyebrow: guest.name ? L('{0}ning IQ natijasi', [guest.name]) : L('Mening IQ natijam'), big: String(r.iq), title: bandTitle(r.band), sub: L('odamlarning {0}% idan yuqori', [r.percentile]), cta: L('Mendan o‘ta olasanmi?'), link: 'sellzen.uz', play: L('Bepul o‘yna') };
   return <ResultShare card={card} link={resultLink(`/games/iq?c=${r.id}`, ref)} text={L('Mening IQ natijam: {0}. Mendan o‘ta olasanmi?', [r.iq])} file={`sellzen-iq-${r.iq}`} before={guest.ensure}>{guest.field}</ResultShare>;
 }
 
