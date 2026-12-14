@@ -3,6 +3,7 @@ import { clearFinishedAttempts } from './examAttempt';
 import { getRef, touchFields } from './referral';
 import { onLogin, pushProgress, stageClear } from './cloud';
 import { L } from '../i18n';
+import type { IqItem } from './iqTypes';
 
 const KEY = 'bandly.account.v1';
 export interface Account { token: string; nickname: string; tg?: boolean; /** Telegram profil rasmi (bo'lmasa — bosh harf) */ photo?: string | null }
@@ -182,3 +183,21 @@ export function myRefCode(): Promise<string | null> {
   return refCode;
 }
 
+
+// ---------------- IQ test (Davra'dan) ----------------
+export interface IqChallenger { nickname: string; iq: number }
+export interface IqRatingRow { rank: number; nickname: string; iq: number; me: boolean }
+export interface IqRating { top: IqRatingRow[]; me: { rank: number; iq: number } | null; players: number }
+export interface IqResult {
+  id: string; iq: number; low: number; high: number; percentile: number; correct: number; answered: number; total: number;
+  bySkill: Record<'reasoning' | 'quantitative' | 'spatial', { correct: number; total: number }>;
+  counted: boolean; flags: string[]; band: 0 | 1 | 2 | 3 | 4; xp: number;
+  versus: (IqChallenger & { won: boolean | null }) | null; rating: IqRating;
+}
+/** Mehmon ham boshlay oladi (o'yinlar ro'yxatdan o'tishsiz); name — mehmonning sertifikatdagi ismi (ixtiyoriy). */
+export const startIq = (challenge?: string | null, name?: string): Promise<{ id: string; items: IqItem[]; challenger: IqChallenger | null }> =>
+  call('/api/iq/start', json({ token: getAccount()?.token ?? '', challenge: challenge ?? null, name: name ?? null }));
+export const submitIq = (id: string, answers: (number | null)[], times: number[]): Promise<IqResult> =>
+  call('/api/iq/submit', json({ token: getAccount()?.token ?? '', id, answers, times }));
+export const fetchIqRating = (): Promise<IqRating> => call('/api/iq/rating', { headers: { 'x-token': getAccount()?.token ?? '' } });
+export const fetchIqChallenge = (id: string): Promise<IqChallenger & { title: number }> => call(`/api/iq/challenge/${encodeURIComponent(id)}`);

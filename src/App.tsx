@@ -1,4 +1,4 @@
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, X } from 'lucide-react';
 import { Suspense, lazy, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { Gate } from './components/Gate';
 import { useHash } from './components/hooks';
@@ -41,6 +41,8 @@ import Writing from './pages/Writing';
 import Speaking from './pages/Speaking';
 import Tools from './pages/Tools';
 import GamesHub from './pages/games/GamesHub';
+import IqTest from './pages/games/IqTest';
+import { GAME_ROUTE, markGamesBack } from './components/gamesList';
 import WordRush from './pages/games/WordRush';
 import Pairs from './pages/games/Pairs';
 import Spell from './pages/games/Spell';
@@ -113,6 +115,7 @@ const routes: Record<string, () => ReactNode> = {
   '#/games/rush': () => <WordRush />,
   '#/games/pairs': () => <Pairs />,
   '#/games/spell': () => <Spell />,
+  '#/games/iq': () => <IqTest />,
   '#/tools': () => <Tools />,
   '#/pricing': () => <Pricing />,
   '#/support': () => <Support />,
@@ -147,7 +150,7 @@ function testRoute(hash: string): ReactNode | null {
 
 /** Ommaviy sertifikat tekshirish: /certificate/<ID> (QR-kod) — hash yo'llaridan oldin, hisobsiz. */
 /** Bo'lim ichidagi ro'yxat sahifalari: tepada «orqaga» havolasi (yuqori menyu o'rniga) */
-const INNER = /^#\/(learn|ielts|cefr|sat|grammar|games|practice|mistakes|shadow|homework|results|tools|mocks|mocks\/cefr|mocks\/sat|mocks\/full-cefr|mocks\/full-sat|mocks\/cefr\/(writing|speaking)|certificates)$/; // «Obuna» (pricing) — orqaga «Profil» havolasisiz: unga sarlavhadagi tugmadan ham kiriladi
+const INNER = /^#\/(learn|ielts|cefr|sat|grammar|practice|mistakes|shadow|homework|results|tools|mocks|mocks\/cefr|mocks\/sat|mocks\/full-cefr|mocks\/full-sat|mocks\/cefr\/(writing|speaking)|certificates)$/; // «Obuna» (pricing) — orqaga «Profil» havolasisiz: unga sarlavhadagi tugmadan ham kiriladi
 
 export default function App() {
   const certId = typeof location !== 'undefined' ? location.pathname.match(/^\/certificate\/([A-Za-z0-9-]{6,40})\/?$/)?.[1] : undefined;
@@ -198,7 +201,7 @@ function MainApp() {
   return (
     <>
       {!shadowId && <Header hash={hash} />}
-      <main className={`container${fit ? ' fit' : ''}`}>{hash !== '#/welcome' && (section || /^#\/(skills|groups)/.test(hash)) && <h1 className="sr-only">{section ? t(section.label) : L('Sellzen')}</h1>}{!wall && where && where.section.children.length > 1 && !lessonId && !tr && !bossUnit && !duelCode && !shadowId && <SubNav items={where.section.children} hash={hash} active={where.section.children.some((c) => c.href === where.page.href) ? where.page.href : where.section.item.href} />}{!wall && where && where.section.children.length <= 1 && hash !== where.section.item.href && INNER.test(hash) && <a className="back-link" href={where.section.item.href}><ArrowLeft size={15} />  {t(where.section.item.label)}</a>}<Suspense fallback={<Loading />}>{page}</Suspense></main>
+      <main className={`container${fit ? ' fit' : ''}`}>{hash !== '#/welcome' && (section || /^#\/(skills|groups)/.test(hash)) && <h1 className="sr-only">{section ? t(section.label) : L('Sellzen')}</h1>}{!wall && where && where.section.children.length > 1 && !lessonId && !tr && !bossUnit && !duelCode && !shadowId && <SubNav items={where.section.children} hash={hash} active={where.section.children.some((c) => c.href === where.page.href) ? where.page.href : where.section.item.href} />}{!wall && where && where.section.children.length <= 1 && hash !== where.section.item.href && INNER.test(hash) && <a className="back-link" href={where.section.item.href}><ArrowLeft size={15} />  {t(where.section.item.label)}</a>}{!wall && GAME_ROUTE.test(hash) && <a className="back-link game-exit" href="#/" onClick={markGamesBack}><X size={15} />  {L('O‘yinlardan chiqish')}</a>}<Suspense fallback={<Loading />}>{page}</Suspense></main>
       {!fit && <Footer />}
       <PlanRunBar hash={hash} />
       <TabBar hash={hash} />

@@ -22,6 +22,7 @@ import { FREE_INFO, PLANS_ON_SALE, type PlanId } from '../config';
 import { planRows } from '../lib/planRows';
 import { fmtSum } from '../lib/pay';
 import { QuickLinks } from '../components/QuickLinks';
+import { GamesBlock } from '../components/GamesBlock';
 import { track } from '../lib/track';
 
 /** Ro'yxatdan o'tish → shaxsiy reja (maqsad) → daraja testi: mehmon uchun yagona yo'l. */
@@ -172,6 +173,8 @@ export default function Home({ preview = false }: { preview?: boolean }) {
       </div>}
 
       {lvl && <PlanCard />}
+      {/* O'yinlar bloki — bugungi rejadan pastda, menyuda emas (egasi, 2026-12-14) */}
+      {lvl && <GamesBlock />}
       <ExamHero />
 
       {/* Bitta ixcham kartochka: davom ettirish + asosiy ko'rsatkichlar + bugungi maqsad (avval 4 ta katta blok edi) */}
@@ -194,6 +197,7 @@ export default function Home({ preview = false }: { preview?: boolean }) {
       <QuickLinks />
       {!acc && <p className="notice"><Rich text={L('Progress hozir faqat shu qurilmada. [Hisob oching](#/profile) — boshqa qurilmada ham ochiladi.')} /></p>}
       {!lvl && <PlanCard />}
+      {!lvl && <GamesBlock />}
     </div>
   );
 }
