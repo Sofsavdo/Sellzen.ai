@@ -11,6 +11,7 @@ import { addXp, consumeGame } from '../../lib/store';
 import { renderStory, resultLink, shareCard } from '../../lib/shareCard';
 import { L, getLang } from '../../i18n';
 import '../../iq.css';
+import { DuelButton, rememberMyPlay } from './RoundKit';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 const NAME_KEY = 'bandly.iq.name';
@@ -172,6 +173,7 @@ function Share({ r }: { r: IqResult }) {
         <a className="btn primary" target="_blank" rel="noreferrer" href={`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`}><Send size={16} />  {L('Telegramda ulashish')}</a>
         <button type="button" className="btn" onClick={() => void story()}><ImageIcon size={16} />  {L('Natija kartasi')}</button>
         <button type="button" className="btn" onClick={() => void navigator.clipboard?.writeText(`${text} ${link}`).then(() => setCopied(true))}><Copy size={16} />  {copied ? L('Nusxalandi') : L('Havolani nusxalash')}</button>
+        <DuelButton kind="iq" play={r.id} />
       </div>
     </section>
   );
@@ -209,6 +211,7 @@ export default function IqTest() {
     try {
       const r = await submitIq(play.id, s.answers, s.times);
       if (r.counted && r.xp > 0) addXp(r.xp, 'game');
+      rememberMyPlay(r.id);
       setResult(r); setRating(r.rating); setPhase('done'); window.scrollTo({ top: 0 });
     } catch (e) { setErr((e as Error).message); setPhase('intro'); }
   };

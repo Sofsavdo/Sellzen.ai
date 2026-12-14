@@ -1,6 +1,6 @@
 // Til o'yinlari: savollar to'plami, baholash, mehmon o'yini, chaqiruv, kunlik chaqiruv va duel.
 import assert from 'node:assert/strict';
-import { ApiError, createDb, join as joinPlayer } from './db';
+import { ApiError, createDb, join as joinPlayer, playerIdOf } from './db';
 import { buildChoice, buildLetters, buildTiles, dictFor, GAME_LANGS, LANG_LEVELS, LETTERS_LANGS, norm } from './games/pools';
 import { scoreChoice, scoreLetters, scoreTiles, SEED_BONUS, speedBonus } from './games/scoring';
 import { createGameDuel, dayOf, DAILY_LEVELS, getGameDuel, roundChallengeInfo, roundRating, roundXp, SPEC, startRound, submitRound } from './gameRounds';
@@ -142,5 +142,11 @@ assert.deepEqual(board.map((x) => x.nickname), ['Mehmon', 'Vali']);
 assert.throws(() => createGameDuel(db, b.token, 'round', s1.id, 'x', now), (e: ApiError) => e.status === 404);
 assert.throws(() => createGameDuel(db, a.token, 'round', s1b.id, 'x', now), (e: ApiError) => e.status === 409);
 assert.throws(() => getGameDuel(db, 'ZZZZZZ'), (e: ApiError) => e.status === 404);
+
+// IQ duel: IQ test natijasidan ham duel ochiladi; jadvalda IQ ballari
+db.prepare("INSERT INTO iq_plays (id, player_id, guest_name, seed, started_at, finished_at, iq, counted) VALUES ('iqplay01', NULL, 'Sardor', 7, ?, ?, 118, 1)").run(now, now + 600_000);
+db.prepare("INSERT INTO iq_plays (id, player_id, guest_name, seed, challenge_of, started_at, finished_at, iq, counted) VALUES ('iqplay02', ?, NULL, 7, 'iqplay01', ?, ?, 124, 1)").run(playerIdOf(db, b.token, now), now, now + 600_000);
+const iqd = createGameDuel(db, '', 'iq', 'iqplay01', '4.4.4.4', now);
+assert.equal(iqd.game, 'iq'); assert.deepEqual(iqd.board.map((x) => x.score), [124, 118]); assert.equal(iqd.creator, 'Sardor');
 
 console.log('gameRounds: ok');

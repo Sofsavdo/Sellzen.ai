@@ -1,0 +1,38 @@
+/* Til o'yinlari: Blits, So'z top, kunlik chaqiruv, duel (RoundKit) */
+.rk-setup { display: grid; gap: 10px; }
+.rk-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.rk-chip { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.rk-chip.small { padding: 6px 12px; min-width: 52px; }
+.rk-chip.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.rk-stage { display: flex; flex-direction: column; gap: 14px; }
+.rk-timer { display: flex; align-items: center; gap: 10px; }
+.rk-time { min-width: 40px; font-size: 1.4rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rk-time.low { color: var(--red, #e5484d); }
+.rk-bar { flex: 1; height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.rk-bar i { display: block; height: 100%; background: var(--brand); transition: width .2s linear; }
+.rk-ask { margin: 0; color: var(--ink-2); font-size: 14px; font-weight: 600; }
+.rk-word { margin: 0; font-size: clamp(1.5rem, 6vw, 2.2rem); line-height: 1.2; overflow-wrap: anywhere; text-align: center; }
+.rk-options { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.rk-option { padding: 14px 12px; min-height: 56px; border-radius: 16px; border: 2px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 1.05rem; font-weight: 600; cursor: pointer; overflow-wrap: anywhere; }
+.rk-option:hover { border-color: var(--brand); }
+.rk-option.picked { border-color: var(--brand); background: var(--brand-50); }
+.rk-slots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 48px; }
+.rk-slot { width: 40px; height: 48px; display: grid; place-items: center; border-radius: 10px; border-bottom: 3px solid var(--line); font-size: 1.4rem; font-weight: 800; }
+.rk-slot.full { border-color: var(--brand); }
+.rk-current { align-items: center; font-size: 1.8rem; font-weight: 800; letter-spacing: .08em; border-radius: 14px; background: var(--surface-2); }
+.rk-current.ok { background: var(--green-50); }
+.rk-current.bad, .rk-current.dup { background: var(--peach-50); }
+.rk-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.rk-tile { width: 48px; height: 52px; border-radius: 12px; border: 0; background: var(--lilac-50); color: var(--ink); font: inherit; font-size: 1.4rem; font-weight: 800; cursor: pointer; box-shadow: 0 2px 0 var(--line); }
+.rk-tile:disabled { opacity: .3; cursor: default; }
+.rk-letters .rk-tile { width: 54px; height: 58px; font-size: 1.6rem; }
+.rk-row { justify-content: center; flex-wrap: wrap; gap: 8px; }
+.rk-found { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.rk-found li { padding: 4px 10px; border-radius: 999px; background: var(--green-50); font-weight: 700; }
+.rk-score { text-align: center; }
+.rk-score p { margin: 4px 0; }
+.rk-review h3 { margin-top: 0; }
+.rk-review ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.rk-review li { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.rk-review li.miss { opacity: .7; }
+.rk-review li.ok strong { color: var(--teal, inherit); }
