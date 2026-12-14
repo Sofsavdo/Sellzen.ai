@@ -61,6 +61,7 @@ import { archive, knownContent, contentVersion, createLesson, createUnit, histor
 import { awardXp, submitXp } from './xp';
 import { leagueView } from './league';
 import { iqChallengeInfo, iqRating, startIq, submitIq } from './iqGame';
+import { createGameDuel, getGameDuel, roundChallengeInfo, roundRating, startRound, submitRound } from './gameRounds';
 import { assessmentUsage, hasLangAccess, refundAssessment, requirePaidAi, useAssessment } from './entitle';
 import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, syncTelegramGroupCommands, tgApi, tgUpload, verifyInitData, verifyWidget, webhookSecret } from './telegram';
 import { checkMember, CHANNEL, handleBot, type BotDeps } from './botFlow';
@@ -1079,6 +1080,27 @@ const httpServer = createServer(async (req, res) => {
     }
     const iqc = url.pathname.match(/^\/api\/iq\/challenge\/([\w-]{6,40})$/);
     if (iqc && req.method === 'GET') return send(res, 200, iqChallengeInfo(db, iqc[1]!));
+    // Til o'yinlari (Blits, So'z top, kunlik chaqiruv, duel): bepul, mehmonga ham ochiq; reyting faqat hisobi borlarga
+    if (req.method === 'POST' && url.pathname === '/api/games/start') {
+      const b = await readJson(req, 1024);
+      return send(res, 200, startRound(db, String(b.token ?? ''), b, ip));
+    }
+    if (req.method === 'POST' && url.pathname === '/api/games/submit') {
+      const b = await readJson(req, 32_768);
+      return send(res, 200, submitRound(db, String(b.token ?? ''), String(b.id ?? ''), b));
+    }
+    if (req.method === 'GET' && url.pathname === '/api/games/rating') {
+      const token = req.headers['x-token'];
+      return send(res, 200, roundRating(db, typeof token === 'string' ? token : undefined, url.searchParams.get('game'), url.searchParams.get('lang'), url.searchParams.get('level')));
+    }
+    const grc = url.pathname.match(/^\/api\/games\/challenge\/([\w-]{6,40})$/);
+    if (grc && req.method === 'GET') return send(res, 200, roundChallengeInfo(db, grc[1]!));
+    if (req.method === 'POST' && url.pathname === '/api/games/duel') {
+      const b = await readJson(req, 512);
+      return send(res, 200, createGameDuel(db, String(b.token ?? ''), b.kind, b.play, ip));
+    }
+    const gdc = url.pathname.match(/^\/api\/games\/duel\/([A-Za-z0-9]{6})$/);
+    if (gdc && req.method === 'GET') return send(res, 200, getGameDuel(db, gdc[1]!));
     if (req.method === 'POST' && url.pathname === '/api/duel/create') {
       const b = await readJson(req);
       return send(res, 200, createDuel(db, String(b.token ?? '')));

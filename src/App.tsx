@@ -42,6 +42,10 @@ import Speaking from './pages/Speaking';
 import Tools from './pages/Tools';
 import GamesHub from './pages/games/GamesHub';
 import IqTest from './pages/games/IqTest';
+import Blitz from './pages/games/Blitz';
+import WordTop from './pages/games/WordTop';
+import Daily from './pages/games/Daily';
+import { GameDuelHub, GameDuelRoom } from './pages/games/GameDuel';
 import { GAME_ROUTE, markGamesBack } from './components/gamesList';
 import WordRush from './pages/games/WordRush';
 import Pairs from './pages/games/Pairs';
@@ -116,6 +120,10 @@ const routes: Record<string, () => ReactNode> = {
   '#/games/pairs': () => <Pairs />,
   '#/games/spell': () => <Spell />,
   '#/games/iq': () => <IqTest />,
+  '#/games/blitz': () => <Blitz />,
+  '#/games/wordtop': () => <WordTop />,
+  '#/games/daily': () => <Daily />,
+  '#/games/duel': () => <GameDuelHub />,
   '#/tools': () => <Tools />,
   '#/pricing': () => <Pricing />,
   '#/support': () => <Support />,
@@ -189,6 +197,7 @@ function MainApp() {
   const lessonId = hash.match(/^#\/learn\/([\w-]+)$/)?.[1];
   const bossUnit = hash.match(/^#\/boss\/([\w-]+)$/)?.[1];
   const duelCode = hash.match(/^#\/duel\/([A-Za-z0-9]{4,8})$/)?.[1];
+  const gameDuel = hash.match(/^#\/games\/duel\/([A-Za-z0-9]{6})$/)?.[1];
   const tr = testRoute(hash);
   const langPage = /^#\/til(\/|$)/.test(hash);
   // Yagona kirish qoidasi (setupGate.authRoute): mehmon ichki sahifada — login sahifasiga, kirgandan keyin — so'ralgan sahifaga
@@ -197,11 +206,11 @@ function MainApp() {
   const wall = !acc ? redirect !== null || hash.startsWith('#/login') : hash.startsWith('#/login');
   // Sellzen (ovozli ustoz) sahifasi ekranga sig'adi: sayt pastki qismi yo'q, skrol yo'q (egasi, 2026-11-25)
   const fit = !wall && hash === '#/coach';
-  const page = /^#\/reset(\?|$)/.test(hash) ? <ResetPassword /> : wall ? <Login /> : langPage ? <Suspense fallback={<Loading />}><Course hash={hash} /></Suspense> : tr ? tr : lessonId ? <LessonPage key={lessonId} id={lessonId} /> : bossUnit ? <Boss key={bossUnit} unitId={bossUnit} /> : shadowId ? <ShadowHub id={shadowId} /> : duelCode ? <DuelRoom key={duelCode} code={duelCode.toUpperCase()} /> : (routes[hash] ?? routes[hash.split('?')[0]!] ?? routes['#/'])(); // so'rov qismi bilan ham (masalan, #/partners?elchi=kod)
+  const page = /^#\/reset(\?|$)/.test(hash) ? <ResetPassword /> : wall ? <Login /> : langPage ? <Suspense fallback={<Loading />}><Course hash={hash} /></Suspense> : tr ? tr : lessonId ? <LessonPage key={lessonId} id={lessonId} /> : bossUnit ? <Boss key={bossUnit} unitId={bossUnit} /> : shadowId ? <ShadowHub id={shadowId} /> : duelCode ? <DuelRoom key={duelCode} code={duelCode.toUpperCase()} /> : gameDuel ? <GameDuelRoom key={gameDuel} code={gameDuel.toUpperCase()} /> : (routes[hash] ?? routes[hash.split('?')[0]!] ?? routes['#/'])(); // so'rov qismi bilan ham (masalan, #/partners?elchi=kod)
   return (
     <>
       {!shadowId && <Header hash={hash} />}
-      <main className={`container${fit ? ' fit' : ''}`}>{hash !== '#/welcome' && (section || /^#\/(skills|groups)/.test(hash)) && <h1 className="sr-only">{section ? t(section.label) : L('Sellzen')}</h1>}{!wall && where && where.section.children.length > 1 && !lessonId && !tr && !bossUnit && !duelCode && !shadowId && <SubNav items={where.section.children} hash={hash} active={where.section.children.some((c) => c.href === where.page.href) ? where.page.href : where.section.item.href} />}{!wall && where && where.section.children.length <= 1 && hash !== where.section.item.href && INNER.test(hash) && <a className="back-link" href={where.section.item.href}><ArrowLeft size={15} />  {t(where.section.item.label)}</a>}{!wall && GAME_ROUTE.test(hash) && <a className="back-link game-exit" href="#/" onClick={markGamesBack}><X size={15} />  {L('O‘yinlardan chiqish')}</a>}<Suspense fallback={<Loading />}>{page}</Suspense></main>
+      <main className={`container${fit ? ' fit' : ''}`}>{hash !== '#/welcome' && (section || /^#\/(skills|groups)/.test(hash)) && <h1 className="sr-only">{section ? t(section.label) : L('Sellzen')}</h1>}{!wall && where && where.section.children.length > 1 && !lessonId && !tr && !bossUnit && !duelCode && !gameDuel && !shadowId && <SubNav items={where.section.children} hash={hash} active={where.section.children.some((c) => c.href === where.page.href) ? where.page.href : where.section.item.href} />}{!wall && where && where.section.children.length <= 1 && hash !== where.section.item.href && INNER.test(hash) && <a className="back-link" href={where.section.item.href}><ArrowLeft size={15} />  {t(where.section.item.label)}</a>}{!wall && GAME_ROUTE.test(hash) && <a className="back-link game-exit" href="#/" onClick={markGamesBack}><X size={15} />  {L('O‘yinlardan chiqish')}</a>}<Suspense fallback={<Loading />}>{page}</Suspense></main>
       {!fit && <Footer />}
       <PlanRunBar hash={hash} />
       <TabBar hash={hash} />

@@ -10,7 +10,7 @@ assert.equal(setupRoute('#/start', st(true, false, null)), null, 'savolnomaning 
 assert.equal(setupRoute('#/placement', st(true, true, null)), null);
 assert.equal(setupRoute('#/pricing', st(true, false, null)), null, 'to‘lov sahifasi ochiq');
 // Mehmon bo'limlarni ko'radi; kirish faqat harakatda (dars, AI ustoz, test, o'yin, profil...) — login sahifasiga, qaytish manzili bilan
-for (const h of ['', '#/', '#/welcome', '#/placement', '#/learn', '#/ielts', '#/exam', '#/mocks', '#/mocks/reading', '#/mocks/listening', '#/games', '#/games/iq', '#/games/iq?c=abc123xyz', '#/games/rush', '#/games/pairs', '#/games/spell', '#/challenge', '#/pricing', '#/tools', '#/duel/ABCD', '#/duel/abc123']) assert.equal(authRoute(h, false), null, `mehmon ko‘radi: ${h || '(bo‘sh)'}`);
+for (const h of ['', '#/', '#/welcome', '#/placement', '#/learn', '#/ielts', '#/exam', '#/mocks', '#/mocks/reading', '#/mocks/listening', '#/games', '#/games/iq', '#/games/iq?c=abc123xyz', '#/games/rush', '#/games/pairs', '#/games/spell', '#/games/blitz', '#/games/blitz?c=abc123xyz', '#/games/wordtop', '#/games/daily', '#/games/duel', '#/games/duel/AB23CD', '#/challenge', '#/pricing', '#/tools', '#/duel/ABCD', '#/duel/abc123']) assert.equal(authRoute(h, false), null, `mehmon ko‘radi: ${h || '(bo‘sh)'}`);
 for (const h of ['#/start', '#/mocks/full', '#/learn/a1-u1-l1', '#/exam/writing', '#/exam/speaking', '#/coach', '#/profile', '#/results', '#/duel', '#/duel/AB', '#/duel/ABCD/x', '#/certificates', '#/grammar', '#/practice', '#/mistakes', '#/league'])
   assert.equal(authRoute(h, false), `#/login?next=${encodeURIComponent(h)}`, `mehmonga yopiq: ${h}`);
 assert.equal(authRoute('#/login?next=%23%2Fmocks', false), null, 'login sahifasining o‘zi ochiq');
@@ -38,4 +38,4 @@ assert.equal(setupRoute('#/learn', { account: true, onboarded: false, level: nul
 assert.equal(setupRoute('#/learn', { account: true, onboarded: false, level: null, verified: true }), '#/start', 'yangi o‘quvchi — savolnoma');
 assert.equal(setupRoute('#/learn', { account: true, onboarded: true, level: null, verified: true }), '#/placement', 'reja bor, daraja yo‘q — daraja testi');
 // O'yinlar to'siqsiz (egasi, 2026-12-14): darajasi aniqlanmagan yangi o'quvchi ham chaqiruv havolasidan to'g'ri o'yinga tushadi
-for (const h of ['#/games', '#/games/iq', '#/games/iq?c=abc123xyz', '#/games/rush', '#/challenge']) assert.equal(setupRoute(h, st(true, false, null)), null, `o‘yin to‘siqsiz: ${h}`);
+for (const h of ['#/games', '#/games/iq', '#/games/iq?c=abc123xyz', '#/games/rush', '#/games/blitz?c=abc123xyz', '#/games/duel/AB23CD', '#/challenge']) assert.equal(setupRoute(h, st(true, false, null)), null, `o‘yin to‘siqsiz: ${h}`);

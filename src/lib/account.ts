@@ -201,3 +201,37 @@ export const submitIq = (id: string, answers: (number | null)[], times: number[]
   call('/api/iq/submit', json({ token: getAccount()?.token ?? '', id, answers, times }));
 export const fetchIqRating = (): Promise<IqRating> => call('/api/iq/rating', { headers: { 'x-token': getAccount()?.token ?? '' } });
 export const fetchIqChallenge = (id: string): Promise<IqChallenger & { title: number }> => call(`/api/iq/challenge/${encodeURIComponent(id)}`);
+
+// ---------------- Til o'yinlari: Blits, So'z top, kunlik chaqiruv, duel ----------------
+export type RoundGame = 'blitz' | 'daily' | 'translate' | 'letters';
+export type GameLang = 'en' | 'de' | 'ru' | 'ko' | 'tr';
+export interface ChoiceQ { id: string; text: string; ask: 'meaning' | 'word'; options: string[] }
+export interface TileQ { id: string; uz: string; tiles: string[]; size: number }
+export interface LettersQ { letters: string[]; hashes: string[]; total: number; min: number }
+export interface RoundChallenger { nickname: string; score: number }
+export interface RoundStart {
+  id: string; game: RoundGame; lang: GameLang; level: string; day: string | null; durationSec: number;
+  questions?: ChoiceQ[]; tiles?: TileQ[]; letters?: LettersQ; challenger: RoundChallenger | null;
+}
+export interface RoundRatingRow { rank: number; nickname: string; score: number; me: boolean }
+export interface RoundRating { top: RoundRatingRow[]; me: { rank: number; score: number } | null; players: number }
+export interface RoundResult {
+  id: string; game: RoundGame; lang: GameLang; level: string; day: string | null;
+  score: number; correct: number; answered: number; counted: boolean; flags: string[]; xp: number;
+  review: { tx: string; uz: string; found?: boolean }[]; versus: (RoundChallenger & { won: boolean | null }) | null; rating: RoundRating;
+}
+export interface RoundAnswer { q: string; ms: number; choice?: number; text?: string }
+export const startRound = (o: { game: RoundGame; lang: GameLang; level?: string; challenge?: string | null; name?: string }): Promise<RoundStart> =>
+  call('/api/games/start', json({ token: getAccount()?.token ?? '', game: o.game, lang: o.lang, level: o.level ?? null, challenge: o.challenge ?? null, name: o.name ?? null }));
+export const submitRound = (id: string, body: { answers?: RoundAnswer[]; words?: string[] }): Promise<RoundResult> =>
+  call('/api/games/submit', json({ token: getAccount()?.token ?? '', id, ...body }));
+export const fetchRoundRating = (game: RoundGame, lang: GameLang, level: string): Promise<RoundRating> =>
+  call(`/api/games/rating?game=${game}&lang=${lang}&level=${encodeURIComponent(level)}`, { headers: { 'x-token': getAccount()?.token ?? '' } });
+export const fetchRoundChallenge = (id: string): Promise<RoundChallenger & { game: RoundGame; lang: GameLang; level: string }> => call(`/api/games/challenge/${encodeURIComponent(id)}`);
+export interface GameDuelInfo {
+  code: string; kind: 'round' | 'iq'; game: RoundGame | 'iq'; lang: GameLang | null; level: string | null;
+  play: string; creator: string; board: { id: string; nickname: string; score: number }[];
+}
+export const createGameDuel = (kind: 'round' | 'iq', play: string): Promise<GameDuelInfo> =>
+  call('/api/games/duel', json({ token: getAccount()?.token ?? '', kind, play }));
+export const fetchGameDuel = (code: string): Promise<GameDuelInfo> => call(`/api/games/duel/${encodeURIComponent(code)}`);
