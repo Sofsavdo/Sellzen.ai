@@ -8,7 +8,6 @@ import {
   type ChoiceQ, type GameLang, type LettersQ, type RoundAnswer, type RoundChallenger, type RoundGame, type RoundRating, type RoundResult, type RoundStart, type TileQ,
 } from '../../lib/account';
 import { getProfile, addXp, consumeGame } from '../../lib/store';
-import { COURSE_KEY } from '../../lang/store';
 import { renderStory, resultLink, shareCard } from '../../lib/shareCard';
 import { norm, wordHash } from '../../lib/gameWords';
 import { L } from '../../i18n';
@@ -18,6 +17,8 @@ import '../../rounds.css';
 export const NAME_KEY = 'bandly.iq.name'; // IQ test bilan bir xil: mehmon ismini bir marta yozadi
 const PREFS_KEY = 'bandly.games.prefs';
 const MINE_KEY = 'bandly.games.mine';
+// lang/store.ts bilan bir xil kalit. U yerdan import qilinmaydi: lang/ alohida bo'lak (1,7 MB), statik import uni bosh sahifa bilan birga yuklatib qo'yadi
+const COURSE_KEY = 'bandly.course.v1';
 /** O'zim o'ynagan o'yinlar (duel jadvalida «siz» belgisi uchun; mehmonlar ham ko'radi). */
 export const rememberMyPlay = (id: string): void => {
   try { const list = JSON.parse(localStorage.getItem(MINE_KEY) ?? '[]') as string[]; localStorage.setItem(MINE_KEY, JSON.stringify([id, ...list.filter((x) => x !== id)].slice(0, 200))); } catch { /* */ }
