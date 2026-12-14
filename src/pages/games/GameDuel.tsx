@@ -38,7 +38,7 @@ export function GameDuelRoom({ code }: { code: string }) {
   const top = d.board[0];
   const link = resultLink(`/games/duel/${d.code}`, ref);
   const text = L('«{0}» duelida eng yaxshi natija {1}. Mendan o‘ta olasanmi?', [what, top?.score ?? 0]);
-  const card = { eyebrow: L('Duel'), big: String(top?.score ?? 0), title: what, sub: L('{0} ta ishtirokchi', [d.board.length]), cta: L('Mendan o‘ta olasanmi?'), link: 'sellzen.uz' };
+  const card = { eyebrow: L('Duel'), big: String(top?.score ?? 0), title: what, sub: L('{0} ta ishtirokchi', [d.board.length]), cta: L('Mendan o‘ta olasanmi?'), link: 'sellzen.uz', play: L('Bepul o‘yna') };
   return (
     <div className="iq-page rk-page">
       <p className="card iq-versus iq-invite">
