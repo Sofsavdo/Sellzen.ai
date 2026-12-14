@@ -19,6 +19,7 @@ import { ensureBandTable } from './bands';
 import { ensureMockStatsTable } from './mockStats';
 import { ensureCertTables } from './certificates';
 import { ensureIqTables } from './iqGame';
+import { ensureGameTables } from './gameRounds';
 import { ensureStudioTestsTable } from './studioTests';
 import { ensureFreeTables } from './freeQuota';
 import { vocab } from '../src/content/vocab';
@@ -153,6 +154,7 @@ export function createDb(path = ':memory:'): DatabaseSync {
   ensureFreeTables(db);
   ensureCertTables(db);
   ensureIqTables(db);
+  ensureGameTables(db);
   db.exec('CREATE TABLE IF NOT EXISTS progress (player_id INTEGER PRIMARY KEY REFERENCES players(id), data TEXT NOT NULL, rev INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)');
   return db;
 }
