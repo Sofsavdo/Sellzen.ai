@@ -47,6 +47,7 @@ import { attachLive, liveConfigFromEnv, recordLive } from './live';
 import { EXAMINER_VOICE, EXAM_VOICE_DAILY, TTS_DAILY_LIMIT, TtsError, VOICE_DAILY_ANSWERS, cleanText, estimateCostUsd, isCached, isEmotion, synthesize, ttsConfigFromEnv } from './tts';
 import { backupStatus, startAutoBackup } from './autoBackup';
 import { AttemptLimiter, hashPassword, loginGoogle, normPhone, passwordProblem, phoneRecord, registerPhone, sessionFor, verifyPassword } from './credentials';
+import { clientIp, isPrivateIp, isScannerUa, partnersOpen, ProbeShield } from './shield';
 import { GoogleAuthError, verifyGoogleIdToken } from './google';
 import { erasePlayer } from './erase';
 import { PHOTO_MAX, auditLog, audit, claimAll, composeFullSession, sessionForPart, sessionStatus, startFullSession, issueFor, myCertificates, profileOf, publicCertificate, recordResult, revokeCertificate, rules as certRules, savePhoto, searchCertificates, setFullName, setRule, setSettings as setCertSettings, settings as certSettings } from './certificates';
@@ -128,10 +129,13 @@ const TRUST_PROXY = process.env.TRUST_PROXY === '1';
 const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID ?? '').trim() || null;
 const phoneFails = new AttemptLimiter(5, 15 * 60_000);   // bitta raqamga 15 daqiqada 5 ta xato parol — keyin blok
 const ipFails = new AttemptLimiter(20, 15 * 60_000);     // bitta IP'dan 15 daqiqada 20 ta muvaffaqiyatsiz kirish
-const signupsByIp = new AttemptLimiter(10, 60 * 60_000); // bitta IP'dan soatiga 10 ta yangi hisob (spam hisoblarga qarshi)
+const signupsByIp = new AttemptLimiter(5, 60 * 60_000);  // bitta IP'dan soatiga 5 ta yangi hisob (spam hisoblarga qarshi; 2026-12-14 hodisasidan keyin 10 → 5)
 const partnerFails = new AttemptLimiter(5, 15 * 60_000); // noto'g'ri partner kaliti urinishlari (IP bo'yicha)
 const promoFails = new AttemptLimiter(8, 15 * 60_000);   // promo kodni topishga urinishlar (IP bo'yicha)
 const resetFails = new AttemptLimiter(10, 15 * 60_000); // parol tiklash: noto'g'ri/eskirgan kalit bilan urinishlar
+const probeShield = new ProbeShield(40, 60_000, 60 * 60_000); // bir IP'dan daqiqada 40 ta 404 — 1 soat blok (skanerlar)
+const supportByIp = new AttemptLimiter(20, 60 * 60_000); // adminga yozish: bitta IP'dan soatiga 20 ta xabar (soxta hisoblar bilan spam)
+const payByIp = new AttemptLimiter(12, 60 * 60_000);     // to'lov ochish: bitta IP'dan soatiga 12 ta (adminga soxta «to'lovga kirdi» xabarlari)
 const DB_FILE = process.env.DB_PATH ?? new URL('./data.sqlite', import.meta.url).pathname;
 const db = createDb(DB_FILE);
 // agentni oldindan topish/yaratish (kalit boshqa ElevenLabs hisobiga almashtirilgan bo'lsa — shu hisobda yaratiladi; ID bazada saqlanadi)
@@ -310,8 +314,12 @@ function readJson(req: IncomingMessage, limit = 2048): Promise<Record<string, un
 const httpServer = createServer(async (req, res) => {
   try {
     // Proksi (Railway va boshqalar) orqasida haqiqiy IP birinchi X-Forwarded-For qiymatida
-    const fwd = TRUST_PROXY ? String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() : '';
-    const ip = fwd || (req.socket.remoteAddress ?? 'x');
+    const ip = clientIp(req, TRUST_PROXY); // Railway: X-Real-IP (X-Forwarded-For'ning birinchi qiymatini mijoz soxtalashtira oladi)
+    // Skanerlar (hodisa 2026-12-14): ko'p 404 bergan IP 1 soat bloklanadi; ochiq skaner dasturlari darhol rad etiladi
+    const shielded = !isPrivateIp(ip); // proksi manzili (TRUST_PROXY o'chiq) hech qachon bloklanmaydi — aks holda hamma bloklanadi
+    if (shielded && probeShield.isBanned(ip)) { res.writeHead(429, { 'retry-after': '3600', 'content-type': 'text/plain' }); return void res.end('Too many requests'); }
+    if (isScannerUa(req.headers['user-agent'])) { if (shielded && probeShield.miss(ip)) console.warn(`[shield] scanner blocked: ${ip}`); res.writeHead(403, { 'content-type': 'text/plain' }); return void res.end('Forbidden'); }
+    if (shielded) res.on('finish', () => { if (res.statusCode === 404 && probeShield.miss(ip)) console.warn(`[shield] too many 404s, IP blocked for 1h: ${ip}`); });
     // Chegara faqat API uchun: sahifa, skript va shrift fayllari sanalmaydi (aks holda bir necha marta yangilash sahifani to'sib qo'yadi)
     if ((req.url ?? '').startsWith('/api/') && limited(ip)) return send(res, 429, { error: trServer(db, reqLang(req), 'Juda ko‘p so‘rov') });
     // Buzuq manzil (skanerlar: "//%2e%2e%2f.env" kabi) — 500 emas, 400
@@ -445,6 +453,7 @@ const httpServer = createServer(async (req, res) => {
       if (req.method === 'GET' && sub === 'messages') return send(res, 200, { messages: listMessages(db, me.id, Math.max(0, Number(url.searchParams.get('after')) || 0)) });
       if (req.method === 'POST' && sub === 'send') {
         if (!bot) throw new ApiError(503, 'Adminga yozish vaqtincha ishlamayapti');
+        if (!isPrivateIp(ip)) { supportByIp.check(ip); supportByIp.fail(ip); }
         const b = await readJson(req, 4_500_000);
         let file: { name: string; type: string; bytes: Uint8Array } | undefined;
         if (b.file && typeof b.file === 'object') {
@@ -1273,6 +1282,7 @@ const httpServer = createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/me') { const tk = String(req.headers['x-token'] ?? ''); const e = entitlements(db, tk); const pid = byToken(db, tk).id; const xl = reqLang(req); if (/^(uz|en|ru|kk|ky|tg)$/.test(xl)) db.prepare('UPDATE players SET lang = ? WHERE id = ?').run(xl, pid); return send(res, 200, { ...e, ai: assessmentUsage(db, pid), taste: tasteView(db, pid), role: roleOf(db, pid), photo: (db.prepare('SELECT photo_url FROM players WHERE id = ?').get(pid) as { photo_url: string | null } | undefined)?.photo_url ?? null }); }
     if (req.method === 'POST' && url.pathname === '/api/pay/create') {
       if (!payReady()) throw new ApiError(503, 'To‘lov hali ulanmagan');
+      if (!isPrivateIp(ip)) { payByIp.check(ip); payByIp.fail(ip); }
       const b = await readJson(req);
       const created = await createPayment(db, payApi, String(b.token ?? ''), String(b.track ?? ''), Number(b.days));
       const cid = (created as { id?: unknown }).id;
@@ -1314,7 +1324,8 @@ const httpServer = createServer(async (req, res) => {
     }
     // Lidlar: o'quvchi o'zi raqam qoldiradi (rozilik bilan); operator (rol: sales) va admin ro'yxatni ko'radi
     // Hamkorlik: ochiq shartlar (faqat yoqilgan qoidalar) va ariza — mehmon ham yubora oladi; ko'rib chiqish — admin
-    if (req.method === 'GET' && url.pathname === '/api/partners/terms') { const ec = url.searchParams.get('elchi'); return send(res, 200, { ...publicTerms(db), ...(ec ? { elchiOk: elchiByCode(db, ec) !== null } : {}) }); }
+    if (req.method === 'GET' && url.pathname === '/api/partners/terms') { const ec = url.searchParams.get('elchi'); return send(res, 200, { ...publicTerms(db), open: partnersOpen(), ...(ec ? { elchiOk: elchiByCode(db, ec) !== null } : {}) }); }
+    if (req.method === 'POST' && (url.pathname === '/api/partners/apply' || url.pathname === '/api/partners/join') && !partnersOpen()) throw new ApiError(403, 'Hamkorlik bo‘limi hozircha yopiq');
     if (req.method === 'POST' && url.pathname === '/api/partners/apply') {
       const b = await readJson(req, 4096);
       let pid: number | null = null; try { const tk = String(req.headers['x-token'] ?? ''); if (tk) pid = byToken(db, tk).id; } catch { /* mehmon */ }

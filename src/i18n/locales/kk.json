@@ -17330,5 +17330,7 @@
  "{0} ball": "{0} ұпай",
  "{0} ball · x{1}": "{0} ұпай · x{1}",
  "{0}ning IQ natijasi": "{0}: IQ нәтижесі",
- "{0}ning natijasi: {1}": "{0} нәтижесі: {1}"
+ "{0}ning natijasi: {1}": "{0} нәтижесі: {1}",
+ "Hamkorlik bo‘limi hozircha yopiq": "Серіктестік бөлімі әзірге жабық",
+ "Yangi arizalar qabul qilinmayapti. Bo‘lim qayta ochilganda shu sahifada e’lon qilamiz.": "Жаңа өтінімдер қабылданбайды. Бөлім қайта ашылғанда осы бетте хабарлаймыз."
 }

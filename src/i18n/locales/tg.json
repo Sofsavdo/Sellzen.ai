@@ -17330,5 +17330,7 @@
  "{0} ball": "{0} хол",
  "{0} ball · x{1}": "{0} хол · x{1}",
  "{0}ning IQ natijasi": "Натиҷаи IQ-и {0}",
- "{0}ning natijasi: {1}": "Натиҷаи {0}: {1}"
+ "{0}ning natijasi: {1}": "Натиҷаи {0}: {1}",
+ "Hamkorlik bo‘limi hozircha yopiq": "Бахши ҳамкорӣ ҳоло баста аст",
+ "Yangi arizalar qabul qilinmayapti. Bo‘lim qayta ochilganda shu sahifada e’lon qilamiz.": "Аризаҳои нав қабул намешаванд. Вақте ки бахш дубора кушода шавад, дар ҳамин саҳифа эълон мекунем."
 }
