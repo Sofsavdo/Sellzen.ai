@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { WebSocket, WebSocketServer } from 'ws';
 import { attachLive, ensureLiveTable, liveConfigFromEnv } from './live';
-import { agentConfigFromEnv, agentEngine, agentLanguage, AGENT_BREVITY, AGENT_MODEL, AGENT_NAME, TURN_GAP_MS, cleanAgentResponse, resolveAgent, signedUrl, type AgentConfig } from './liveAgent';
+import { agentConfigFromEnv, agentEngine, agentLanguage, AGENT_BREVITY, AGENT_MODEL, AGENT_NAME, TURN_GAP_MS, cleanAgentResponse, resolveAgent, signedUrl, agentIdStore, type AgentConfig } from './liveAgent';
 
 // Sozlama: agent ID va kalit bo'lsa yoqiq; LIVE_ENGINE=gemini — eski yo'l; kalit ELEVENLABS_API_KEY'dan ham olinadi
 assert.equal(agentConfigFromEnv({}), null);
@@ -22,6 +22,7 @@ assert.equal(agentLanguage('ru'), 'ru'); assert.equal(agentLanguage('tg'), 'tg')
 const agentWs = new WebSocketServer({ port: 0 });
 await new Promise((r) => agentWs.once('listening', r));
 const agentPort = (agentWs.address() as { port: number }).port;
+let listMode: 'ok' | 'searchBroken' | 'empty' = 'ok';
 let signedStatus = 200; const signedKeys: string[] = []; let agentPatch: any = null; // eslint-disable-line @typescript-eslint/no-explicit-any
 const known = new Set(['agent_test']); const created: any[] = []; let createRejectVoice = false; // eslint-disable-line @typescript-eslint/no-explicit-any
 const elHttp = createServer((q, s) => {
@@ -40,7 +41,7 @@ const elHttp = createServer((q, s) => {
   if (q.method === 'PATCH' && /^\/v1\/convai\/agents\//.test(u.pathname)) {
     let b = ''; q.on('data', (c) => { b += c; }); q.on('end', () => { agentPatch = JSON.parse(b); json({ agent_id: 'agent_test' }); }); return;
   }
-  if (u.pathname === '/v1/convai/agents') { json({ agents: [...known].filter((a) => a !== 'agent_test').map((a) => ({ agent_id: a, name: AGENT_NAME })), has_more: false }); return; }
+  if (u.pathname === '/v1/convai/agents') { if (listMode === 'empty' || (listMode === 'searchBroken' && u.searchParams.has('search'))) { json({ agents: [], has_more: false }); return; } json({ agents: [...known].filter((a) => a !== 'agent_test').map((a) => ({ agent_id: a, name: AGENT_NAME })), has_more: false }); return; }
   const m = /^\/v1\/convai\/agents\/([^/]+)$/.exec(u.pathname);
   if (m) { if (known.has(m[1]!)) json({ agent_id: m[1], conversation_config: { turn: { turn_timeout: 10, soft_timeout_config: { timeout_seconds: 1.5, message: 'Hmm...' } }, tts: { voice_id: 'male_default', supported_voices: [{ label: 'Dilzoda' }] } }, platform_settings: { overrides: { conversation_config_override: { agent: { first_message: true } } } } }); else json({ detail: { code: 'document_not_found' } }, 404); return; }
   if (u.pathname === '/v1/convai/conversation/get-signed-url') {
@@ -222,7 +223,8 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // 5) Kalit boshqa hisobga almashtirildi: eski ID u yerda yo'q → nomi bo'yicha topilmadi → agent o'zi yaratiladi, keyingi suhbatlar shu ID bilan
 {
   const quiet = () => {};
-  const moved: AgentConfig = { ...agent, agentId: 'agent_old', resolved: null };
+  const db2 = new DatabaseSync(':memory:'); const store = agentIdStore(db2, 'sk_test');
+  const moved: AgentConfig = { ...agent, agentId: 'agent_old', resolved: null, store };
   createRejectVoice = true; // bu hisob kutubxona ovozini qabul qilmaydi — standart ovoz bilan qayta yaratiladi
   const u1 = await signedUrl(moved, 5000, quiet);
   assert.match(u1, /agent_id=agent_new/);
@@ -235,6 +237,15 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   // server qayta ishga tushdi (kesh yo'q), eski ID hali Railway'da: endi nomi bo'yicha topiladi, dublikat yaratilmaydi
   const restarted: AgentConfig = { ...agent, agentId: 'agent_old', resolved: null };
   assert.equal(await resolveAgent(restarted, quiet), 'agent_new'); assert.equal(created.length, 2);
+  assert.equal(store.get(), 'agent_new', 'topilgan agent ID’si bazada (kalit izi bo‘yicha) saqlandi');
+  assert.ok(!JSON.stringify(db2.prepare('SELECT * FROM live_agent_ids').all()).includes('sk_test'), 'kalitning o‘zi bazaga yozilmaydi');
+  // ro'yxat agentni ko'rsatmasa ham (qidiruv/ruxsat), saqlangan ID ishlatiladi — har qayta ishga tushganda yangi agent yaratilmaydi
+  listMode = 'empty';
+  assert.equal(await resolveAgent({ ...agent, agentId: 'agent_old', resolved: null, store }, quiet), 'agent_new'); assert.equal(created.length, 2);
+  // saqlangan ID yo'q, qidiruv parametri nomni topmaydi — butun ro'yxatdan topiladi
+  listMode = 'searchBroken';
+  assert.equal(await resolveAgent({ ...agent, agentId: 'agent_old', resolved: null }, quiet), 'agent_new'); assert.equal(created.length, 2);
+  listMode = 'ok';
   // kredit/tarmoq xatosida yangi agent yaratilmaydi
   const broke: AgentConfig = { ...agent, agentId: 'agent_test', resolved: null, fetchImpl: (async (i: RequestInfo | URL, o?: RequestInit) => (String(i).includes('/v1/convai/agents/') ? new Response('{"detail":"quota"}', { status: 402 }) : fetch(i, o))) as typeof fetch };
   await assert.rejects(resolveAgent(broke, quiet), /HTTP 402/); assert.equal(created.length, 2);
