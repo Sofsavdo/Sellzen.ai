@@ -105,7 +105,7 @@ export default function Spell() {
         <h2 className="play-question">{w.uz}</h2>
         <p className="rk-hint rk-hide-kb">{w.def}</p>
         <p className="rk-hint">{blankExample(w)}</p>
-        <button type="button" className="speak-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => speak(w.word)}><Volume2 size={16} aria-hidden="true" /> {L('Eshitish')}</button>
+        <button type="button" className="rk-speak" onMouseDown={(e) => e.preventDefault()} onClick={() => speak(w.word)}><Volume2 size={16} aria-hidden="true" /> {L('Eshitish')}</button>
       </div>
       <div className="rk-type">
         <input ref={field} type="text" className={`rk-type-input${result ? ` ${result}` : ''}`} enterKeyHint={result ? 'next' : 'done'} autoCorrect="off" autoComplete="off" autoCapitalize="off" spellCheck={false} readOnly={!!result} value={text}

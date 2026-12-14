@@ -173,12 +173,15 @@ export default function Home({ preview = false }: { preview?: boolean }) {
       </div>}
 
       {lvl && <PlanCard />}
-      {/* O'yinlar bloki — bugungi rejadan pastda, menyuda emas (egasi, 2026-12-14) */}
-      {lvl && <GamesBlock />}
       <ExamHero />
+      {lvl && !acc && <p className="notice"><Rich text={L('Progress hozir faqat shu qurilmada. [Hisob oching](#/profile) — boshqa qurilmada ham ochiladi.')} /></p>}
+      {/* O'yinlar bloki — bugungi rejadan pastda, menyuda emas. Bosh sahifa shu blok bilan tugaydi:
+          pastidagi ko'rsatkichlar kartasi va tezkor havolalar yopilgan (egasi, 2026-12-14) */}
+      {lvl && <GamesBlock />}
 
-      {/* Bitta ixcham kartochka: davom ettirish + asosiy ko'rsatkichlar + bugungi maqsad (avval 4 ta katta blok edi) */}
-      <section className="card prog">
+      {/* Bitta ixcham kartochka: davom ettirish + asosiy ko'rsatkichlar + bugungi maqsad (avval 4 ta katta blok edi).
+          Daraja aniqlangan bo'lsa ko'rsatilmaydi — bosh sahifa o'yinlar bloki bilan tugaydi (egasi, 2026-12-14) */}
+      {!lvl && <section className="card prog">
         {/* Bugungi reja ko'rinsa, u keyingi darsni allaqachon ko'rsatadi — bir xil dars ikki marta chiqmasin (UX tekshiruvi, 2026-11-26) */}
         {!lvl && <a className="prog-next" href={nl ? `#/learn/${nl.id}` : '#/learn'}>
           <span className="prog-ic"><BookOpenCheck size={20} /></span>
@@ -192,10 +195,10 @@ export default function Home({ preview = false }: { preview?: boolean }) {
           <div className="st-brand"><b>{lp.level}</b><span>{lvl ? `${lvl} · ${L('bosqich')}` : L('bosqich')}</span></div>
         </div>
         <div className="prog-bar" role="progressbar" aria-valuemin={0} aria-valuemax={p.dailyGoal} aria-valuenow={Math.min(p.dailyXp, p.dailyGoal)} aria-label={L('Kunlik maqsad {0}/{1} XP', [p.dailyXp, p.dailyGoal])}><i style={{ width: `${Math.min(1, p.dailyXp / Math.max(1, p.dailyGoal)) * 100}%` }} /></div>
-      </section>
+      </section>}
 
-      <QuickLinks />
-      {!acc && <p className="notice"><Rich text={L('Progress hozir faqat shu qurilmada. [Hisob oching](#/profile) — boshqa qurilmada ham ochiladi.')} /></p>}
+      {!lvl && <QuickLinks />}
+      {!lvl && !acc && <p className="notice"><Rich text={L('Progress hozir faqat shu qurilmada. [Hisob oching](#/profile) — boshqa qurilmada ham ochiladi.')} /></p>}
       {!lvl && <PlanCard />}
       {!lvl && <GamesBlock />}
     </div>

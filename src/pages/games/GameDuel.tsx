@@ -49,7 +49,7 @@ export function GameDuelRoom({ code }: { code: string }) {
       </p>
       <GameHero look="duel" title={L('Duel')} />
       {!played && <a className="btn primary big" href={`#${gamePath(d.game)}?c=${d.play}`}>{L('Duelni boshlash')}</a>}
-      <section className="card iq-rating">
+      <section className="card iq-rating rk-board">
         <h3><Trophy size={18} style={{ verticalAlign: -3 }} />  {L('Duel jadvali')}</h3>
         <ol className="iq-rating-list">
           {d.board.map((r, i) => <li key={r.id} className={mine.has(r.id) ? 'me' : ''}><span>{i + 1}</span><span>{r.nickname || L('Mehmon')}</span><strong>{r.score}</strong></li>)}

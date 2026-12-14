@@ -3,7 +3,7 @@
 // Chaqiruv havolasi #/games/iq?c=<id>: do'st xuddi shu savollarni yechadi va natijalar solishtiriladi.
 // O'yin bepul va ro'yxatdan o'tishsiz (egasi, 2026-12-14): mehmon ismini ixtiyoriy yozadi; reyting faqat hisobi borlar uchun.
 import { useEffect, useRef, useState } from 'react';
-import { Copy, Image as ImageIcon, Send, Trophy } from 'lucide-react';
+import { Copy, Image as ImageIcon, Send } from 'lucide-react';
 import { IqFigure } from '../../components/IqFigure';
 import { fetchIqChallenge, fetchIqRating, getAccount, myRefCode, startIq, submitIq, type IqChallenger, type IqRating, type IqResult } from '../../lib/account';
 import type { IqItem, IqKind } from '../../lib/iqTypes';
@@ -13,7 +13,7 @@ import { L, getLang } from '../../i18n';
 import '../../iq.css';
 import '../../games.css';
 import { GameHero } from '../../components/gameLook';
-import { DuelButton, ResultCard, readGuestName, rememberMyPlay, useGuestName } from './RoundKit';
+import { DuelButton, RatingBox, ResultCard, readGuestName, rememberMyPlay, useGuestName } from './RoundKit';
 import { PlayStage } from './PlayStage';
 import { markGamesBack } from '../../components/gamesList';
 
@@ -145,16 +145,9 @@ function Skills({ r }: { r: IqResult }) {
 }
 
 function Rating({ rating }: { rating: IqRating | null }) {
-  if (!rating || rating.players === 0) return null;
-  return (
-    <section className="card iq-rating">
-      <h3><Trophy size={18} style={{ verticalAlign: -3 }} />  {L('IQ reytingi')}</h3>
-      <ol className="iq-rating-list">
-        {rating.top.slice(0, 10).map((row) => <li key={`${row.rank}-${row.nickname}`} className={row.me ? 'me' : ''}><span>{row.rank}</span><span>{row.nickname}</span><strong>{row.iq}</strong></li>)}
-      </ol>
-      <p className="evidence">{rating.me ? L('Sizning o‘rningiz: {0} / {1}', [rating.me.rank, rating.players]) : L('Reytingga kirish uchun testni yakunlang.')}</p>
-    </section>
-  );
+  if (!rating) return null;
+  return <RatingBox title={L('IQ reytingi')} players={rating.players} me={rating.me} empty={L('Reytingga kirish uchun testni yakunlang.')}
+    rows={rating.top.map((r) => ({ key: `${r.rank}-${r.nickname}`, rank: r.rank, name: r.nickname, score: r.iq, me: r.me }))} />;
 }
 
 /** Natijani ulashish: Telegram (chaqiruv havolasi bilan), story rasmi va havolani nusxalash. */
