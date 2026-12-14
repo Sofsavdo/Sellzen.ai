@@ -10,6 +10,7 @@ interface TgWebApp {
   setHeaderColor?(c: string): void; setBackgroundColor?(c: string): void;
   openLink?(url: string, options?: { try_instant_view?: boolean }): void;
   disableVerticalSwipes?(): void; enableVerticalSwipes?(): void;
+  viewportHeight?: number; onEvent?(e: 'viewportChanged', cb: () => void): void; offEvent?(e: 'viewportChanged', cb: () => void): void;
 }
 declare global { interface Window { Telegram?: { WebApp?: TgWebApp }; sellzenTgAuth?: (u: unknown) => void } }
 

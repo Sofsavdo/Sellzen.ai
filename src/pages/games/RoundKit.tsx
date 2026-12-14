@@ -32,7 +32,6 @@ export const myPlays = (): Set<string> => { try { return new Set(JSON.parse(loca
 /** O'yinlar faqat ingliz tilida (egasi, 2026-12-14). */
 export const GAME_LANG: GameLang = 'en';
 export const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1'] as const;
-const levelNote = (v: string): string => ({ A1: L('Boshlang‘ich'), A2: L('Elementar'), B1: L('O‘rta'), B2: L('O‘rtadan yuqori'), C1: L('Yuqori') } as Record<string, string>)[v] ?? '';
 export const gameTitle = (g: RoundGame | 'iq'): string => ({ blitz: L('Blits'), translate: L('So‘z top'), letters: L('So‘z top'), daily: L('Kunlik chaqiruv'), iq: L('IQ test') })[g];
 /** O'yin sahifasi manzili (chaqiruv va duel havolalari uchun). */
 export const gamePath = (g: RoundGame | 'iq'): string => ({ blitz: '/games/blitz', translate: '/games/wordtop', letters: '/games/wordtop', daily: '/games/daily', iq: '/games/iq' })[g];
@@ -59,7 +58,7 @@ export function LevelPicker({ level, onLevel }: { level: string; onLevel: (v: st
     <div className="rk-levels" role="radiogroup" aria-label={L('Daraja')}>
       {LEVELS.map((v) => (
         <button key={v} type="button" role="radio" aria-checked={v === level} className={`rk-level${v === level ? ' on' : ''}`} onClick={() => onLevel(v)}>
-          <b>{v}</b><small>{levelNote(v)}</small>
+          <b>{v}</b>
         </button>
       ))}
     </div>

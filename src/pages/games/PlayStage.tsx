@@ -12,14 +12,19 @@ export function PlayStage({ children, onExit, className = '' }: { children: Reac
     root.dataset.playing = '1';
     window.scrollTo(0, 0);
     const vv = window.visualViewport;
+    // Telegram ichida ko'rinadigan qism WebApp.viewportHeight: oyna undan baland bo'lsa, pastki qism (tugmalar) ekrandan tashqarida qolardi
+    const tg = window.Telegram?.WebApp;
     const fit = (): void => {
-      root.style.setProperty('--play-h', `${Math.round(vv ? vv.height : window.innerHeight)}px`);
+      const own = vv ? vv.height : window.innerHeight;
+      const tgh = tg?.initData && tg.viewportHeight && tg.viewportHeight > 200 ? tg.viewportHeight : Infinity;
+      root.style.setProperty('--play-h', `${Math.round(Math.min(own, tgh))}px`);
       root.style.setProperty('--play-top', `${Math.round(vv ? vv.offsetTop : 0)}px`);
     };
     fit();
     vv?.addEventListener('resize', fit);
     vv?.addEventListener('scroll', fit);
     window.addEventListener('resize', fit);
+    tg?.onEvent?.('viewportChanged', fit);
     return () => {
       delete root.dataset.playing;
       root.style.removeProperty('--play-h');
@@ -27,6 +32,7 @@ export function PlayStage({ children, onExit, className = '' }: { children: Reac
       vv?.removeEventListener('resize', fit);
       vv?.removeEventListener('scroll', fit);
       window.removeEventListener('resize', fit);
+      tg?.offEvent?.('viewportChanged', fit);
     };
   }, []);
   return (
