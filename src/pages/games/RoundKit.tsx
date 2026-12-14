@@ -14,7 +14,7 @@ import { renderResultCard, resultLink, type ResultCardOpts } from '../../lib/sha
 import { webApp } from '../../lib/telegram';
 import { norm, wordHash } from '../../lib/gameWords';
 import { say, stopSpeaking } from '../../lib/speech';
-import { gameArt } from '../../components/gameLook';
+import { gameArt, type GameLook } from '../../components/gameLook';
 import { markGamesBack } from '../../components/gamesList';
 import { L } from '../../i18n';
 import { PlayHead, PlayStage } from './PlayStage';
@@ -79,6 +79,12 @@ export function ChoiceGrid({ items, value, onPick }: { items: { id: string; titl
   );
 }
 
+const autoStarted = new Set<string>();
+/** Havolada go=1 bo'lsa, shu chaqiruv bir marta avtomatik boshlanadi (keyingi «Yana bir bor»da yana oyna ko'rinadi). */
+export const autoGo = (challenge: string): boolean => {
+  if (autoStarted.has(challenge) || new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('go') !== '1') return false;
+  autoStarted.add(challenge); return true;
+};
 export const challengeParam = (): string | null => {
   const c = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('c');
   return c && /^[\w-]{6,40}$/.test(c) ? c : null;
@@ -91,14 +97,52 @@ export function useChallenger(challenge: string | null) {
   useEffect(() => { if (challenge) void fetchRoundChallenge(challenge).then(setInfo).catch(() => setGone(true)); }, [challenge]);
   return { info, gone };
 }
-export function InviteBanner({ who, game, level }: { who: RoundChallenger; game: RoundGame; level?: string }) {
-  const what = `${gameTitle(game)}${level && level !== 'all' ? ` ${level}` : ''}`;
+/** Chaqiruv havolasi (egasi 2026-12-14): do'st o'yindan oldin «Alisher «Blits» o'yinida 1240 ball oldi. Undan o'ta olasanmi?» oynasini
+ *  ko'radi va «O'ynash» bilan darhol xuddi shu savollarni yechadi. line — kim va qaysi o'yinda; score — uning natijasi. */
+export function ChallengeGate({ look, line, name, score, note, err, busy, onPlay, href, children }: {
+  look: GameLook; line: string; name: string; score: number; note: string; err?: string; busy?: boolean;
+  onPlay?: () => void; href?: string; children?: ReactNode;
+}) {
   return (
-    <p className="card iq-versus iq-invite">
-      {who.nickname ? L('{0} «{1}» o‘yinida {2} ball oldi. Undan o‘ta olasizmi?', [who.nickname, what, who.score]) : L('Do‘stingiz «{0}» o‘yinida {1} ball oldi. Undan o‘ta olasizmi?', [what, who.score])}
-    </p>
+    <div className="iq-page rk-page chg-page">
+      <section className="chg">
+        <span className="chg-glow" aria-hidden="true" />
+        <div className="chg-top">
+          <span className="chg-ava" aria-hidden="true">{(name.trim().charAt(0) || '?').toUpperCase()}</span>
+          <img className="chg-art" src={gameArt(look)} alt="" width={64} height={64} decoding="async" />
+        </div>
+        <p className="chg-line">{line}</p>
+        <p className="chg-score"><b>{score}</b><span>{L('ball oldi')}</span></p>
+        <h1 className="chg-ask">{L('Undan o‘ta olasanmi?')}</h1>
+        {err && <p className="card notice">{err}</p>}
+        {href
+          ? <a className="btn big chg-play" href={href}>{L('O‘ynash')}</a>
+          : <button type="button" className="btn big chg-play" disabled={busy} onClick={onPlay}>{L('O‘ynash')}</button>}
+        <p className="chg-note">{note}</p>
+      </section>
+      {children}
+      <button type="button" className="btn chg-other" onClick={backToGames}>{L('Boshqa o‘yinlar')}</button>
+    </div>
   );
 }
+/** Raund o'yinlari uchun tayyor chaqiruv oynasi. */
+export function RoundChallengeGate({ who, game, level, round, challenge }: { who: RoundChallenger; game: RoundGame; level?: string; round: ReturnType<typeof useRound>; challenge: string | null }) {
+  // Duel sahifasida «O'ynash» bosilgan bo'lsa (…?c=<id>&go=1), ikkinchi marta so'ramay darhol boshlanadi
+  useEffect(() => { if (challenge && autoGo(challenge)) void round.begin({ game, challenge }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const what = `${gameTitle(game)}${level && level !== 'all' ? ` ${level}` : ''}`;
+  const look: GameLook = game === 'blitz' ? 'blitz' : game === 'daily' ? 'daily' : 'wordtop';
+  return (
+    <ChallengeGate
+      look={look} name={who.nickname} score={who.score} busy={round.busy} err={round.err}
+      line={who.nickname ? L('{0} «{1}» o‘yinida', [who.nickname, what]) : L('Do‘stingiz «{0}» o‘yinida', [what])}
+      note={L('Bepul, ro‘yxatdan o‘tishsiz. {0} soniya, xuddi shu savollar.', [SPEC_SEC[game]])}
+      onPlay={() => void round.begin({ game, challenge })}
+    />
+  );
+}
+const SPEC_SEC: Record<RoundGame, number> = { blitz: 60, daily: 60, translate: 60, letters: 90 };
+/** Chaqiruv havolasi ochilganda ma'lumot kelguncha o'yin sahifasi ko'rinmasin. */
+export const ChallengeLoading = () => <p className="evidence chg-loading">{L('Yuklanmoqda…')}</p>;
 
 export const readGuestName = (): string => { try { return localStorage.getItem(NAME_KEY) ?? ''; } catch { return ''; } };
 const saveGuestName = (v: string): void => { try { localStorage.setItem(NAME_KEY, v.trim()); } catch { /* */ } };

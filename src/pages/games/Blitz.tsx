@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { L } from '../../i18n';
 import { GameHero } from '../../components/gameLook';
-import { challengeParam, InviteBanner, LevelPicker, RoundRatingCard, RoundResultView, useChallenger, useLevel, useRound, useRoundRating } from './RoundKit';
+import { challengeParam, ChallengeLoading, RoundChallengeGate, LevelPicker, RoundRatingCard, RoundResultView, useChallenger, useLevel, useRound, useRoundRating } from './RoundKit';
 
 export default function Blitz() {
   const [challenge] = useState(challengeParam);
@@ -15,17 +15,17 @@ export default function Blitz() {
 
   if (round.stage) return round.stage;
   if (round.phase === 'done' && round.result) return <RoundResultView r={round.result} ratingTitle={ratingTitle} onAgain={round.again} />;
-  const invited = info && !gone ? info : null;
+  if (challenge && !info && !gone) return <ChallengeLoading />;
+  if (info && !gone) return <RoundChallengeGate who={info} game={info.game} level={info.level} round={round} challenge={challenge} />;
   return (
     <div className="iq-page rk-page">
-      {invited && <InviteBanner who={invited} game={invited.game} level={invited.level} />}
       <GameHero look="blitz" title={L('Blits')}>{L('60 soniya: inglizcha so‘z va to‘rtta variant. Qancha tez va to‘g‘ri javob bersangiz, shuncha ko‘p ball.')}</GameHero>
       {round.err && <p className="card notice">{round.err}</p>}
-      {!invited && <LevelPicker level={level} onLevel={setLevel} />}
-      <button type="button" className="btn primary big rk-start" disabled={round.busy} onClick={() => void round.begin(invited ? { game: 'blitz', challenge } : { game: 'blitz', level })}>
-        {invited ? L('Chaqiruvni qabul qilish') : L('Boshlash')}
+      <LevelPicker level={level} onLevel={setLevel} />
+      <button type="button" className="btn primary big rk-start" disabled={round.busy} onClick={() => void round.begin({ game: 'blitz', level })}>
+        {L('Boshlash')}
       </button>
-      {!invited && <RoundRatingCard rating={rating} title={`${ratingTitle} · ${level}`} />}
+      <RoundRatingCard rating={rating} title={`${ratingTitle} · ${level}`} />
     </div>
   );
 }

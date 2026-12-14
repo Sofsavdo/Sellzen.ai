@@ -12,7 +12,7 @@ import { L, getLang } from '../../i18n';
 import '../../iq.css';
 import '../../games.css';
 import { GameHero } from '../../components/gameLook';
-import { RatingBox, ResultShare, ResultCard, readGuestName, rememberMyPlay, useGuestName } from './RoundKit';
+import { autoGo, ChallengeGate, ChallengeLoading, RatingBox, ResultShare, ResultCard, readGuestName, rememberMyPlay, useGuestName } from './RoundKit';
 import { PlayStage } from './PlayStage';
 import { markGamesBack } from '../../components/gamesList';
 
@@ -190,6 +190,7 @@ export default function IqTest() {
   const [result, setResult] = useState<IqResult | null>(null);
   const [rating, setRating] = useState<IqRating | null>(null);
   const [challenger, setChallenger] = useState<IqChallenger | null>(null);
+  const [gone, setGone] = useState(false);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [challenge] = useState(challengeOf);
@@ -197,7 +198,7 @@ export default function IqTest() {
 
   useEffect(() => {
     void fetchIqRating().then(setRating).catch(() => undefined);
-    if (challenge) void fetchIqChallenge(challenge).then(setChallenger).catch(() => undefined);
+    if (challenge) void fetchIqChallenge(challenge).then(setChallenger).catch(() => setGone(true));
   }, [challenge]);
 
   const start = async () => {
@@ -217,16 +218,24 @@ export default function IqTest() {
       setResult(r); setRating(r.rating); setPhase('done'); window.scrollTo({ top: 0 });
     } catch (e) { setErr((e as Error).message); setPhase('intro'); }
   };
+  // Duel sahifasida «O'ynash» bosilgan bo'lsa (…?c=<id>&go=1), oyna qayta so'ramaydi
+  useEffect(() => { if (challenger && challenge && autoGo(challenge)) void start(); }, [challenger]); // eslint-disable-line react-hooks/exhaustive-deps
   const toIntro = () => { setPhase('intro'); setResult(null); window.scrollTo({ top: 0 }); };
 
   if (phase === 'play' && play) return <Round key={play.id} items={play.items} onDone={(s) => void finish(s)} onExit={toIntro} />;
   if (phase === 'done' && result) return <Done result={result} rating={rating} onAgain={toIntro} />;
 
-  const who = challenger ?? play?.challenger ?? null;
+  // Chaqiruv havolasidan kelgan: avval «Alisher IQ testida 118 ball oldi. Undan o'ta olasanmi?» oynasi va «O'ynash»
+  if (challenge && !challenger && !gone) return <ChallengeLoading />;
+  if (challenger) return (
+    <ChallengeGate
+      look="iq" name={challenger.nickname} score={challenger.iq} busy={busy} err={err} onPlay={() => void start()}
+      line={challenger.nickname ? L('{0} IQ testida', [challenger.nickname]) : L('Do‘stingiz IQ testida')}
+      note={L('Bepul, ro‘yxatdan o‘tishsiz. 25 ta mantiq topshirig‘i, xuddi shu savollar.')}
+    />
+  );
   return (
     <div className="iq-page rk-page">
-      {/* Chaqiruv havolasidan kelgan: sahifa «uning natijasi X, o'ta olasizmi?» bloki bilan boshlanadi */}
-      {who && <p className="card iq-versus iq-invite">{who.nickname ? L('{0} IQ testida {1} ball oldi. Undan o‘ta olasizmi?', [who.nickname, who.iq]) : L('Do‘stingiz IQ testida {0} ball oldi. Undan o‘ta olasizmi?', [who.iq])}</p>}
       <GameHero look="iq" title={L('IQ test')}>{L('25 ta qisqa mantiq topshirig‘i: shakllar, sonlar, naqshlar. Taxminan 15 daqiqa, bepul. Oxirida IQ sertifikatingizni olasiz.')}</GameHero>
       {err && <p className="card notice">{err}</p>}
       <button type="button" className="btn primary big rk-start" disabled={busy} onClick={() => void start()}>{L('Testni boshlash')}</button>
