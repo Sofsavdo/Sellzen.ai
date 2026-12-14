@@ -6,6 +6,8 @@
 // Sozlash: ELEVENLABS_AGENT_ID (+ ELEVENLABS_AGENT_KEY yoki ELEVENLABS_API_KEY). LIVE_ENGINE=gemini — eski yo'lga qaytarish.
 // Kalit boshqa ElevenLabs hisobiga almashtirilsa ham ishlaydi: server agentni ID bo'yicha, topilmasa nomi bo'yicha qidiradi,
 // u hisobda yo'q bo'lsa o'zi yaratadi (AGENT_TEMPLATE). Shuning uchun Railway'da faqat kalitni almashtirish yetarli.
+import { createHash } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
 import { WebSocket, type RawData } from 'ws';
 import { emotionOf, clampStyle, type LiveEmotion } from './coach';
 import {
@@ -33,6 +35,18 @@ export interface AgentConfig {
   resolved?: Promise<string> | null;
   resolveFailedAt?: number;
   resolveError?: Error;
+  /** shu kalit uchun avval topilgan/yaratilgan agent ID'sini saqlash (qayta ishga tushganda dublikat yaratmaslik uchun) */
+  store?: { get(): string | null; set(id: string): void };
+}
+
+/** Agent ID'sini bazada kalit izi (sha256, 16 belgi) bo'yicha saqlaydi — kalitning o'zi saqlanmaydi. */
+export function agentIdStore(db: DatabaseSync, key: string): NonNullable<AgentConfig['store']> {
+  db.exec('CREATE TABLE IF NOT EXISTS live_agent_ids (key_hash TEXT PRIMARY KEY, agent_id TEXT NOT NULL, updated_at INTEGER NOT NULL)');
+  const h = createHash('sha256').update(key).digest('hex').slice(0, 16);
+  return {
+    get: () => (db.prepare('SELECT agent_id FROM live_agent_ids WHERE key_hash = ?').get(h) as { agent_id?: string } | undefined)?.agent_id ?? null,
+    set: (id) => { db.prepare('INSERT INTO live_agent_ids (key_hash, agent_id, updated_at) VALUES (?, ?, ?) ON CONFLICT(key_hash) DO UPDATE SET agent_id = excluded.agent_id, updated_at = excluded.updated_at').run(h, id, Date.now()); },
+  };
 }
 
 /** Kalit va (ELEVENLABS_AGENT_ID yoki LIVE_ENGINE=elevenlabs) bo'lsa — yoqiq; LIVE_ENGINE=gemini o'chiradi. */
@@ -104,16 +118,35 @@ const elGet = (cfg: AgentConfig, path: string, timeoutMs = 5000) => (cfg.fetchIm
 const elErr = async (what: string, r: Awaited<ReturnType<Fetch>>) => new Error(`${what} HTTP ${r.status}: ${(await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 160)}`);
 
 async function findOrCreateAgent(cfg: AgentConfig, log: (m: string) => void): Promise<string> {
+  const id = await findOrCreateAgentInner(cfg, log);
+  try { cfg.store?.set(id); } catch (e) { log(`[live] agent ID saqlanmadi: ${(e as Error).message.slice(0, 80)}`); }
+  return id;
+}
+
+async function findOrCreateAgentInner(cfg: AgentConfig, log: (m: string) => void): Promise<string> {
+  // 1) avval shu kalit uchun saqlangan ID (qayta ishga tushganda har safar yangi agent yaratilmasin)
+  let saved: string | null = null;
+  try { saved = cfg.store?.get() ?? null; } catch { saved = null; }
+  if (saved && saved !== cfg.agentId) {
+    const r = await elGet(cfg, `/v1/convai/agents/${encodeURIComponent(saved)}`);
+    if (r.ok) return saved;
+    if (r.status !== 404 && r.status !== 400 && r.status !== 403) throw await elErr('agent', r);
+  }
   if (cfg.agentId) {
     const r = await elGet(cfg, `/v1/convai/agents/${encodeURIComponent(cfg.agentId)}`);
     if (r.ok) return cfg.agentId;
     if (r.status !== 404 && r.status !== 400 && r.status !== 403) throw await elErr('agent', r); // kredit/tarmoq xatosida yangisini yaratmaymiz
     log(`[live] agent ${cfg.agentId} bu kalit hisobida yo'q (HTTP ${r.status}) — nomi bo'yicha qidirilmoqda`);
   }
-  const l = await elGet(cfg, `/v1/convai/agents?page_size=100&search=${encodeURIComponent(AGENT_NAME)}`);
-  if (!l.ok) throw await elErr('agents list', l);
-  const found = ((await l.json()) as { agents?: { agent_id: string; name: string }[] }).agents?.find((a) => a.name === AGENT_NAME);
-  if (found) { log(`[live] agent nomi bo'yicha topildi: ${found.agent_id}`); return found.agent_id; }
+  // 2) nomi bo'yicha: avval qidiruv bilan, topilmasa butun ro'yxatdan (qidiruv parametri nomni har doim topmaydi)
+  type Listed = { agent_id: string; name?: string; created_at_unix_secs?: number };
+  for (const q of [`&search=${encodeURIComponent(AGENT_NAME)}`, '']) {
+    const l = await elGet(cfg, `/v1/convai/agents?page_size=100${q}`);
+    if (!l.ok) throw await elErr('agents list', l);
+    const mine = (((await l.json()) as { agents?: Listed[] }).agents ?? []).filter((a) => a.name === AGENT_NAME)
+      .sort((a, b) => (a.created_at_unix_secs ?? 0) - (b.created_at_unix_secs ?? 0)); // eng eskisi — dublikatlar bo'lsa ham bitta tanlanadi
+    if (mine[0]) { log(`[live] agent nomi bo'yicha topildi: ${mine[0].agent_id}${mine.length > 1 ? ` (yana ${mine.length - 1} ta nusxa bor, o'chirish mumkin)` : ''}`); return mine[0].agent_id; }
+  }
   const create = (body: unknown) => (cfg.fetchImpl ?? fetch)(`${cfg.baseUrl}/v1/convai/agents/create`, {
     method: 'POST', headers: { 'xi-api-key': cfg.key, 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000),
   });
