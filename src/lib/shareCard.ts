@@ -76,6 +76,33 @@ export async function renderStory(o: StoryOpts): Promise<Blob | null> {
   return new Promise((r) => c.toBlob((b) => r(b), 'image/png'));
 }
 
+export interface ResultCardOpts { eyebrow: string; big: string; title: string; sub?: string; cta: string; link: string }
+
+/**
+ * O'yin natija kartasi (kvadrat 1080×1080): natija oynasida ko'rinadi va Telegram'da rasm bo'lib ketadi.
+ * Telegram xabari uchun JPEG kerak (savePreparedInlineMessage faqat JPEG qabul qiladi), ekranga PNG.
+ */
+export async function renderResultCard(o: ResultCardOpts, type: 'image/png' | 'image/jpeg' = 'image/png'): Promise<Blob | null> {
+  const S = 1080;
+  const c = document.createElement('canvas'); c.width = S; c.height = S;
+  const g = c.getContext('2d'); if (!g) return null;
+  const bg = g.createLinearGradient(0, 0, S, S); bg.addColorStop(0, '#0B1F3A'); bg.addColorStop(1, '#123f4a');
+  g.fillStyle = bg; g.fillRect(0, 0, S, S);
+  const glow = g.createRadialGradient(S * 0.82, S * 0.12, 20, S * 0.82, S * 0.12, S * 0.8); glow.addColorStop(0, 'rgba(45,212,191,.35)'); glow.addColorStop(1, 'rgba(45,212,191,0)');
+  g.fillStyle = glow; g.fillRect(0, 0, S, S);
+  g.textAlign = 'center';
+  const fit = (text: string, font: (px: number) => string, px: number, max: number) => { let p = px; g.font = font(p); while (p > 24 && g.measureText(text).width > max) { p -= 4; g.font = font(p); } };
+  g.fillStyle = '#5eead4'; g.font = '700 40px Outfit Variable, system-ui, sans-serif'; g.fillText(BRAND.name.toUpperCase(), S / 2, 110);
+  g.fillStyle = '#cbd5e1'; fit(o.eyebrow, (p) => `600 ${p}px Inter Variable, system-ui, sans-serif`, 46, S - 140); g.fillText(o.eyebrow, S / 2, 230);
+  g.fillStyle = '#ffffff'; fit(o.big, (p) => `800 ${p}px Outfit Variable, system-ui, sans-serif`, 280, S - 160); g.fillText(o.big, S / 2, 500);
+  g.fillStyle = '#ffffff'; fit(o.title, (p) => `700 ${p}px Inter Variable, system-ui, sans-serif`, 60, S - 140); g.fillText(o.title, S / 2, 610);
+  if (o.sub) { g.fillStyle = '#fbbf24'; fit(o.sub, (p) => `700 ${p}px Inter Variable, system-ui, sans-serif`, 46, S - 140); g.fillText(o.sub, S / 2, 690); }
+  g.fillStyle = '#ffffff'; fit(o.cta, (p) => `700 ${p}px Inter Variable, system-ui, sans-serif`, 58, S - 140); g.fillText(o.cta, S / 2, 830);
+  g.fillStyle = '#2dd4bf'; g.beginPath(); g.roundRect(S / 2 - 260, 890, 520, 100, 50); g.fill();
+  g.fillStyle = '#0B1F3A'; g.font = '800 46px Outfit Variable, system-ui, sans-serif'; g.fillText(o.link, S / 2, 957);
+  return new Promise((r) => c.toBlob((b) => r(b), type, 0.88));
+}
+
 /** Ulashish (mobil) yoki yuklab olish. */
 export async function shareCard(blob: Blob, name: string, text: string): Promise<'shared' | 'downloaded'> {
   const file = new File([blob], `${name}.png`, { type: 'image/png' });

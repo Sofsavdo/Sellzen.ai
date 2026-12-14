@@ -17192,7 +17192,6 @@
  "Daho yo‘lida": "Гений в пути",
  "Do‘stingiz": "Ваш друг",
  "Do‘stingiz IQ testida {0} ball oldi. Undan o‘ta olasizmi?": "Ваш друг набрал {0} в тесте IQ. Сможете обойти?",
- "Do‘stlaringizni chaqiring": "Бросьте вызов друзьям",
  "Durang! Ikkalangiz ham {0} ball oldingiz.": "Ничья! У вас обоих по {0}.",
  "Eynshteyn (rivoyat)": "Эйнштейн (слух)",
  "Eynshteyn (rivoyatga ko‘ra ~160) sizdan {0} ball oldinda.": "Эйнштейн (по слухам ~160) впереди вас на {0}.",
@@ -17215,7 +17214,6 @@
  "Mendan o‘ta olasanmi?": "Сможешь меня обойти?",
  "Mening IQ natijam": "Мой результат IQ",
  "Mening IQ natijam: {0}. Mendan o‘ta olasanmi?": "Мой результат IQ: {0}. Сможешь меня обойти?",
- "Natija kartasi": "Карточка результата",
  "Natijangiz IQ reytingiga ham kirishi uchun hisob oching. Bu ixtiyoriy.": "Создайте аккаунт, чтобы результат попал и в рейтинг IQ. Это необязательно.",
  "Onlayn mantiq testi, klinik tashxis emas.": "Онлайн-тест на логику, не клинический диагноз.",
  "Onlayn mantiq testi, klinik tashxis emas. Shkala: o‘rtacha 100, og‘ish 15; ko‘proq odam yechgani sari aniqlashadi.": "Онлайн-тест на логику, не клинический диагноз. Шкала: среднее 100, отклонение 15; уточняется с числом участников.",
@@ -17238,7 +17236,6 @@
  "Strateg": "Стратег",
  "Test muddati tugagan. Yangisini boshlang.": "Время теста истекло. Начните новый.",
  "Topshiriq shakli": "Фигура задания",
- "Ular xuddi shu savollarni yechadi va natijasi siznikiga solishtiriladi.": "Они решат те же задания, и их результат сравнят с вашим.",
  "Ushbu sertifikat tasdiqlaydiki,": "Настоящим подтверждается, что",
  "Yakuniy daraja": "Финальный уровень",
  "Yana bir bor": "Ещё раз",
@@ -17265,7 +17262,6 @@
  "Do‘stlar bilan bir xil savollarda, ro‘yxatsiz ham": "Те же вопросы, что у друзей, даже без регистрации",
  "Duel jadvali": "Таблица дуэли",
  "Duel kodi: {0}. Do‘stlaringizni chaqiring!": "Код дуэли: {0}. Позовите друзей!",
- "Duel ochish": "Открыть дуэль",
  "Duel turi noma’lum": "Неизвестный тип дуэли",
  "Duelni boshlash": "Начать дуэль",
  "Haftalik reyting": "Рейтинг недели",
@@ -17332,5 +17328,7 @@
  "{0}ning IQ natijasi": "IQ-результат: {0}",
  "{0}ning natijasi: {1}": "Результат {0}: {1}",
  "Hamkorlik bo‘limi hozircha yopiq": "Раздел партнёрства пока закрыт",
- "Yangi arizalar qabul qilinmayapti. Bo‘lim qayta ochilganda shu sahifada e’lon qilamiz.": "Новые заявки сейчас не принимаются. Когда раздел снова откроется, мы сообщим об этом на этой странице."
+ "Yangi arizalar qabul qilinmayapti. Bo‘lim qayta ochilganda shu sahifada e’lon qilamiz.": "Новые заявки сейчас не принимаются. Когда раздел снова откроется, мы сообщим об этом на этой странице.",
+ "Do‘stlarga yuborish": "Отправить друзьям",
+ "Rasm, taklif va havola birga ketadi. Do‘stingiz xuddi shu savollarni yechadi.": "Картинка, приглашение и ссылка уходят вместе. Друг отвечает на те же вопросы."
 }

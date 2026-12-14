@@ -10,7 +10,9 @@ interface TgWebApp {
   setHeaderColor?(c: string): void; setBackgroundColor?(c: string): void;
   openLink?(url: string, options?: { try_instant_view?: boolean }): void;
   disableVerticalSwipes?(): void; enableVerticalSwipes?(): void;
-  viewportHeight?: number; onEvent?(e: 'viewportChanged', cb: () => void): void; offEvent?(e: 'viewportChanged', cb: () => void): void;
+  viewportHeight?: number; onEvent?(e: string, cb: (p?: { error?: string }) => void): void; offEvent?(e: string, cb: (p?: { error?: string }) => void): void;
+  /** Bot API 8.0+: serverda tayyorlangan xabarni (rasm + matn + havola) o'quvchi tanlagan chatga yuborish. */
+  shareMessage?(id: string, cb?: (sent: boolean) => void): void; openTelegramLink?(url: string): void;
 }
 declare global { interface Window { Telegram?: { WebApp?: TgWebApp }; sellzenTgAuth?: (u: unknown) => void } }
 

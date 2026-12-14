@@ -4,13 +4,14 @@
 // har o'yinning rasmi); raund bir ekranga sig'adi; o'yin boshida yozish maydoni yo'q (ism natija sahifasida, ixtiyoriy).
 // O'yinlar bepul va ro'yxatdan o'tishsiz; reyting faqat hisobi borlar uchun.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Check, Copy, Delete, Image as ImageIcon, Send, SkipForward, Swords, Trophy, Volume2, X } from 'lucide-react';
+import { Check, Delete, Send, SkipForward, Trophy, Volume2, X } from 'lucide-react';
 import {
-  createGameDuel, fetchRoundChallenge, fetchRoundRating, getAccount, myRefCode, setPlayName, startRound, submitRound,
+  fetchRoundChallenge, fetchRoundRating, getAccount, myRefCode, prepareGameShare, setPlayName, startRound, submitRound,
   type ChoiceQ, type GameLang, type LettersQ, type RoundAnswer, type RoundChallenger, type RoundGame, type RoundRating, type RoundResult, type RoundStart, type TileQ,
 } from '../../lib/account';
 import { getProfile, addXp, consumeGame } from '../../lib/store';
-import { renderStory, resultLink, shareCard } from '../../lib/shareCard';
+import { renderResultCard, resultLink, type ResultCardOpts } from '../../lib/shareCard';
+import { webApp } from '../../lib/telegram';
 import { norm, wordHash } from '../../lib/gameWords';
 import { say, stopSpeaking } from '../../lib/speech';
 import { gameArt } from '../../components/gameLook';
@@ -279,31 +280,65 @@ export function useGuestName(kind: 'round' | 'iq', id: string) {
   return { name: guest ? name.trim() : getAccount()?.nickname ?? '', field, ensure };
 }
 
-/** Natijadan duel ochish: do'stlar havola orqali xuddi shu savollarni yechadi, jadvalda hamma ko'rinadi. */
-export function DuelButton({ kind, play, before }: { kind: 'round' | 'iq'; play: string; before?: () => Promise<void> }) {
+const blobToBase64 = (b: Blob): Promise<string> => new Promise((res, rej) => {
+  const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] ?? ''); r.onerror = () => rej(r.error); r.readAsDataURL(b);
+});
+
+/**
+ * Natija kartasi va bitta «Do'stlarga yuborish» tugmasi (Davra'dagidek). Karta oynada darhol ko'rinadi.
+ * Telegram ichida: rasm, taklif matni va havola bitta xabar bo'lib o'quvchi tanlagan chatga ketadi (shareMessage).
+ * Telefon brauzerida: tizimning ulashish oynasi rasm + matn + havola bilan ochiladi. Boshqa joyda: Telegram ulashish sahifasi.
+ */
+export function ResultShare({ card, link, text, file, before, children }: { card: ResultCardOpts; link: string; text: string; file: string; before?: () => Promise<void>; children?: ReactNode }) {
+  const [png, setPng] = useState<File | null>(null);
+  const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const open = async () => {
-    setBusy(true); setErr('');
-    try { await before?.(); const d = await createGameDuel(kind, play); window.location.hash = `#/games/duel/${d.code}`; } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  const stamp = JSON.stringify(card);
+  useEffect(() => {
+    let alive = true, made = '';
+    const t = setTimeout(() => void renderResultCard(card).then((b) => {
+      if (!alive || !b) return;
+      made = URL.createObjectURL(b); setUrl(made); setPng(new File([b], `${file}.png`, { type: 'image/png' }));
+    }), 250); // ism yozilayotganda har harfda qayta chizilmasin
+    return () => { alive = false; clearTimeout(t); if (made) URL.revokeObjectURL(made); };
+  }, [stamp, file]);
+  const plain = `${text}\n${link}`;
+  const tgShareUrl = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+  const send = async () => {
+    const wa = webApp();
+    if (wa?.shareMessage) {
+      setBusy(true);
+      try {
+        await before?.();
+        const jpg = await renderResultCard(card, 'image/jpeg');
+        if (!jpg) throw new Error('rasm');
+        const { id } = await prepareGameShare({ initData: wa.initData, image: await blobToBase64(jpg), text, url: link, button: L('O‘ynash') });
+        const off = () => { wa.offEvent?.('shareMessageFailed', failed); wa.offEvent?.('shareMessageSent', off); };
+        const failed = (p?: { error?: string }) => { off(); if (p?.error !== 'USER_DECLINED') wa.openTelegramLink?.(tgShareUrl); };
+        wa.onEvent?.('shareMessageFailed', failed); wa.onEvent?.('shareMessageSent', off);
+        wa.shareMessage(id);
+      } catch {
+        // Eski Telegram yoki rasm tayyorlanmadi: matn va havola baribir ketadi
+        if (wa.openTelegramLink) wa.openTelegramLink(tgShareUrl); else window.open(tgShareUrl, '_blank');
+      } finally { setBusy(false); }
+      return;
+    }
+    // Ulashish oynasi bosishdan keyin darhol ochilishi kerak: ism serverga parallel yoziladi, kutilmaydi
+    void before?.();
+    const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+    try {
+      if (png && nav.canShare?.({ files: [png] })) { await nav.share({ files: [png], text: plain }); return; }
+      if (nav.share) { await nav.share({ text, url: link }); return; }
+    } catch (e) { if ((e as Error).name === 'AbortError') return; }
+    window.open(tgShareUrl, '_blank', 'noopener');
   };
   return (
-    <>
-      <button type="button" className="btn" disabled={busy} onClick={() => void open()}><Swords size={16} />  {L('Duel ochish')}</button>
-      {err && <span className="evidence">{err}</span>}
-    </>
-  );
-}
-
-export function ShareRow({ link, text, story, duel, before }: { link: string; text: string; story: () => Promise<void>; duel?: ReactNode; before?: () => Promise<void> }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="rk-share-row">
-      <a className="btn primary" target="_blank" rel="noreferrer" href={`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`} onClick={() => void before?.()}><Send size={16} />  {L('Telegramda ulashish')}</a>
-      <button type="button" className="btn" onClick={() => void (before?.() ?? Promise.resolve()).then(story)}><ImageIcon size={16} />  {L('Natija kartasi')}</button>
-      <button type="button" className="btn" onClick={() => void (before?.() ?? Promise.resolve()).then(() => navigator.clipboard?.writeText(`${text} ${link}`)).then(() => setCopied(true))}><Copy size={16} />  {copied ? L('Nusxalandi') : L('Havolani nusxalash')}</button>
-      {duel}
-    </div>
+    <section className="card rk-share">
+      {url ? <img className="rk-card-img" src={url} alt={`${card.eyebrow}: ${card.big}`} width={1080} height={1080} /> : <div className="rk-card-img rk-card-wait" aria-hidden="true" />}
+      {children}
+      <button type="button" className="btn primary big" disabled={busy} onClick={() => void send()}><Send size={18} />  {busy ? L('Tayyorlanmoqda…') : L('Do‘stlarga yuborish')}</button>
+      <p className="evidence">{L('Rasm, taklif va havola birga ketadi. Do‘stingiz xuddi shu savollarni yechadi.')}</p>
+    </section>
   );
 }
 
@@ -312,20 +347,9 @@ function RoundShare({ r }: { r: RoundResult }) {
   useEffect(() => { void myRefCode().then(setRef); }, []);
   const guest = useGuestName('round', r.id);
   const link = resultLink(`${gamePath(r.game)}?c=${r.id}`, ref);
-  const text = shareText(r.game, r.score);
   const sub = r.level !== 'all' ? L('Ingliz tili · {0}', [r.level]) : L('Ingliz tili');
-  const story = async () => {
-    const blob = await renderStory({ eyebrow: guest.name ? L('{0}ning natijasi: {1}', [guest.name, gameTitle(r.game)]) : L('Mening natijam: {0}', [gameTitle(r.game)]), big: String(r.score), title: L('{0} ta to‘g‘ri javob', [r.correct]), sub, cta: L('Mendan o‘ta olasanmi?'), link: 'sellzen.uz' });
-    if (blob) await shareCard(blob, `sellzen-${r.game}-${r.score}`, `${text} ${link}`);
-  };
-  return (
-    <section className="card iq-share">
-      <h3>{L('Do‘stlaringizni chaqiring')}</h3>
-      <p className="evidence">{L('Ular xuddi shu savollarni yechadi va natijasi siznikiga solishtiriladi.')}</p>
-      {guest.field}
-      <ShareRow link={link} text={text} story={story} before={guest.ensure} duel={<DuelButton kind="round" play={r.id} before={guest.ensure} />} />
-    </section>
-  );
+  const card = { eyebrow: guest.name ? L('{0}ning natijasi: {1}', [guest.name, gameTitle(r.game)]) : L('Mening natijam: {0}', [gameTitle(r.game)]), big: String(r.score), title: L('{0} ta to‘g‘ri javob', [r.correct]), sub, cta: L('Mendan o‘ta olasanmi?'), link: 'sellzen.uz' };
+  return <ResultShare card={card} link={link} text={shareText(r.game, r.score)} file={`sellzen-${r.game}-${r.score}`} before={guest.ensure}>{guest.field}</ResultShare>;
 }
 
 /** Reyting: yig'iq holda bitta qator (nom va o'rningiz), bosilganda eng yaxshi 5 ta va o'zingiz ochiladi.

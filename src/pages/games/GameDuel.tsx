@@ -5,8 +5,8 @@ import { ArrowRight, Trophy } from 'lucide-react';
 import { GameHero, GameIcon } from '../../components/gameLook';
 import { L } from '../../i18n';
 import { fetchGameDuel, myRefCode, type GameDuelInfo } from '../../lib/account';
-import { resultLink, renderStory, shareCard } from '../../lib/shareCard';
-import { gamePath, gameTitle, myPlays, ShareRow } from './RoundKit';
+import { resultLink } from '../../lib/shareCard';
+import { gamePath, gameTitle, myPlays, ResultShare } from './RoundKit';
 import '../../iq.css';
 import '../../rounds.css';
 
@@ -38,10 +38,7 @@ export function GameDuelRoom({ code }: { code: string }) {
   const top = d.board[0];
   const link = resultLink(`/games/duel/${d.code}`, ref);
   const text = L('«{0}» duelida eng yaxshi natija {1}. Mendan o‘ta olasanmi?', [what, top?.score ?? 0]);
-  const story = async () => {
-    const blob = await renderStory({ eyebrow: L('Duel'), big: String(top?.score ?? 0), title: what, sub: L('{0} ta ishtirokchi', [d.board.length]), cta: L('Mendan o‘ta olasanmi?'), link: 'sellzen.uz' });
-    if (blob) await shareCard(blob, `sellzen-duel-${d.code}`, `${text} ${link}`);
-  };
+  const card = { eyebrow: L('Duel'), big: String(top?.score ?? 0), title: what, sub: L('{0} ta ishtirokchi', [d.board.length]), cta: L('Mendan o‘ta olasanmi?'), link: 'sellzen.uz' };
   return (
     <div className="iq-page rk-page">
       <p className="card iq-versus iq-invite">
@@ -55,10 +52,7 @@ export function GameDuelRoom({ code }: { code: string }) {
           {d.board.map((r, i) => <li key={r.id} className={mine.has(r.id) ? 'me' : ''}><span>{i + 1}</span><span>{r.nickname || L('Mehmon')}</span><strong>{r.score}</strong></li>)}
         </ol>
       </section>
-      <section className="card iq-share">
-        <h3>{L('Do‘stlaringizni chaqiring')}</h3>
-        <ShareRow link={link} text={text} story={story} />
-      </section>
+      <ResultShare card={card} link={link} text={text} file={`sellzen-duel-${d.code}`} />
     </div>
   );
 }

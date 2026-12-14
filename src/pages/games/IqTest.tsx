@@ -3,17 +3,16 @@
 // Chaqiruv havolasi #/games/iq?c=<id>: do'st xuddi shu savollarni yechadi va natijalar solishtiriladi.
 // O'yin bepul va ro'yxatdan o'tishsiz (egasi, 2026-12-14): mehmon ismini ixtiyoriy yozadi; reyting faqat hisobi borlar uchun.
 import { useEffect, useRef, useState } from 'react';
-import { Copy, Image as ImageIcon, Send } from 'lucide-react';
 import { IqFigure } from '../../components/IqFigure';
 import { fetchIqChallenge, fetchIqRating, getAccount, myRefCode, startIq, submitIq, type IqChallenger, type IqRating, type IqResult } from '../../lib/account';
 import type { IqItem, IqKind } from '../../lib/iqTypes';
 import { addXp, consumeGame } from '../../lib/store';
-import { renderStory, resultLink, shareCard } from '../../lib/shareCard';
+import { resultLink } from '../../lib/shareCard';
 import { L, getLang } from '../../i18n';
 import '../../iq.css';
 import '../../games.css';
 import { GameHero } from '../../components/gameLook';
-import { DuelButton, RatingBox, ResultCard, readGuestName, rememberMyPlay, useGuestName } from './RoundKit';
+import { RatingBox, ResultShare, ResultCard, readGuestName, rememberMyPlay, useGuestName } from './RoundKit';
 import { PlayStage } from './PlayStage';
 import { markGamesBack } from '../../components/gamesList';
 
@@ -150,31 +149,12 @@ function Rating({ rating }: { rating: IqRating | null }) {
     rows={rating.top.map((r) => ({ key: `${r.rank}-${r.nickname}`, rank: r.rank, name: r.nickname, score: r.iq, me: r.me }))} />;
 }
 
-/** Natijani ulashish: Telegram (chaqiruv havolasi bilan), story rasmi va havolani nusxalash. */
+/** Natija kartasi oynada ko'rinadi, bitta tugma uni taklif va havola bilan do'stlarga yuboradi. */
 function Share({ r, guest }: { r: IqResult; guest: ReturnType<typeof useGuestName> }) {
   const [ref, setRef] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
   useEffect(() => { void myRefCode().then(setRef); }, []);
-  const link = resultLink(`/games/iq?c=${r.id}`, ref);
-  const text = L('Mening IQ natijam: {0}. Mendan o‘ta olasanmi?', [r.iq]);
-  const story = async () => {
-    await guest.ensure();
-    const blob = await renderStory({ eyebrow: guest.name ? L('{0}ning IQ natijasi', [guest.name]) : L('Mening IQ natijam'), big: String(r.iq), title: bandTitle(r.band), sub: L('odamlarning {0}% idan yuqori', [r.percentile]), cta: L('Mendan o‘ta olasanmi?'), link: 'sellzen.uz' });
-    if (blob) await shareCard(blob, `sellzen-iq-${r.iq}`, `${text} ${link}`);
-  };
-  return (
-    <section className="card iq-share">
-      <h3>{L('Do‘stlaringizni chaqiring')}</h3>
-      <p className="evidence">{L('Ular xuddi shu savollarni yechadi va natijasi siznikiga solishtiriladi.')}</p>
-      {guest.field}
-      <div className="row">
-        <a className="btn primary" target="_blank" rel="noreferrer" onClick={() => void guest.ensure()} href={`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`}><Send size={16} />  {L('Telegramda ulashish')}</a>
-        <button type="button" className="btn" onClick={() => void story()}><ImageIcon size={16} />  {L('Natija kartasi')}</button>
-        <button type="button" className="btn" onClick={() => void navigator.clipboard?.writeText(`${text} ${link}`).then(() => setCopied(true))}><Copy size={16} />  {copied ? L('Nusxalandi') : L('Havolani nusxalash')}</button>
-        <DuelButton kind="iq" play={r.id} before={guest.ensure} />
-      </div>
-    </section>
-  );
+  const card = { eyebrow: guest.name ? L('{0}ning IQ natijasi', [guest.name]) : L('Mening IQ natijam'), big: String(r.iq), title: bandTitle(r.band), sub: L('odamlarning {0}% idan yuqori', [r.percentile]), cta: L('Mendan o‘ta olasanmi?'), link: 'sellzen.uz' };
+  return <ResultShare card={card} link={resultLink(`/games/iq?c=${r.id}`, ref)} text={L('Mening IQ natijam: {0}. Mendan o‘ta olasanmi?', [r.iq])} file={`sellzen-iq-${r.iq}`} before={guest.ensure}>{guest.field}</ResultShare>;
 }
 
 function Done({ result, rating, onAgain }: { result: IqResult; rating: IqRating | null; onAgain: () => void }) {

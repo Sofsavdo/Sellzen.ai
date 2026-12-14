@@ -46,6 +46,7 @@ import { listStudioTests, publicStudioTests, publishedStudioTests, saveStudioTes
 import { attachLive, liveConfigFromEnv, recordLive } from './live';
 import { EXAMINER_VOICE, EXAM_VOICE_DAILY, TTS_DAILY_LIMIT, TtsError, VOICE_DAILY_ANSWERS, cleanText, estimateCostUsd, isCached, isEmotion, synthesize, ttsConfigFromEnv } from './tts';
 import { backupStatus, startAutoBackup } from './autoBackup';
+import { ShareCardStore, ownLink, preparedBody } from './shareCard';
 import { AttemptLimiter, hashPassword, loginGoogle, normPhone, passwordProblem, phoneRecord, registerPhone, sessionFor, verifyPassword } from './credentials';
 import { clientIp, isPrivateIp, isScannerUa, partnersOpen, ProbeShield } from './shield';
 import { GoogleAuthError, verifyGoogleIdToken } from './google';
@@ -196,6 +197,7 @@ const adminTokenOk = (h: unknown): boolean => { const a = Buffer.from(String(h ?
 // Telegram bot (ixtiyoriy): TELEGRAM_BOT_TOKEN bo'lsa — Telegram orqali kirish, webhook va Mini App tugmasi yoqiladi
 let lastWebhookDeny = 0;
 const bot = botFromEnv();
+const shareCards = new ShareCardStore();
 let botUsername: string | null = bot?.username ?? null;
 /** To'lov hodisasi → admin Telegrami (forum guruhdagi «To'lovlar» bo'limi). Fon rejimida; xato to'lovni to'xtatmaydi. */
 const payNotice = (event: PayEvent, id: string): void => {
@@ -1111,6 +1113,26 @@ const httpServer = createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/games/name') {
       const b = await readJson(req, 512);
       return send(res, 200, setPlayName(db, b.kind, b.id, b.name));
+    }
+    // Natija kartasi Telegram'da (Mini App «Do'stlarga yuborish»): rasm + taklif + havola bitta xabar
+    if (req.method === 'POST' && url.pathname === '/api/games/share-prepared') {
+      if (!bot || !bot.publicUrl) throw new ApiError(503, 'Telegram hali sozlanmagan');
+      const b = await readJson(req, 1_000_000);
+      let u;
+      try { u = verifyInitData(String(b.initData ?? ''), bot.token); } catch (e) { if (e instanceof TgAuthError) throw new ApiError(401, e.message); throw e; }
+      const link = ownLink(b.url, [new URL(bot.publicUrl).host, 'sellzen.uz', 'www.sellzen.uz']);
+      if (!link) throw new ApiError(400, 'Havola noto‘g‘ri');
+      const key = shareCards.put(Buffer.from(String(b.image ?? ''), 'base64'));
+      if (!key) throw new ApiError(400, 'Rasm noto‘g‘ri');
+      const saved = await tgApi<{ id: string }>(bot.token, 'savePreparedInlineMessage', preparedBody(u.id, key, `${bot.publicUrl}/api/games/share-card/${key}.jpg`, { text: b.text, url: link, button: b.button }));
+      return send(res, 200, { id: saved.id });
+    }
+    const gsc = url.pathname.match(/^\/api\/games\/share-card\/([\w-]{16})\.jpg$/);
+    if (gsc && req.method === 'GET') {
+      const img = shareCards.get(gsc[1]!);
+      if (!img) return send(res, 404, { error: 'Topilmadi' });
+      res.writeHead(200, { 'content-type': 'image/jpeg', 'content-length': img.length, 'cache-control': 'public, max-age=86400' });
+      return void res.end(img);
     }
     const gdc = url.pathname.match(/^\/api\/games\/duel\/([A-Za-z0-9]{6})$/);
     if (gdc && req.method === 'GET') return send(res, 200, getGameDuel(db, gdc[1]!));

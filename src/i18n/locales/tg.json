@@ -17192,7 +17192,6 @@
  "Daho yo‘lida": "Дар роҳи нобиға",
  "Do‘stingiz": "Дӯстатон",
  "Do‘stingiz IQ testida {0} ball oldi. Undan o‘ta olasizmi?": "Дӯстатон дар тести IQ {0} хол гирифт. Аз ӯ гузашта метавонед?",
- "Do‘stlaringizni chaqiring": "Дӯстонатонро даъват кунед",
  "Durang! Ikkalangiz ham {0} ball oldingiz.": "Дуранг! Ҳар дуятон {0} хол гирифтед.",
  "Eynshteyn (rivoyat)": "Эйнштейн (ривоят)",
  "Eynshteyn (rivoyatga ko‘ra ~160) sizdan {0} ball oldinda.": "Эйнштейн (тибқи ривоят ~160) аз шумо {0} хол пеш аст.",
@@ -17215,7 +17214,6 @@
  "Mendan o‘ta olasanmi?": "Аз ман гузашта метавонӣ?",
  "Mening IQ natijam": "Натиҷаи IQ-и ман",
  "Mening IQ natijam: {0}. Mendan o‘ta olasanmi?": "Натиҷаи IQ-и ман: {0}. Аз ман гузашта метавонӣ?",
- "Natija kartasi": "Корти натиҷа",
  "Natijangiz IQ reytingiga ham kirishi uchun hisob oching. Bu ixtiyoriy.": "Барои ворид шудани натиҷа ба рейтинги IQ ҳисоб кушоед. Ин ихтиёрӣ аст.",
  "Onlayn mantiq testi, klinik tashxis emas.": "Тести онлайни мантиқӣ, на ташхиси клиникӣ.",
  "Onlayn mantiq testi, klinik tashxis emas. Shkala: o‘rtacha 100, og‘ish 15; ko‘proq odam yechgani sari aniqlashadi.": "Тести онлайни мантиқӣ, на ташхиси клиникӣ. Миқёс: миёна 100, инҳироф 15; ҳар қадар одамон бештар ҳал кунанд, ҳамон қадар дақиқтар мешавад.",
@@ -17238,7 +17236,6 @@
  "Strateg": "Стратег",
  "Test muddati tugagan. Yangisini boshlang.": "Мӯҳлати тест гузаштааст. Тести навро оғоз кунед.",
  "Topshiriq shakli": "Шакли супориш",
- "Ular xuddi shu savollarni yechadi va natijasi siznikiga solishtiriladi.": "Онҳо айнан ҳамин саволҳоро ҳал мекунанд ва натиҷаашон бо натиҷаи шумо муқоиса мешавад.",
  "Ushbu sertifikat tasdiqlaydiki,": "Ин сертификат тасдиқ мекунад, ки",
  "Yakuniy daraja": "Сатҳи ниҳоӣ",
  "Yana bir bor": "Боз як бор",
@@ -17265,7 +17262,6 @@
  "Do‘stlar bilan bir xil savollarda, ro‘yxatsiz ham": "Бо дӯстон дар саволҳои якхела, ҳатто бе сабти ном",
  "Duel jadvali": "Ҷадвали дуэл",
  "Duel kodi: {0}. Do‘stlaringizni chaqiring!": "Рамзи дуэл: {0}. Дӯстонатонро даъват кунед!",
- "Duel ochish": "Кушодани дуэл",
  "Duel turi noma’lum": "Навъи дуэл номаълум",
  "Duelni boshlash": "Оғози дуэл",
  "Haftalik reyting": "Рейтинги ҳафтаина",
@@ -17332,5 +17328,7 @@
  "{0}ning IQ natijasi": "Натиҷаи IQ-и {0}",
  "{0}ning natijasi: {1}": "Натиҷаи {0}: {1}",
  "Hamkorlik bo‘limi hozircha yopiq": "Бахши ҳамкорӣ ҳоло баста аст",
- "Yangi arizalar qabul qilinmayapti. Bo‘lim qayta ochilganda shu sahifada e’lon qilamiz.": "Аризаҳои нав қабул намешаванд. Вақте ки бахш дубора кушода шавад, дар ҳамин саҳифа эълон мекунем."
+ "Yangi arizalar qabul qilinmayapti. Bo‘lim qayta ochilganda shu sahifada e’lon qilamiz.": "Аризаҳои нав қабул намешаванд. Вақте ки бахш дубора кушода шавад, дар ҳамин саҳифа эълон мекунем.",
+ "Do‘stlarga yuborish": "Ба дӯстон фиристодан",
+ "Rasm, taklif va havola birga ketadi. Do‘stingiz xuddi shu savollarni yechadi.": "Расм, даъват ва пайванд якҷоя мераванд. Дӯстатон ба ҳамон саволҳо ҷавоб медиҳад."
 }
