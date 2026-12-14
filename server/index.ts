@@ -61,7 +61,7 @@ import { archive, knownContent, contentVersion, createLesson, createUnit, histor
 import { awardXp, submitXp } from './xp';
 import { leagueView } from './league';
 import { iqChallengeInfo, iqRating, startIq, submitIq } from './iqGame';
-import { createGameDuel, getGameDuel, roundChallengeInfo, roundRating, startRound, submitRound } from './gameRounds';
+import { createGameDuel, getGameDuel, roundChallengeInfo, roundRating, setPlayName, startRound, submitRound } from './gameRounds';
 import { assessmentUsage, hasLangAccess, refundAssessment, requirePaidAi, useAssessment } from './entitle';
 import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, syncTelegramGroupCommands, tgApi, tgUpload, verifyInitData, verifyWidget, webhookSecret } from './telegram';
 import { checkMember, CHANNEL, handleBot, type BotDeps } from './botFlow';
@@ -1098,6 +1098,10 @@ const httpServer = createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/games/duel') {
       const b = await readJson(req, 512);
       return send(res, 200, createGameDuel(db, String(b.token ?? ''), b.kind, b.play, ip));
+    }
+    if (req.method === 'POST' && url.pathname === '/api/games/name') {
+      const b = await readJson(req, 512);
+      return send(res, 200, setPlayName(db, b.kind, b.id, b.name));
     }
     const gdc = url.pathname.match(/^\/api\/games\/duel\/([A-Za-z0-9]{6})$/);
     if (gdc && req.method === 'GET') return send(res, 200, getGameDuel(db, gdc[1]!));

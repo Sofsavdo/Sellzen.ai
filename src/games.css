@@ -9,3 +9,36 @@
 .games-block .game-list { margin: 12px 0 0; }
 .gm-row.g5 { background: var(--brand-50); }
 .game-exit { font-weight: 700; }
+
+/* ---------- O'yin belgisi va rangi (Davra'dan, egasi 2026-12-14): har o'yinning gradienti va 3D rasmi ---------- */
+.g-icon { display: inline-grid; place-items: center; flex: 0 0 auto; overflow: hidden; border-radius: 30%; color: #fff;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 35%) inset, 0 -6px 12px rgb(0 0 0 / 12%) inset, 0 10px 22px -10px var(--tone-glow, rgb(0 0 0 / 60%)); }
+.g-icon img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.g-sm { width: 34px; height: 34px; } .g-md { width: 48px; height: 48px; } .g-lg { width: 58px; height: 58px; }
+.tone-sunrise { background: linear-gradient(135deg, #ffc35c, #ff6b6b); --tone-glow: rgb(255 120 90 / 70%); }
+.tone-ocean { background: linear-gradient(135deg, #4fa8ff, #5a5cff); --tone-glow: rgb(80 120 255 / 70%); }
+.tone-mint { background: linear-gradient(135deg, #37e6b9, #12a6a0); --tone-glow: rgb(40 210 170 / 60%); }
+.tone-coral { background: linear-gradient(135deg, #ff8a6b, #ff4f8b); --tone-glow: rgb(255 80 130 / 65%); }
+.tone-grape { background: linear-gradient(135deg, #a77bff, #6a4dff); --tone-glow: rgb(140 100 255 / 70%); }
+.tone-night { background: linear-gradient(135deg, #5c6bff, #2a2470); --tone-glow: rgb(80 90 255 / 60%); }
+.tone-rose { background: linear-gradient(135deg, #ff8fc8, #c04dff); --tone-glow: rgb(220 90 220 / 60%); }
+.tone-gold { background: linear-gradient(135deg, #ffd66b, #ff9a3d); --tone-glow: rgb(255 170 60 / 65%); }
+
+/* O'yinlar ro'yxati: Davra kartochkalari — tinch fon, chapda rangli belgi */
+.game-list .gm-row, .games-block .gm-row { background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-1); padding: 10px 14px 10px 10px; }
+.game-list .gm-row .gtx b { font-size: 15.5px; }
+.games-head .g-icon { width: 44px; height: 44px; }
+
+/* ---------- O'yin sahifasi tepasi: rangli tasma, rasm, halqalar va tog' cho'qqilari ---------- */
+.game-hero { display: grid; gap: 6px; text-align: center; margin: 0; }
+.game-hero h1 { margin: 6px 0 0; font-size: clamp(1.5rem, 6vw, 2rem); letter-spacing: -.02em; }
+.game-hero-text { margin: 0 auto; max-width: 460px; color: var(--ink-2); font-size: 15px; line-height: 1.45; }
+.route-art { position: relative; overflow: hidden; isolation: isolate; height: 132px; width: 100%; max-width: 480px; margin: 0 auto; border-radius: 28px; display: grid; place-items: center; box-shadow: var(--shadow-2); }
+.route-art .ra-glow { position: absolute; inset: -40% 0 auto; height: 140%; background: radial-gradient(closest-side, rgb(255 255 255 / 40%), transparent); opacity: .45; z-index: -1; }
+.route-art .ra-ring { position: absolute; border: 1.5px solid rgb(255 255 255 / 22%); border-radius: 50%; }
+.route-art .ra-ring.r1 { width: 150px; height: 150px; }
+.route-art .ra-ring.r2 { width: 230px; height: 230px; border-color: rgb(255 255 255 / 12%); }
+.route-art .ra-art { position: relative; z-index: 1; width: 96px; height: 96px; border-radius: 28%; transform: translateY(-6px); animation: ra-float 5s ease-in-out infinite; filter: drop-shadow(0 14px 22px rgb(0 0 0 / 28%)); }
+.route-art .ra-ridge { position: absolute; left: 0; right: 0; bottom: -1px; width: 100%; height: 42px; fill: rgb(13 11 31 / 45%); }
+@keyframes ra-float { 50% { transform: translateY(-12px); } }
+@media (prefers-reduced-motion: reduce) { .route-art .ra-art { animation: none; } }

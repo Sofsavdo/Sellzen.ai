@@ -1,38 +1,169 @@
-/* Til o'yinlari: Blits, So'z top, kunlik chaqiruv, duel (RoundKit) */
-.rk-setup { display: grid; gap: 10px; }
-.rk-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.rk-chip { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
-.rk-chip.small { padding: 6px 12px; min-width: 52px; }
-.rk-chip.on { background: var(--brand); border-color: var(--brand); color: #fff; }
-.rk-stage { display: flex; flex-direction: column; gap: 14px; }
-.rk-timer { display: flex; align-items: center; gap: 10px; }
-.rk-time { min-width: 40px; font-size: 1.4rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-.rk-time.low { color: var(--red, #e5484d); }
-.rk-bar { flex: 1; height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
-.rk-bar i { display: block; height: 100%; background: var(--brand); transition: width .2s linear; }
-.rk-ask { margin: 0; color: var(--ink-2); font-size: 14px; font-weight: 600; }
-.rk-word { margin: 0; font-size: clamp(1.5rem, 6vw, 2.2rem); line-height: 1.2; overflow-wrap: anywhere; text-align: center; }
-.rk-options { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-.rk-option { padding: 14px 12px; min-height: 56px; border-radius: 16px; border: 2px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 1.05rem; font-weight: 600; cursor: pointer; overflow-wrap: anywhere; }
-.rk-option:hover { border-color: var(--brand); }
-.rk-option.picked { border-color: var(--brand); background: var(--brand-50); }
+/* O'yinlar (Davra ko'rinishi, egasi 2026-12-14): butun ekranli raund, halqali taymer, A/B/C/D javoblar, harflar, natija kartasi */
+
+/* ---------- Raund butun ekranni egallaydi, sahifa aylanmaydi (PlayStage) ---------- */
+html[data-playing] .app-header,
+html[data-playing] .tabbar,
+html[data-playing] .site-footer,
+html[data-playing] .planrun,
+html[data-playing] .support-fab,
+html[data-playing] .subnav,
+html[data-playing] main.container > .back-link,
+html[data-playing] .toasts,
+html[data-playing] .update-bar { display: none !important; }
+html[data-playing], html[data-playing] body { overflow: hidden; overscroll-behavior: none; }
+html[data-playing] body { padding-bottom: 0; }
+/* Balandlik ko'rinadigan oynadan (klaviatura ochilsa ham raund uning ustida qoladi) */
+html[data-playing] main.container {
+  position: fixed; left: 0; right: 0; top: var(--play-top, 0px);
+  height: var(--play-h, 100svh); min-height: 0; max-width: 560px; margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 12px);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+html[data-playing] main.container > * { flex: 0 0 auto; }
+html[data-playing] main.container > .play-stage { flex: 1 1 auto; }
+.play-stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; text-align: center; }
+.play-stage > * { margin: 0; }
+.play-exit { position: absolute; top: 0; left: 0; z-index: 3; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); cursor: pointer; }
+.play-stage > .play-head { padding-left: 52px; min-height: 40px; }
+
+/* Taymer: halqa, soniyalar, «3 / 40» va yupqa chiziq */
+.rk-timer { display: grid; grid-template-columns: auto auto 1fr; align-items: center; column-gap: 10px; text-align: left; }
+.rk-timer svg { width: 44px; height: 44px; transform: rotate(-90deg); }
+.rk-ring-track { fill: none; stroke: var(--surface-2); stroke-width: 4; }
+.rk-ring-arc { fill: none; stroke: var(--brand); stroke-width: 4; stroke-linecap: round; transition: stroke-dashoffset .25s linear; }
+.rk-ring-arc.low { stroke: #e5484d; }
+.rk-secs { font-size: 1.05rem; font-variant-numeric: tabular-nums; min-width: 3.2ch; }
+.rk-progress { display: grid; gap: 4px; min-width: 0; }
+.rk-progress progress { width: 100%; height: 6px; border: 0; border-radius: 99px; overflow: hidden; background: var(--surface-2); accent-color: var(--brand); appearance: none; }
+.rk-progress progress::-webkit-progress-bar { background: var(--surface-2); border-radius: 99px; }
+.rk-progress progress::-webkit-progress-value { background: var(--brand); border-radius: 99px; }
+.rk-progress progress::-moz-progress-bar { background: var(--brand); border-radius: 99px; }
+.rk-progress span { color: var(--ink-2); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Savol kartasi: savol — asosiy narsa */
+.play-stage .question-card { flex: 0 0 auto; display: grid; gap: 8px; justify-items: center; padding: 14px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-1); animation: rk-in .22s ease-out; }
+.rk-ask { margin: 0; color: var(--ink-2); font-size: 13.5px; font-weight: 600; }
+.play-stage .play-question { display: grid; place-items: center; min-height: 10svh; margin: 0; font-size: clamp(1.3rem, 6vw, 1.85rem); font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.speak-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 4px 14px; border-radius: 999px; background: var(--brand-50); color: var(--ink); border: 1px solid color-mix(in srgb, var(--brand) 45%, transparent); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+@keyframes rk-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .play-stage .question-card { animation: none; } }
+
+/* To'rtta javob: tinch kartochkalar va rangli harf belgisi (rang o'rniga savolni o'qishga undaydi) */
+.play-stage .rk-answers { flex: 1 1 auto; min-height: 0; display: grid; grid-template-rows: repeat(4, minmax(52px, 76px)); align-content: start; gap: 10px; }
+.play-stage .rk-answer { display: flex; align-items: center; gap: 12px; min-height: 0; height: 100%; padding: 8px 14px; text-align: left; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; font: inherit; font-size: clamp(1rem, 4.4vw, 1.2rem); font-weight: 650; cursor: pointer; box-shadow: var(--shadow-1); transition: background .12s, border-color .12s, transform .12s; }
+.play-stage .rk-answer:disabled { opacity: 1; cursor: default; }
+.answer-letter { flex: 0 0 auto; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; font-weight: 800; font-size: .95rem; color: #fff; background: #2f6fe4; }
+.rk-answer.a1 .answer-letter { background: #129a7a; } .rk-answer.a2 .answer-letter { background: #d9770a; } .rk-answer.a3 .answer-letter { background: #d03a52; }
+.answer-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+.play-stage .rk-answer.picked { background: var(--brand-50); border-color: var(--brand); transform: scale(.985); }
+
+/* So'z top: katakchalar va harflar */
 .rk-slots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 48px; }
-.rk-slot { width: 40px; height: 48px; display: grid; place-items: center; border-radius: 10px; border-bottom: 3px solid var(--line); font-size: 1.4rem; font-weight: 800; }
+.rk-slot { width: 38px; height: 46px; display: grid; place-items: center; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); border-bottom: 3px solid var(--line); font-size: 1.35rem; font-weight: 800; text-transform: lowercase; }
 .rk-slot.full { border-color: var(--brand); }
-.rk-current { align-items: center; font-size: 1.8rem; font-weight: 800; letter-spacing: .08em; border-radius: 14px; background: var(--surface-2); }
-.rk-current.ok { background: var(--green-50); }
-.rk-current.bad, .rk-current.dup { background: var(--peach-50); }
-.rk-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.rk-tile { width: 48px; height: 52px; border-radius: 12px; border: 0; background: var(--lilac-50); color: var(--ink); font: inherit; font-size: 1.4rem; font-weight: 800; cursor: pointer; box-shadow: 0 2px 0 var(--line); }
+.rk-tiles { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 8px; }
+.rk-tile { width: 48px; height: 52px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 1.4rem; font-weight: 800; cursor: pointer; box-shadow: 0 3px 0 var(--line); text-transform: lowercase; }
+.rk-tile:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--line); }
 .rk-tile:disabled { opacity: .3; cursor: default; }
-.rk-letters .rk-tile { width: 54px; height: 58px; font-size: 1.6rem; }
-.rk-row { justify-content: center; flex-wrap: wrap; gap: 8px; }
-.rk-found { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.rk-found li { padding: 4px 10px; border-radius: 999px; background: var(--green-50); font-weight: 700; }
-.rk-score { text-align: center; }
-.rk-score p { margin: 4px 0; }
-.rk-review h3 { margin-top: 0; }
-.rk-review ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.rk-letters .rk-tile { width: 52px; height: 56px; font-size: 1.55rem; }
+.rk-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.rk-actions .btn { height: 46px; }
+.rk-current { display: grid; place-items: center; min-height: 56px; padding: 4px 12px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); font-size: 1.8rem; font-weight: 800; letter-spacing: .08em; overflow-wrap: anywhere; }
+.rk-current.ok { background: var(--green-50); border-color: transparent; }
+.rk-current.bad, .rk-current.dup, .rk-current.short { background: var(--peach-50); border-color: transparent; }
+.rk-note { min-height: 1.4em; color: var(--ink-2); font-size: 13.5px; }
+.rk-note.warn { color: var(--ink); font-weight: 600; }
+/* Topilgan so'zlar o'z qutisi ichida aylanadi, sahifa emas */
+.play-stage .found-words { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.play-stage .found-words li { padding: 5px 12px; border-radius: 999px; background: var(--green-50); font-weight: 700; }
+.rk-finish { flex: 0 0 auto; width: 100%; }
+
+/* Kichik ekranda hammasi sig'sin */
+@media (max-height: 640px) {
+  .play-stage { gap: 8px; }
+  .play-stage .play-question { min-height: 0; font-size: clamp(1.15rem, 5vw, 1.5rem); }
+  .play-stage .question-card { padding: 10px; gap: 4px; }
+  .play-stage .rk-answers { grid-template-rows: repeat(4, minmax(44px, 60px)); gap: 8px; }
+  .rk-tile { width: 42px; height: 46px; font-size: 1.2rem; }
+  .rk-letters .rk-tile { width: 46px; height: 50px; }
+  .rk-current { min-height: 46px; font-size: 1.5rem; }
+}
+
+/* ---------- O'yin oldi sahifasi ---------- */
+.rk-page { gap: 14px; }
+.rk-levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.rk-level { display: grid; justify-items: center; gap: 2px; padding: 10px 4px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; box-shadow: var(--shadow-1); }
+.rk-level b { font-size: 1.1rem; }
+.rk-level small { color: var(--ink-2); font-size: 11px; line-height: 1.2; text-align: center; }
+.rk-level.on { border-color: var(--brand); background: var(--brand-50); box-shadow: 0 0 0 1px var(--brand) inset; }
+.rk-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rk-choice { display: grid; gap: 4px; justify-items: center; align-content: center; min-height: 92px; padding: 12px; border-radius: 20px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; text-align: center; cursor: pointer; box-shadow: var(--shadow-1); }
+.rk-choice b { font-size: 1.02rem; }
+.rk-choice small { color: var(--ink-2); font-size: 12.5px; line-height: 1.3; }
+.rk-choice.on { border-color: var(--brand); background: var(--brand-50); box-shadow: 0 0 0 1px var(--brand) inset; }
+.rk-start { width: 100%; height: 54px; }
+
+/* ---------- Natija (Davra kartasi) ---------- */
+.rk-result { display: grid; justify-items: center; gap: 2px; text-align: center; padding: 22px 18px; border-radius: 28px; }
+.rk-result-art { width: 96px; height: 96px; filter: drop-shadow(0 12px 24px rgba(255, 200, 97, .35)); }
+.rk-result-title { margin: 6px 0 0; color: var(--ink-2); font-weight: 700; }
+.rk-big { font-size: clamp(2.2rem, 10vw, 2.8rem); font-weight: 800; line-height: 1.1; color: #e8a10c; letter-spacing: -.02em; }
+.rk-result p { margin: 2px 0; }
+.rk-result-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rk-result-actions .btn { width: 100%; }
+.rk-share-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.rk-name { display: grid; gap: 6px; margin-bottom: 12px; font-weight: 600; font-size: 14px; }
+.rk-name input { font-size: 16px; }
+.rk-review summary { cursor: pointer; list-style: none; }
+.rk-review summary h3 { display: inline; margin: 0; }
+.rk-review ul { display: grid; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
 .rk-review li { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
 .rk-review li.miss { opacity: .7; }
-.rk-review li.ok strong { color: var(--teal, inherit); }
+
+/* IQ test raundi: bitta ekranga sig'adi — shakl balandligi ekranga qarab, javoblar va tugmalar pastda */
+.iq-play .iq-head { display: flex; align-items: center; gap: 10px; padding-left: 52px; min-height: 40px; }
+.iq-play .iq-head .evidence { flex: 0 0 auto; font-weight: 700; }
+.iq-play .iq-prompt { font-size: clamp(1rem, 4.2vw, 1.25rem); line-height: 1.25; }
+.iq-play .iq-stem { flex: 0 1 auto; min-height: 0; width: min(100%, 240px, 30svh); }
+.iq-play .iq-options { flex: 0 0 auto; gap: 8px; }
+.iq-play .iq-option { min-height: 56px; max-height: 17svh; }
+.iq-play .iq-option .iq-svg { max-height: calc(17svh - 18px); width: auto; max-width: 100%; }
+.iq-play .iq-actions { margin-top: auto; flex: 0 0 auto; }
+.iq-play .iq-actions .btn { height: 48px; }
+.iq-play .iq-break { margin: auto 0; display: grid; gap: 12px; justify-items: center; }
+@media (max-height: 640px) {
+  .iq-play .iq-stem { width: min(100%, 180px, 26svh); padding: 6px; }
+  .iq-play .iq-option { min-height: 48px; }
+}
+
+/* Javob holati (so'z poygasi): to'g'risi yashil, tanlangan xato qizil */
+.play-stage .rk-answer.right { background: var(--green-50); border-color: #129a7a; }
+.play-stage .rk-answer.bad { background: var(--peach-50); border-color: #d03a52; }
+.rk-lives { display: flex; justify-content: center; gap: 6px; flex: 0 0 auto; }
+.rk-count .rk-badge { display: inline-flex; align-items: center; gap: 4px; min-width: 52px; font-variant-numeric: tabular-nums; }
+.rk-count { padding-left: 52px; }
+
+/* Imlo sinovi: savol kartasi qisqaradi, maydon va tugma pastda — klaviatura ochilganda ham ko'rinadi */
+.rk-spell .question-card { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.rk-hint { margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.35; }
+.rk-type { flex: 0 0 auto; display: grid; gap: 8px; margin-top: auto; }
+.rk-type-input { width: 100%; height: 54px; padding: 0 16px; border-radius: 16px; border: 2px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 1.35rem; font-weight: 700; text-align: center; letter-spacing: .04em; }
+.rk-type-input:focus { outline: none; border-color: var(--brand); }
+.rk-type-input.ok { border-color: #129a7a; background: var(--green-50); }
+.rk-type-input.bad { border-color: #d03a52; background: var(--peach-50); }
+.rk-verdict { margin: 0; font-weight: 700; }
+.rk-verdict.ok { color: #129a7a; }
+.rk-verdict.bad { color: #d03a52; }
+html[data-kb] .rk-spell .rk-hide-kb { display: none; }
+html[data-kb] .rk-spell .play-question { min-height: 0; font-size: clamp(1.15rem, 5vw, 1.5rem); }
+html[data-kb] .rk-spell .question-card { padding: 10px; gap: 4px; }
+
+/* Juftlik: ikki ustun ekran balandligiga yoyiladi */
+.rk-pairs { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rk-pair-col { display: grid; grid-template-rows: repeat(6, minmax(44px, 72px)); align-content: start; gap: 8px; min-height: 0; }
+.rk-pair { min-height: 0; height: 100%; padding: 6px 10px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: clamp(.92rem, 3.9vw, 1.1rem); font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; cursor: pointer; box-shadow: var(--shadow-1); transition: background .12s, border-color .12s, opacity .2s; }
+.rk-pair.en { font-weight: 800; }
+.rk-pair.sel { background: var(--brand-50); border-color: var(--brand); }
+.rk-pair.bad { background: var(--peach-50); border-color: #d03a52; }
+.rk-pair.done { background: var(--green-50); border-color: #129a7a; opacity: .55; cursor: default; }
+@media (max-height: 640px) { .rk-pair-col { grid-template-rows: repeat(6, minmax(38px, 54px)); gap: 6px; } }

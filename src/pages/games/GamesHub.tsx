@@ -1,5 +1,7 @@
 import { ArrowRight } from 'lucide-react';
 import { gamesList } from '../../components/gamesList';
+import { GameIcon } from '../../components/gameLook';
+import '../../games.css';
 import { vocabForLevel } from '../../content/vocab';
 import { isDue, isMastered } from '../../lib/srs';
 import { useProfile } from '../../lib/store';
@@ -28,7 +30,7 @@ export default function GamesHub() {
       </div>
       <div className="game-list">
         {gamesList().map((g) => (
-          <a key={g.href} className={`gm-row ${g.cls}`} href={g.href}><span className="gico">{g.icon}</span><span className="gtx"><b>{g.title}</b><small>{g.text}</small></span><ArrowRight size={18} /></a>
+          <a key={g.href} className="gm-row" href={g.href}><GameIcon look={g.look} /><span className="gtx"><b>{g.title}</b><small>{g.text}</small></span><ArrowRight size={18} /></a>
         ))}
       </div>
       <details className="card fold">

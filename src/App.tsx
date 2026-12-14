@@ -47,6 +47,7 @@ import WordTop from './pages/games/WordTop';
 import Daily from './pages/games/Daily';
 import { GameDuelHub, GameDuelRoom } from './pages/games/GameDuel';
 import { GAME_ROUTE, markGamesBack } from './components/gamesList';
+import { watchKeyboard } from './lib/keyboard';
 import WordRush from './pages/games/WordRush';
 import Pairs from './pages/games/Pairs';
 import Spell from './pages/games/Spell';
@@ -172,6 +173,7 @@ function MainApp() {
   const t = useT();
   const [acc, setAcc] = useState(() => !!getAccount());
   useEffect(() => onAccountChange(() => setAcc(!!getAccount())), []);
+  useEffect(() => watchKeyboard(), []); // klaviatura ochiq: pastdagi panellar yozish maydonini to'smaydi
   // Har sahifada bitta h1 (ekran o'quvchilar uchun): bo'lim nomi menyudan
   const where = sectionOf(hash);
   const section = where?.exact ?? where?.page;

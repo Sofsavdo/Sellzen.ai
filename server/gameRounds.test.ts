@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ApiError, createDb, join as joinPlayer, playerIdOf } from './db';
 import { buildChoice, buildLetters, buildTiles, dictFor, GAME_LANGS, LANG_LEVELS, LETTERS_LANGS, norm } from './games/pools';
 import { scoreChoice, scoreLetters, scoreTiles, SEED_BONUS, speedBonus } from './games/scoring';
-import { createGameDuel, dayOf, DAILY_LEVELS, getGameDuel, roundChallengeInfo, roundRating, roundXp, SPEC, startRound, submitRound } from './gameRounds';
+import { createGameDuel, dayOf, DAILY_LEVELS, getGameDuel, roundChallengeInfo, roundRating, roundXp, setPlayName, SPEC, startRound, submitRound } from './gameRounds';
 import { wordHash } from '../src/lib/gameWords';
 
 // To'plamlar: har til va darajada savollar bor, to'g'ri javob variantlarda bitta, variantlar takrorlanmaydi
@@ -73,35 +73,35 @@ const perfect = (id: string, lang: 'en' | 'de' | 'ru' | 'ko' | 'tr', levels: str
   buildChoice(seedOf(id), lang, levels, n).key.slice(0, 20).map((k) => ({ q: k.id, choice: k.correct, ms }));
 
 // Mehmon: ro'yxatsiz o'ynaydi, natija hisoblanadi, lekin reytingga kirmaydi
-const g = startRound(db, '', { game: 'blitz', lang: 'de', level: 'A1', name: 'Mehmon' }, '1.1.1.1', now);
+const g = startRound(db, '', { game: 'blitz', lang: 'en', level: 'A1', name: 'Mehmon' }, '1.1.1.1', now);
 assert.equal(g.questions!.length, SPEC.blitz.n); assert.equal(g.challenger, null);
 assert.ok(!JSON.stringify(g).includes('"correct"'), 'kalit mijozga yuborilmaydi');
-let r = submitRound(db, '', g.id, { answers: perfect(g.id, 'de', ['A1'], 40) }, now + 40_000);
+let r = submitRound(db, '', g.id, { answers: perfect(g.id, 'en', ['A1'], 40) }, now + 40_000);
 assert.equal(r.correct, 20); assert.ok(r.counted); assert.equal(r.rating.players, 0);
 assert.throws(() => submitRound(db, '', g.id, { answers: [] }, now + 41_000), (e: ApiError) => e.status === 409);
 
 // Hisobli o'yinchi: reytingga kiradi, XP oladi
-const s1 = startRound(db, a.token, { game: 'blitz', lang: 'de', level: 'A1' }, 'x', now);
-r = submitRound(db, a.token, s1.id, { answers: perfect(s1.id, 'de', ['A1'], 40) }, now + 40_000);
+const s1 = startRound(db, a.token, { game: 'blitz', lang: 'en', level: 'A1' }, 'x', now);
+r = submitRound(db, a.token, s1.id, { answers: perfect(s1.id, 'en', ['A1'], 40) }, now + 40_000);
 assert.ok(r.counted); assert.equal(r.xp, roundXp(20, true, false)); assert.equal(r.xp, 40);
 assert.equal(r.rating.me!.rank, 1);
 // Boshqasi tokenisiz yakunlay olmaydi
-const s1b = startRound(db, a.token, { game: 'blitz', lang: 'de', level: 'A1' }, 'x', now);
+const s1b = startRound(db, a.token, { game: 'blitz', lang: 'en', level: 'A1' }, 'x', now);
 assert.throws(() => submitRound(db, b.token, s1b.id, { answers: [] }, now + 1000), (e: ApiError) => e.status === 404);
 // Juda kech yuborilgan natija hisoblanmaydi
-r = submitRound(db, a.token, s1b.id, { answers: perfect(s1b.id, 'de', ['A1'], 40) }, now + 120_000);
+r = submitRound(db, a.token, s1b.id, { answers: perfect(s1b.id, 'en', ['A1'], 40) }, now + 120_000);
 assert.ok(!r.counted && r.flags.includes('late'));
 
 // Chaqiruv: do'st xuddi shu savollarni yechadi va natijalar solishtiriladi
 const info = roundChallengeInfo(db, s1.id);
-assert.deepEqual([info.nickname, info.game, info.lang, info.level], ['Ali', 'blitz', 'de', 'A1']);
+assert.deepEqual([info.nickname, info.game, info.lang, info.level], ['Ali', 'blitz', 'en', 'A1']);
 const c1 = startRound(db, b.token, { challenge: s1.id, game: 'letters', lang: 'en' }, 'x', now);
-assert.deepEqual([c1.game, c1.lang, c1.level, c1.challenger?.nickname], ['blitz', 'de', 'A1', 'Ali']);
+assert.deepEqual([c1.game, c1.lang, c1.level, c1.challenger?.nickname], ['blitz', 'en', 'A1', 'Ali']);
 assert.deepEqual(c1.questions, s1.questions);
-r = submitRound(db, b.token, c1.id, { answers: perfect(c1.id, 'de', ['A1'], 40).slice(0, 5) }, now + 20_000);
+r = submitRound(db, b.token, c1.id, { answers: perfect(c1.id, 'en', ['A1'], 40).slice(0, 5) }, now + 20_000);
 assert.equal(r.versus!.won, false); assert.equal(r.versus!.nickname, 'Ali');
 // O'z chaqiruvi — yangi savollar
-const own = startRound(db, a.token, { challenge: s1.id, game: 'blitz', lang: 'de', level: 'A1' }, 'x', now);
+const own = startRound(db, a.token, { challenge: s1.id, game: 'blitz', lang: 'en', level: 'A1' }, 'x', now);
 assert.equal(own.challenger, null);
 // Hisoblanmagan o'yin chaqiruv bo'lolmaydi
 assert.throws(() => roundChallengeInfo(db, s1b.id), (e: ApiError) => e.status === 404);
@@ -128,14 +128,17 @@ assert.ok(r.counted); assert.equal(r.correct, 3); assert.ok(r.review.length === 
 assert.throws(() => startRound(db, '', { game: 'letters', lang: 'ko' }, '2.2.2.2', now), (e: ApiError) => e.status === 409);
 // Noto'g'ri ma'lumot
 assert.throws(() => startRound(db, '', { game: 'blitz', lang: 'fr', level: 'A1' }, '3.3.3.3', now), (e: ApiError) => e.status === 400);
-assert.throws(() => startRound(db, '', { game: 'blitz', lang: 'de', level: 'C1' }, '3.3.3.3', now), (e: ApiError) => e.status === 400);
+assert.throws(() => startRound(db, '', { game: 'blitz', lang: 'en', level: 'C2' }, '3.3.3.3', now), (e: ApiError) => e.status === 400);
+// O'yinlar faqat ingliz tilida (egasi, 2026-12-14)
+for (const lang of ['de', 'ru', 'ko', 'tr']) assert.throws(() => startRound(db, '', { game: 'blitz', lang, level: 'A1' }, '3.3.3.3', now), (e: ApiError) => e.status === 409);
+assert.throws(() => startRound(db, '', { game: 'daily', lang: 'ru' }, '3.3.3.3', now), (e: ApiError) => e.status === 409);
 
 // Duel: mehmon ham ochadi; do'stlar chaqiruv orqali o'ynab jadvalga tushadi
 const du = createGameDuel(db, '', 'round', g.id, '1.1.1.1', now);
 assert.equal(du.code.length, 6); assert.equal(du.board.length, 1); assert.equal(du.creator, 'Mehmon');
 assert.equal(createGameDuel(db, '', 'round', g.id, '1.1.1.1', now).code, du.code, 'bir o‘yindan bitta duel');
 const j = startRound(db, b.token, { challenge: du.play }, 'x', now);
-submitRound(db, b.token, j.id, { answers: perfect(j.id, 'de', ['A1'], 40).slice(0, 10) }, now + 20_000);
+submitRound(db, b.token, j.id, { answers: perfect(j.id, 'en', ['A1'], 40).slice(0, 10) }, now + 20_000);
 const board = getGameDuel(db, du.code.toLowerCase()).board;
 assert.deepEqual(board.map((x) => x.nickname), ['Mehmon', 'Vali']);
 // Boshqaning hisobli o'yinidan duel ochib bo'lmaydi; hisoblanmagan natijadan ham
@@ -148,5 +151,15 @@ db.prepare("INSERT INTO iq_plays (id, player_id, guest_name, seed, started_at, f
 db.prepare("INSERT INTO iq_plays (id, player_id, guest_name, seed, challenge_of, started_at, finished_at, iq, counted) VALUES ('iqplay02', ?, NULL, 7, 'iqplay01', ?, ?, 124, 1)").run(playerIdOf(db, b.token, now), now, now + 600_000);
 const iqd = createGameDuel(db, '', 'iq', 'iqplay01', '4.4.4.4', now);
 assert.equal(iqd.game, 'iq'); assert.deepEqual(iqd.board.map((x) => x.score), [124, 118]); assert.equal(iqd.creator, 'Sardor');
+
+// Mehmon ismi natijadan keyin yoziladi; hisobli o'yinga va 24 soatdan keyin yozilmaydi
+const gn = startRound(db, '', { game: 'blitz', lang: 'en', level: 'A2' }, '5.5.5.5', now);
+setPlayName(db, 'round', gn.id, '  Zarina  ', now + 60_000);
+assert.equal((db.prepare('SELECT guest_name FROM game_plays WHERE id = ?').get(gn.id) as { guest_name: string }).guest_name, 'Zarina');
+assert.throws(() => setPlayName(db, 'round', s1.id, 'X', now), (e: ApiError) => e.status === 404);
+assert.throws(() => setPlayName(db, 'round', gn.id, 'X', now + 25 * 3_600_000), (e: ApiError) => e.status === 404);
+assert.throws(() => setPlayName(db, 'bad', gn.id, 'X', now), (e: ApiError) => e.status === 400);
+setPlayName(db, 'iq', 'iqplay01', 'Sardor aka', now);
+assert.equal(getGameDuel(db, iqd.code).creator, 'Sardor aka');
 
 console.log('gameRounds: ok');

@@ -50,3 +50,29 @@ export function focusField(el: HTMLInputElement | HTMLTextAreaElement | null | u
   if (document.activeElement !== el) { requestAnimationFrame(go); setTimeout(go, 120); setTimeout(go, 450); }
   clearTimeout(releaseTimer);
 }
+
+// Klaviatura ochiq paytda pastdagi qotirilgan panellar (menyu, reja, yordamchi tugmasi) yozish maydonini to'smasin (egasi, 2026-12-14:
+// "klaviatura chiqqanda ekranni to'sib qo'yyapti"). Android'da klaviatura ko'rinadigan oynani qisqartiradi va pastga qotirilgan panellar
+// klaviatura ustiga chiqib, maydonni yopadi. Telefonda yozish maydoni fokusda bo'lsa <html data-kb> qo'yiladi; CSS bu panellarni yashiradi.
+const TYPING = /^(text|search|email|url|tel|password|number)$/;
+const isTyping = (el: Element | null): boolean => {
+  if (!el || el === proxy) return false;
+  if (el instanceof HTMLTextAreaElement) return !el.readOnly;
+  if (el instanceof HTMLInputElement) return !el.readOnly && TYPING.test(el.type || 'text');
+  return (el as HTMLElement).isContentEditable === true;
+};
+let watching = false;
+/** Bir marta chaqiriladi (ilova ochilganda). */
+export function watchKeyboard(): void {
+  if (watching || typeof document === 'undefined' || !touchDevice()) return;
+  watching = true;
+  const root = document.documentElement;
+  let t: ReturnType<typeof setTimeout> | undefined;
+  const sync = (): void => {
+    clearTimeout(t);
+    // fokus maydondan maydonga o'tganda panellar lip-lip qilmasin: yopilishni biroz kutamiz
+    t = setTimeout(() => { if (isTyping(document.activeElement)) root.dataset.kb = '1'; else delete root.dataset.kb; }, isTyping(document.activeElement) ? 0 : 150);
+  };
+  document.addEventListener('focusin', sync);
+  document.addEventListener('focusout', sync);
+}
