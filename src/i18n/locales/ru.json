@@ -17330,5 +17330,7 @@
  "{0} ball": "{0} очков",
  "{0} ball · x{1}": "{0} очков · x{1}",
  "{0}ning IQ natijasi": "IQ-результат: {0}",
- "{0}ning natijasi: {1}": "Результат {0}: {1}"
+ "{0}ning natijasi: {1}": "Результат {0}: {1}",
+ "Hamkorlik bo‘limi hozircha yopiq": "Раздел партнёрства пока закрыт",
+ "Yangi arizalar qabul qilinmayapti. Bo‘lim qayta ochilganda shu sahifada e’lon qilamiz.": "Новые заявки сейчас не принимаются. Когда раздел снова откроется, мы сообщим об этом на этой странице."
 }

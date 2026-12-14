@@ -17330,5 +17330,7 @@
  "{0} ball": "{0} points",
  "{0} ball · x{1}": "{0} points · x{1}",
  "{0}ning IQ natijasi": "{0}'s IQ score",
- "{0}ning natijasi: {1}": "{0}'s result: {1}"
+ "{0}ning natijasi: {1}": "{0}'s result: {1}",
+ "Hamkorlik bo‘limi hozircha yopiq": "The partnership section is closed for now",
+ "Yangi arizalar qabul qilinmayapti. Bo‘lim qayta ochilganda shu sahifada e’lon qilamiz.": "We aren't accepting new applications. We'll announce it on this page when the section reopens."
 }

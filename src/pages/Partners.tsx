@@ -12,7 +12,7 @@ import { L } from '../i18n';
 
 interface Tier { min: number; som: number }
 interface VideoTerms { baseSom: number; windowDays: number; payDays: number; viewTiers: Tier[]; learnerTiers: Tier[]; instagram: string }
-interface Terms { elchiOk?: boolean; rules: { kind: string; pct: number | null; som: number | null; holdDays: number }[]; invite: { xp: number; days: number }; video: VideoTerms | null; elchi: { som: number; tiers: Tier[]; payDays: number } | null }
+interface Terms { open?: boolean; elchiOk?: boolean; rules: { kind: string; pct: number | null; som: number | null; holdDays: number }[]; invite: { xp: number; days: number }; video: VideoTerms | null; elchi: { som: number; tiers: Tier[]; payDays: number } | null }
 type JoinKind = 'blogger' | 'elchi';
 /** Kirish sahifasiga ketishdan oldingi tanlov: kirgandan keyin shu yo'l darhol bajariladi. */
 const INTENT_KEY = 'sellzen.partner.intent';
@@ -99,6 +99,18 @@ export default function Partners() {
   const best = ex.length ? ex.at(-1)!.parts.reduce((a, b) => a + b, 0) : 0;
 
   const detail = !!(v || el);
+  // Bo'lim yopiq (server PARTNERS_OPEN=1 bo'lmasa): yangi ariza va qo'shilish qabul qilinmaydi. Mavjud hamkorlar shartlarni ko'raveradi.
+  if (terms && terms.open === false && !isPartner) return (
+    <div className="partners">
+      <section className="w-hero partners-hero">
+        <div>
+          <span className="eyebrow"><Megaphone size={15} />  {L('Hamkorlik')}</span>
+          <h1>{L('Hamkorlik bo‘limi hozircha yopiq')}</h1>
+          <p className="lead">{L('Yangi arizalar qabul qilinmayapti. Bo‘lim qayta ochilganda shu sahifada e’lon qilamiz.')}</p>
+        </div>
+      </section>
+    </div>
+  );
   return (
     <div className="partners">
       <section className="w-hero partners-hero">
