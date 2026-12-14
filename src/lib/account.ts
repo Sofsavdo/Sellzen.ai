@@ -238,3 +238,6 @@ export const fetchGameDuel = (code: string): Promise<GameDuelInfo> => call(`/api
 /** Mehmon ismi natija sahifasida yoziladi (o'yin boshida maydon yo'q): chaqiruv va duel jadvalida shu ism ko'rinadi. */
 export const setPlayName = (kind: 'round' | 'iq', id: string, name: string): Promise<{ ok: true }> =>
   call('/api/games/name', json({ kind, id, name }));
+/** Telegram Mini App: natija kartasi (JPEG, base64) + taklif + havola serverda Telegram xabariga aylanadi; qaytgan id WebApp.shareMessage'ga beriladi. */
+export const prepareGameShare = (b: { initData: string; image: string; text: string; url: string; button: string }): Promise<{ id: string }> =>
+  call('/api/games/share-prepared', json(b));

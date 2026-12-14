@@ -17192,7 +17192,6 @@
  "Daho yo‘lida": "Genius in the Making",
  "Do‘stingiz": "Your friend",
  "Do‘stingiz IQ testida {0} ball oldi. Undan o‘ta olasizmi?": "Your friend scored {0} on the IQ test. Can you beat it?",
- "Do‘stlaringizni chaqiring": "Challenge your friends",
  "Durang! Ikkalangiz ham {0} ball oldingiz.": "A draw! You both scored {0}.",
  "Eynshteyn (rivoyat)": "Einstein (rumour)",
  "Eynshteyn (rivoyatga ko‘ra ~160) sizdan {0} ball oldinda.": "Einstein (rumoured ~160) is {0} points ahead of you.",
@@ -17215,7 +17214,6 @@
  "Mendan o‘ta olasanmi?": "Can you beat me?",
  "Mening IQ natijam": "My IQ score",
  "Mening IQ natijam: {0}. Mendan o‘ta olasanmi?": "My IQ score: {0}. Can you beat me?",
- "Natija kartasi": "Result card",
  "Natijangiz IQ reytingiga ham kirishi uchun hisob oching. Bu ixtiyoriy.": "Create an account to also enter the IQ rating. This is optional.",
  "Onlayn mantiq testi, klinik tashxis emas.": "Online reasoning test, not a clinical diagnosis.",
  "Onlayn mantiq testi, klinik tashxis emas. Shkala: o‘rtacha 100, og‘ish 15; ko‘proq odam yechgani sari aniqlashadi.": "An online reasoning test, not a clinical diagnosis. Scale: mean 100, SD 15; it sharpens as more people take it.",
@@ -17238,7 +17236,6 @@
  "Strateg": "Strategist",
  "Test muddati tugagan. Yangisini boshlang.": "This test has expired. Start a new one.",
  "Topshiriq shakli": "Task figure",
- "Ular xuddi shu savollarni yechadi va natijasi siznikiga solishtiriladi.": "They solve the same tasks, and their score is compared with yours.",
  "Ushbu sertifikat tasdiqlaydiki,": "This certifies that",
  "Yakuniy daraja": "Final level",
  "Yana bir bor": "Try again",
@@ -17265,7 +17262,6 @@
  "Do‘stlar bilan bir xil savollarda, ro‘yxatsiz ham": "Same questions as your friends, no sign-up needed",
  "Duel jadvali": "Duel table",
  "Duel kodi: {0}. Do‘stlaringizni chaqiring!": "Duel code: {0}. Invite your friends!",
- "Duel ochish": "Open a duel",
  "Duel turi noma’lum": "Unknown duel type",
  "Duelni boshlash": "Start the duel",
  "Haftalik reyting": "Weekly rating",
@@ -17332,5 +17328,7 @@
  "{0}ning IQ natijasi": "{0}'s IQ score",
  "{0}ning natijasi: {1}": "{0}'s result: {1}",
  "Hamkorlik bo‘limi hozircha yopiq": "The partnership section is closed for now",
- "Yangi arizalar qabul qilinmayapti. Bo‘lim qayta ochilganda shu sahifada e’lon qilamiz.": "We aren't accepting new applications. We'll announce it on this page when the section reopens."
+ "Yangi arizalar qabul qilinmayapti. Bo‘lim qayta ochilganda shu sahifada e’lon qilamiz.": "We aren't accepting new applications. We'll announce it on this page when the section reopens.",
+ "Do‘stlarga yuborish": "Send to friends",
+ "Rasm, taklif va havola birga ketadi. Do‘stingiz xuddi shu savollarni yechadi.": "The picture, invitation and link go together. Your friend answers the same questions."
 }

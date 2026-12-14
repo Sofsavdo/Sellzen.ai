@@ -17192,7 +17192,6 @@
  "Daho yo‘lida": "Гений жолунда",
  "Do‘stingiz": "Досуңуз",
  "Do‘stingiz IQ testida {0} ball oldi. Undan o‘ta olasizmi?": "Досуңуз IQ тестинде {0} упай алды. Андан ашып кете аласызбы?",
- "Do‘stlaringizni chaqiring": "Досторуңузду чакырыңыз",
  "Durang! Ikkalangiz ham {0} ball oldingiz.": "Тең! Экөөңүз тең {0} упай алдыңыздар.",
  "Eynshteyn (rivoyat)": "Эйнштейн (уламыш)",
  "Eynshteyn (rivoyatga ko‘ra ~160) sizdan {0} ball oldinda.": "Эйнштейн (уламыш боюнча ~160) сизден {0} упай алдыда.",
@@ -17215,7 +17214,6 @@
  "Mendan o‘ta olasanmi?": "Менден ашып кете аласыңбы?",
  "Mening IQ natijam": "Менин IQ жыйынтыгым",
  "Mening IQ natijam: {0}. Mendan o‘ta olasanmi?": "Менин IQ жыйынтыгым: {0}. Менден ашып кете аласыңбы?",
- "Natija kartasi": "Жыйынтык картасы",
  "Natijangiz IQ reytingiga ham kirishi uchun hisob oching. Bu ixtiyoriy.": "Жыйынтыгыңыз IQ рейтингине да кириши үчүн аккаунт ачыңыз. Бул милдеттүү эмес.",
  "Onlayn mantiq testi, klinik tashxis emas.": "Онлайн логикалык тест, клиникалык диагноз эмес.",
  "Onlayn mantiq testi, klinik tashxis emas. Shkala: o‘rtacha 100, og‘ish 15; ko‘proq odam yechgani sari aniqlashadi.": "Онлайн логикалык тест, клиникалык диагноз эмес. Шкала: орточо 100, четтөө 15; көбүрөөк адам чечкен сайын тактала берет.",
@@ -17238,7 +17236,6 @@
  "Strateg": "Стратег",
  "Test muddati tugagan. Yangisini boshlang.": "Тесттин мөөнөтү бүттү. Жаңысын баштаңыз.",
  "Topshiriq shakli": "Тапшырма фигурасы",
- "Ular xuddi shu savollarni yechadi va natijasi siznikiga solishtiriladi.": "Алар дал ушул суроолорду чечишет жана жыйынтыгы сиздики менен салыштырылат.",
  "Ushbu sertifikat tasdiqlaydiki,": "Бул сертификат ырастайт:",
  "Yakuniy daraja": "Акыркы деңгээл",
  "Yana bir bor": "Дагы бир жолу",
@@ -17265,7 +17262,6 @@
  "Do‘stlar bilan bir xil savollarda, ro‘yxatsiz ham": "Достор менен бирдей суроолордо, катталбай деле",
  "Duel jadvali": "Дуэль таблицасы",
  "Duel kodi: {0}. Do‘stlaringizni chaqiring!": "Дуэль коду: {0}. Досторуңузду чакырыңыз!",
- "Duel ochish": "Дуэль ачуу",
  "Duel turi noma’lum": "Дуэлдин түрү белгисиз",
  "Duelni boshlash": "Дуэлди баштоо",
  "Haftalik reyting": "Апталык рейтинг",
@@ -17332,5 +17328,7 @@
  "{0}ning IQ natijasi": "{0}: IQ жыйынтыгы",
  "{0}ning natijasi: {1}": "{0} жыйынтыгы: {1}",
  "Hamkorlik bo‘limi hozircha yopiq": "Өнөктөштүк бөлүмү азырынча жабык",
- "Yangi arizalar qabul qilinmayapti. Bo‘lim qayta ochilganda shu sahifada e’lon qilamiz.": "Жаңы арыздар кабыл алынбай жатат. Бөлүм кайра ачылганда ушул бетте жарыялайбыз."
+ "Yangi arizalar qabul qilinmayapti. Bo‘lim qayta ochilganda shu sahifada e’lon qilamiz.": "Жаңы арыздар кабыл алынбай жатат. Бөлүм кайра ачылганда ушул бетте жарыялайбыз.",
+ "Do‘stlarga yuborish": "Досторго жөнөтүү",
+ "Rasm, taklif va havola birga ketadi. Do‘stingiz xuddi shu savollarni yechadi.": "Сүрөт, чакыруу жана шилтеме бирге кетет. Досуңуз ошол эле суроолорго жооп берет."
 }

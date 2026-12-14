@@ -187,3 +187,11 @@ html[data-kb] .rk-spell .question-card { padding: 10px; gap: 4px; }
 .play-stage .rk-slots { gap: clamp(3px, 1.2cqw, 6px); }
 .play-stage .rk-slot { width: clamp(24px, 8.4cqw, 38px); height: clamp(34px, 11cqw, 46px); font-size: clamp(1rem, 5cqw, 1.35rem); }
 .rk-spell .question-card .rk-hint { text-align: center; }
+
+/* Natija kartasi va bitta «Do'stlarga yuborish» tugmasi (Davra'dagidek) */
+.rk-share { display: grid; gap: 12px; justify-items: stretch; }
+.rk-card-img { display: block; width: min(100%, 360px); aspect-ratio: 1; height: auto; justify-self: center; border-radius: 18px; box-shadow: var(--shadow-1); }
+.rk-card-wait { background: linear-gradient(135deg, #0B1F3A, #123f4a); }
+.rk-share .rk-name { justify-self: stretch; }
+.rk-share > .btn.big { width: 100%; justify-content: center; }
+.rk-share > .evidence { margin: 0; text-align: center; }
