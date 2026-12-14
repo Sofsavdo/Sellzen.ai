@@ -4,6 +4,7 @@ import { enqueueMemoryJob, ensureMemoryTable, getMemory, memoryForPrompt, runMem
 import { tzDay, tzDayStart } from './day';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createHandoff, redeemHandoff } from './handoff';
+import { runIncidentCleanup } from './incident';
 import { ApiError, PROGRESS_BODY_MAX, tx, expireIdleSessions, refundGlobalAi, revokeSession, requireRole, roleOf, setRole, staffList, aiCostSummary, byToken, createDb, getProgress, loginTelegram, putProgress, createDuel, getDuel, join, leaderboard, recordAiCost, refundAi, refundGlobalVoiceChars, submitDuel, sync, useAi, useGlobalAi, useGlobalVoiceChars } from './db';
 import { fileURLToPath } from 'node:url';
 import { serveStatic } from './static';
@@ -170,6 +171,7 @@ setInterval(() => { void deliverDue(db, postPartnerWebhook).catch((e) => console
 ensureElchiTables(db);
 ensureCardPayTables(db);
 ensureResetTable(db);
+runIncidentCleanup(db); // 2026-12-14 hujumi: INCIDENT_CLEANUP=plan — ro'yxat logga, =apply — bir marta tozalash
 const seeded = seedContent(db); // statik darslardan bazada yo'qlarini qo'shadi (mavjudlarini o'zgartirmaydi)
 if (seeded) console.log('Kontent: %d ta yangi bo‘lim/dars bazaga qo‘shildi', seeded);
 const hcfg = hamyonConfigFromEnv();
