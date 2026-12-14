@@ -235,3 +235,6 @@ export interface GameDuelInfo {
 export const createGameDuel = (kind: 'round' | 'iq', play: string): Promise<GameDuelInfo> =>
   call('/api/games/duel', json({ token: getAccount()?.token ?? '', kind, play }));
 export const fetchGameDuel = (code: string): Promise<GameDuelInfo> => call(`/api/games/duel/${encodeURIComponent(code)}`);
+/** Mehmon ismi natija sahifasida yoziladi (o'yin boshida maydon yo'q): chaqiruv va duel jadvalida shu ism ko'rinadi. */
+export const setPlayName = (kind: 'round' | 'iq', id: string, name: string): Promise<{ ok: true }> =>
+  call('/api/games/name', json({ kind, id, name }));

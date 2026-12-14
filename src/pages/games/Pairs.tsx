@@ -1,6 +1,7 @@
-import type { Mood } from '../../components/Mascot';
+// Juftlik (ingliz tili): inglizcha so'z va uning ma'nosini juftlash. Ko'rinishi Davra o'yinlaridek (egasi, 2026-12-14):
+// raund butun ekranni egallaydi, ikki ustun bitta ekranga sig'adi, chiqish tugmasi bor.
+import { Clock } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Illo } from '../../components/Illo';
 import { vocabById, vocabForLevel } from '../../content/vocab';
 import { LockCard } from '../../components/Gate';
 import { fmt } from '../../components/hooks';
@@ -8,7 +9,14 @@ import { pickSession } from '../../lib/srs';
 import { addXp, consumeGame, getProfile, recordReview } from '../../lib/store';
 import { distinctWords, shuffle } from '../../lib/vocabGame';
 import { recordWordItem } from '../../lib/adaptive/record';
+import { GameHero } from '../../components/gameLook';
+import { markGamesBack } from '../../components/gamesList';
 import { L } from '../../i18n';
+import '../../games.css';
+import { ResultCard } from './RoundKit';
+import { PlayCount, PlayStage } from './PlayStage';
+
+const backToGames = (): void => { markGamesBack(); window.location.hash = '#/'; };
 
 export default function Pairs() {
   const [phase, setPhase] = useState<'intro' | 'play' | 'end'>('intro');
@@ -20,7 +28,6 @@ export default function Pairs() {
   const [mistakes, setMistakes] = useState<Record<string, number>>({});
   const [elapsed, setElapsed] = useState(0);
   const [earned, setEarned] = useState(0);
-  const [mood, setMood] = useState<Mood>('idle');
   const [locked, setLocked] = useState(false);
   const mistakesRef = useRef<Record<string, number>>({});
 
@@ -35,7 +42,7 @@ export default function Pairs() {
     const ids = distinctWords(pickSession(vocabForLevel(getProfile().level).map((w) => w.id), getProfile().srs, Date.now(), 14), vocabById, 6); // bir xil ma'noli so'zlar bir turda chiqmasin
     setWords(ids);
     setRightOrder(shuffle(ids));
-    setSelL(null); setMatched([]); setMistakes({}); mistakesRef.current = {}; setElapsed(0); setMood('idle');
+    setSelL(null); setMatched([]); setMistakes({}); mistakesRef.current = {}; setElapsed(0);
     setPhase('play');
   }
 
@@ -47,19 +54,17 @@ export default function Pairs() {
       const next = [...matched, id];
       setMatched(next);
       setSelL(null);
-      setMood('happy');
       if (next.length === words.length) {
         const total = Object.values(mistakesRef.current).reduce((a, b) => a + b, 0);
         const xp = Math.max(10, 40 - total * 4 - Math.floor(elapsed / 10) * 2);
         setEarned(xp);
         addXp(xp);
-        setPhase('end');
+        setTimeout(() => { setPhase('end'); window.scrollTo({ top: 0 }); }, 300);
       }
     } else {
       mistakesRef.current = { ...mistakesRef.current, [selL]: (mistakesRef.current[selL] ?? 0) + 1 };
       setMistakes(mistakesRef.current);
       setWrongFlash(id);
-      setMood('sad');
       setTimeout(() => setWrongFlash(null), 400);
       setSelL(null);
     }
@@ -69,11 +74,9 @@ export default function Pairs() {
 
   if (phase === 'intro') {
     return (
-      <div className="card" style={{ textAlign: 'center' }}>
-        <div style={{ display: 'flex', justifyContent: 'center' }}><Illo kind="star" size={96} /></div>
-        <h2>{L('Juftlik')}</h2>
-        <p>{L('So‘z va ma’noni juftlang.')}</p>
-        <button className="btn primary" onClick={start}>{L('Boshlash')}</button>
+      <div className="iq-page rk-page">
+        <GameHero look="pairs" title={L('Juftlik')}>{L('6 ta inglizcha so‘z va 6 ta ma’no. Chapdan so‘zni, o‘ngdan uning ma’nosini tanlang: tez va xatosiz topsangiz, ko‘proq XP olasiz.')}</GameHero>
+        <button type="button" className="btn primary big rk-start" onClick={start}>{L('Boshlash')}</button>
       </div>
     );
   }
@@ -81,36 +84,32 @@ export default function Pairs() {
   if (phase === 'end') {
     const total = Object.values(mistakes).reduce((a, b) => a + b, 0);
     return (
-      <div className="card" style={{ textAlign: 'center' }}>
-        <div style={{ display: 'flex', justifyContent: 'center' }}><Illo kind="star" size={96} /></div>
-        <h2>{L('Hammasi topildi!')}</h2>
-        <p>{L('Vaqt: {0} · Xatolar: {1}', [fmt(elapsed), total])} · <b>+{earned}  {L('XP')}</b></p>
-        <div className="row" style={{ justifyContent: 'center' }}>
-          <button className="btn primary" onClick={start}>{L('Yana o‘ynash')}</button>
-          <a className="btn" href="#/games">{L('O‘yinlar')}</a>
+      <div className="iq-page rk-page">
+        <ResultCard title={L('Hammasi topildi!')} big={fmt(elapsed)} lines={[L('Xatolar: {0}', [total]), `+${earned} ${L('XP')}`]} />
+        <div className="rk-result-actions">
+          <button type="button" className="btn primary" onClick={start}>{L('Yana bir bor')}</button>
+          <button type="button" className="btn" onClick={backToGames}>{L('O‘yinlarga qaytish')}</button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="card">
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <span className="timer">{fmt(elapsed)}</span>
-        <span className="pill">{matched.length} / {words.length}</span>
-      </div>
-      <div className="pairs" style={{ marginTop: 10 }}>
-        <div style={{ display: 'grid', gap: 10 }}>
+    <PlayStage onExit={() => setPhase('intro')} className="rk-pairs-stage">
+      <PlayCount badge={<><Clock size={16} aria-hidden="true" /> {fmt(elapsed)}</>} label={`${matched.length} / ${words.length}`} current={matched.length} max={words.length} />
+      <p className="rk-ask">{L('So‘zni tanlang, keyin uning ma’nosini')}</p>
+      <div className="rk-pairs">
+        <div className="rk-pair-col">
           {words.map((id) => (
-            <button key={id} className={`opt ${matched.includes(id) ? 'done' : selL === id ? 'sel' : ''}`} onClick={() => setSelL(id)}>{vocabById[id].word}</button>
+            <button key={id} type="button" disabled={matched.includes(id)} className={`rk-pair en${matched.includes(id) ? ' done' : selL === id ? ' sel' : ''}`} onClick={() => setSelL(id)}>{vocabById[id].word}</button>
           ))}
         </div>
-        <div style={{ display: 'grid', gap: 10 }}>
+        <div className="rk-pair-col">
           {rightOrder.map((id) => (
-            <button key={id} className={`opt ${matched.includes(id) ? 'done' : wrongFlash === id ? 'bad' : ''}`} onClick={() => pickRight(id)}>{vocabById[id].uz}</button>
+            <button key={id} type="button" disabled={matched.includes(id)} className={`rk-pair${matched.includes(id) ? ' done' : wrongFlash === id ? ' bad' : ''}`} onClick={() => pickRight(id)}>{vocabById[id].uz}</button>
           ))}
         </div>
       </div>
-    </div>
+    </PlayStage>
   );
 }

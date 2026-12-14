@@ -20,6 +20,10 @@ export const SPEC: Record<RoundGame, { sec: number; n: number }> = {
 /** Kunlik chaqiruv hamma uchun bir xil: ingliz tilida A2–B1, boshqa tillarda A1–A2 so'zlari. */
 export const DAILY_LEVELS: Record<GameLang, string[]> = { en: ['A2', 'B1'], de: ['A1', 'A2'], ru: ['A1', 'A2'], ko: ['A1', 'A2'], tr: ['A1', 'A2'] };
 export const PLAY_TTL_MS = 2 * 3_600_000;
+/** O'yin boshlanadigan tillar (egasi, 2026-12-14: "o'yinlar faqat ingliz tili uchun yetarli"). */
+export const PLAY_LANGS: GameLang[] = ['en'];
+/** Mehmon ismini natijadan keyin yozish uchun muddat. */
+const NAME_TTL_MS = 24 * 3_600_000;
 /** Raund tugagach natijani yuborish uchun zaxira vaqt (sanoq, tarmoq). */
 export const LATE_GRACE_SEC = 20;
 const STARTS_PER_HOUR = 60;
@@ -150,6 +154,8 @@ export function startRound(db: DatabaseSync, token: string, body: Record<string,
   }
   if (!isGame(game)) throw new ApiError(400, 'O‘yin turi noma’lum');
   if (!isGameLang(lang)) throw new ApiError(400, 'Tilni tanlang');
+  // O'yinlar faqat ingliz tilida (egasi, 2026-12-14): boshqa tillar so'zlari bazada qoladi, lekin o'yin boshlanmaydi
+  if (!PLAY_LANGS.includes(lang)) throw new ApiError(409, 'O‘yinlar faqat ingliz tilida');
   if (game === 'letters' && !LETTERS_LANGS.includes(lang)) throw new ApiError(409, 'Bu tilda harflar o‘yini hozircha yo‘q. Tarjima rejimini tanlang.');
   if (game === 'daily' || game === 'letters') level = 'all';
   else if (!isLevel(lang, level)) throw new ApiError(400, 'Darajani tanlang');
@@ -281,4 +287,17 @@ export function getGameDuel(db: DatabaseSync, code: string): GameDuel {
   const board = db.prepare(`SELECT g.id, COALESCE(p.nickname, g.guest_name, '') AS nickname, g.score FROM game_plays g LEFT JOIN players p ON p.id = g.player_id
     WHERE (g.id = ? OR g.challenge_of = ?) AND g.counted = 1 ORDER BY g.score DESC, g.finished_at ASC LIMIT 30`).all(d.play_id, d.play_id) as unknown as DuelBoardRow[];
   return { code: d.code, kind: 'round', game: c.game, lang: c.lang, level: c.level, play: c.id, creator: c.nickname, board };
+}
+
+/**
+ * Mehmon ismi natija sahifasida yoziladi (o'yin boshida maydon yo'q, klaviatura o'yinni to'smasin; egasi 2026-12-14).
+ * Faqat mehmon o'yini (hisobli o'yinda ism — hisob nomi), tasodifiy id (72 bit) bilan topiladi, boshlangandan 24 soat ichida.
+ */
+export function setPlayName(db: DatabaseSync, kind: unknown, id: unknown, name: unknown, now = Date.now()): { ok: true } {
+  const table = kind === 'iq' ? 'iq_plays' : kind === 'round' ? 'game_plays' : null;
+  if (!table) throw new ApiError(400, 'O‘yin turi noma’lum');
+  const row = db.prepare(`SELECT player_id, started_at FROM ${table} WHERE id = ?`).get(String(id ?? '').slice(0, 40)) as { player_id: number | null; started_at: number } | undefined;
+  if (!row || row.player_id !== null || now - row.started_at > NAME_TTL_MS) throw new ApiError(404, 'O‘yin topilmadi');
+  db.prepare(`UPDATE ${table} SET guest_name = ? WHERE id = ?`).run(cleanGuestName(name), String(id));
+  return { ok: true };
 }

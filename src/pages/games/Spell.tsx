@@ -1,32 +1,34 @@
-import type { Mood } from '../../components/Mascot';
+// Imlo sinovi (ingliz tili): ma'noga qarab inglizcha so'zni yozish. Ko'rinishi Davra o'yinlaridek (egasi, 2026-12-14).
+// Raund butun ekranni egallaydi; klaviatura ochilganda raund ko'rinadigan oynaga moslashadi (PlayStage), maydon klaviatura ostida qolmaydi.
 import { Volume2 } from 'lucide-react';
-import { Illo } from '../../components/Illo';
 import { useEffect, useRef, useState } from 'react';
 import { focusField, primeKeyboard } from '../../lib/keyboard';
 import { vocabById, vocabForLevel } from '../../content/vocab';
-import { lines, pickLine } from '../../content/lines';
 import { LockCard } from '../../components/Gate';
 import { norm } from '../../lib/grade';
-import { spellingAccepts } from '../../lib/vocabGame';
+import { blankExample, speak, spellingAccepts } from '../../lib/vocabGame';
 import { pickSession } from '../../lib/srs';
-import { addXp, consumeGame, getProfile, recordReview, useProfile } from '../../lib/store';
-import { blankExample, speak } from '../../lib/vocabGame';
+import { addXp, consumeGame, getProfile, recordReview } from '../../lib/store';
 import { recordWordItem } from '../../lib/adaptive/record';
+import { GameHero } from '../../components/gameLook';
+import { markGamesBack } from '../../components/gamesList';
 import { L } from '../../i18n';
+import '../../games.css';
+import { ResultCard } from './RoundKit';
+import { PlayCount, PlayStage } from './PlayStage';
 
 const SIZE = 8;
+const backToGames = (): void => { markGamesBack(); window.location.hash = '#/'; };
 
 export default function Spell() {
-  const profile = useProfile();
   const [phase, setPhase] = useState<'intro' | 'play' | 'end'>('intro');
   const [ids, setIds] = useState<string[]>([]);
   const [i, setI] = useState(0);
   const [text, setText] = useState('');
   const [result, setResult] = useState<'ok' | 'bad' | null>(null);
-  const [mood, setMood] = useState<Mood>('idle');
-  const [msg, setMsg] = useState('');
   const [correct, setCorrect] = useState(0);
   const [earned, setEarned] = useState(0);
+  const [missed, setMissed] = useState<string[]>([]);
   const [locked, setLocked] = useState(false);
   const correctRef = useRef(0);
   const field = useRef<HTMLInputElement>(null);
@@ -37,7 +39,7 @@ export default function Spell() {
     primeKeyboard();
     if (!consumeGame()) { setLocked(true); return; }
     setIds(pickSession(vocabForLevel(getProfile().level).map((w) => w.id), getProfile().srs, Date.now(), SIZE));
-    setI(0); setText(''); setResult(null); setCorrect(0); correctRef.current = 0; setMood('idle'); setMsg(L('Eshiting, o‘ylang, yozing.'));
+    setI(0); setText(''); setResult(null); setCorrect(0); correctRef.current = 0; setMissed([]);
     setPhase('play');
   }
 
@@ -48,9 +50,7 @@ export default function Spell() {
     recordReview(w.id, ok);
     recordWordItem(w.id, ok, 'spelling');
     setResult(ok ? 'ok' : 'bad');
-    if (ok) { correctRef.current += 1; setCorrect(correctRef.current); }
-    setMood(ok ? 'happy' : profile.hardMode ? 'angry' : 'sad');
-    setMsg(pickLine(ok ? (profile.hardMode ? lines.correct.hard : lines.correct.soft) : profile.hardMode ? lines.wrong.hard : lines.wrong.soft));
+    if (ok) { correctRef.current += 1; setCorrect(correctRef.current); } else setMissed((m) => [...m, w.id]);
   }
 
   function next() {
@@ -58,60 +58,65 @@ export default function Spell() {
       const xp = correctRef.current * 6 + (correctRef.current === ids.length ? 10 : 0);
       setEarned(xp);
       addXp(xp);
+      (document.activeElement as HTMLElement | null)?.blur?.();
       setPhase('end');
+      window.scrollTo({ top: 0 });
       return;
     }
-    setI(i + 1); setText(''); setResult(null); setMood('idle'); setMsg('');
+    setI(i + 1); setText(''); setResult(null);
   }
 
   if (locked) return <LockCard track="exam" reason={L('Bugungi bepul o‘yinlar tugadi. Istalgan tarifda o‘yinlar cheksiz.')} />;
 
   if (phase === 'intro') {
     return (
-      <div className="card" style={{ textAlign: 'center' }}>
-        <div style={{ display: 'flex', justifyContent: 'center' }}><Illo kind="pencil" size={96} /></div>
-        <h2>{L('Imlo sinovi')}</h2>
-        <p>{L('Ma’noga qarab inglizcha so‘zni yozing.')}</p>
-        <button className="btn primary" onClick={start}>{L('Boshlash')}</button>
+      <div className="iq-page rk-page">
+        <GameHero look="spell" title={L('Imlo sinovi')}>{L('8 ta so‘z: ma’nosiga qarab inglizchasini yozing. Talaffuzini eshitib olsangiz ham bo‘ladi.')}</GameHero>
+        <button type="button" className="btn primary big rk-start" onClick={start}>{L('Boshlash')}</button>
       </div>
     );
   }
 
   if (phase === 'end') {
     return (
-      <div className="card" style={{ textAlign: 'center' }}>
-        <div style={{ display: 'flex', justifyContent: 'center' }}><Illo kind="pencil" size={96} /></div>
-        <h2>{correct} / {ids.length}</h2>
-        <p><b>+{earned}  {L('XP')}</b></p>
-        <div className="row" style={{ justifyContent: 'center' }}>
-          <button className="btn primary" onClick={start}>{L('Yana o‘ynash')}</button>
-          <a className="btn" href="#/games">{L('O‘yinlar')}</a>
+      <div className="iq-page rk-page">
+        <ResultCard title={L('Imlo sinovi natijasi')} big={`${correct} / ${ids.length}`} lines={[`+${earned} ${L('XP')}`]} />
+        <div className="rk-result-actions">
+          <button type="button" className="btn primary" onClick={start}>{L('Yana bir bor')}</button>
+          <button type="button" className="btn" onClick={backToGames}>{L('O‘yinlarga qaytish')}</button>
         </div>
+        {missed.length > 0 && (
+          <details className="card rk-review" open>
+            <summary><h3>{L('Xato qilgan so‘zlaringiz')}</h3></summary>
+            <ul>{missed.map((id) => <li key={id}><b>{vocabById[id].word}</b><span>{vocabById[id].uz}</span></li>)}</ul>
+          </details>
+        )}
       </div>
     );
   }
 
   const w = vocabById[ids[i]];
+  if (!w) return null;
   return (
-    <div className="card">
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <span className="pill">{i + 1} / {ids.length}</span>
-        <span className="pill">{w.pos} · {w.topic}</span>
+    <PlayStage onExit={() => { (document.activeElement as HTMLElement | null)?.blur?.(); setPhase('intro'); }} className="rk-spell">
+      <PlayCount label={`${i + 1} / ${ids.length}`} current={i} max={ids.length} />
+      <div className="question-card" key={w.id}>
+        <p className="rk-ask">{L('Inglizchasini yozing')}</p>
+        <h2 className="play-question">{w.uz}</h2>
+        <p className="rk-hint rk-hide-kb">{w.def}</p>
+        <p className="rk-hint">{blankExample(w)}</p>
+        <button type="button" className="speak-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => speak(w.word)}><Volume2 size={16} aria-hidden="true" /> {L('Eshitish')}</button>
       </div>
-      <div className="hero" style={{ margin: '10px 0' }}>
-        <div>{msg && <div className="bubble">{msg}</div>}</div>
-      </div>
-      <div className="qword">{w.uz}</div>
-      <p className="evidence">{w.def}</p>
-      <p>{blankExample(w)}</p>
-      <div className="row">
-        <input ref={field} type="text" enterKeyHint="done" autoCorrect="off" autoComplete="off" autoCapitalize="off" spellCheck={false} readOnly={!!result} value={text}
+      <div className="rk-type">
+        <input ref={field} type="text" className={`rk-type-input${result ? ` ${result}` : ''}`} enterKeyHint={result ? 'next' : 'done'} autoCorrect="off" autoComplete="off" autoCapitalize="off" spellCheck={false} readOnly={!!result} value={text}
+          aria-label={L('Inglizcha so‘z')}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (result ? next() : check()); }}
-          placeholder={`${w.word[0]}${' _'.repeat(Math.max(0, w.word.length - 1))}`} style={{ padding: 10, fontSize: 18, borderRadius: 10, border: '2px solid var(--line)', background: 'var(--bg)', color: 'var(--text)' }} />
-        <button className="btn" onMouseDown={(e) => e.preventDefault()} onClick={() => speak(w.word)}><Volume2 size={18} />  {L('Eshitish')}</button>
-        {!result ? <button className="btn primary" onMouseDown={(e) => e.preventDefault()} onClick={check}>{L('Tekshirish')}</button> : <button className="btn primary" onMouseDown={(e) => e.preventDefault()} onClick={() => { primeKeyboard(); next(); }}>{i + 1 >= ids.length ? 'Yakunlash' : L('Keyingi')}</button>}
+          placeholder={`${w.word[0]}${' _'.repeat(Math.max(0, w.word.length - 1))}`} />
+        {result && <p className={`rk-verdict ${result}`}>{result === 'ok' ? L('To‘g‘ri!') : L('To‘g‘ri javob: {0}', [w.word])}</p>}
+        {!result
+          ? <button type="button" className="btn primary rk-finish" disabled={!text.trim()} onMouseDown={(e) => e.preventDefault()} onClick={check}>{L('Tekshirish')}</button>
+          : <button type="button" className="btn primary rk-finish" onMouseDown={(e) => e.preventDefault()} onClick={() => { primeKeyboard(); next(); }}>{i + 1 >= ids.length ? L('Yakunlash') : L('Keyingi')}</button>}
       </div>
-      {result && <p className={result === 'ok' ? 'ok' : 'bad'}>{result === 'ok' ? L('To‘g‘ri!') : L('To‘g‘ri javob: {0}', [w.word])}</p>}
-    </div>
+    </PlayStage>
   );
 }
