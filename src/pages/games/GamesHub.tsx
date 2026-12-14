@@ -1,17 +1,11 @@
-import { ArrowRight, BookOpen, Mic, Puzzle, Swords, Zap } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
+import { gamesList } from '../../components/gamesList';
 import { vocabForLevel } from '../../content/vocab';
 import { isDue, isMastered } from '../../lib/srs';
 import { useProfile } from '../../lib/store';
 import { Illo } from '../../components/Illo';
 import { L } from '../../i18n';
 
-const games = [
-  { href: '#/challenge', icon: <Mic size={26} color="#ff6b5b" />, cls: '', title: L('Jim qolma! — Minora'), text: L('Gapiring — minora o‘sadi') },
-  { href: '#/games/rush', icon: <Zap size={26} color="#ffb02e" />, cls: '', title: L('So‘z poygasi'), text: L('60 soniya, 3 jon, kombo ball') },
-  { href: '#/games/pairs', icon: <Puzzle size={26} color="#5cd6ff" />, cls: 'g2', title: L('Juftlik'), text: L('So‘z va ma’noni juftlang') },
-  { href: '#/games/spell', icon: <BookOpen size={26} color="#ff8fb1" />, cls: 'g3', title: L('Imlo sinovi'), text: L('Misol gapdan so‘zni yozing') },
-  { href: '#/duel', icon: <Swords size={26} color="#8bff9c" />, cls: 'g4', title: L('Duel'), text: L('Do‘st bilan bir xil so‘zlarda') },
-];
 
 export default function GamesHub() {
   const p = useProfile();
@@ -33,7 +27,7 @@ export default function GamesHub() {
         </div>
       </div>
       <div className="game-list">
-        {games.map((g) => (
+        {gamesList().map((g) => (
           <a key={g.href} className={`gm-row ${g.cls}`} href={g.href}><span className="gico">{g.icon}</span><span className="gtx"><b>{g.title}</b><small>{g.text}</small></span><ArrowRight size={18} /></a>
         ))}
       </div>

@@ -1,0 +1,320 @@
+/* IQ test (Davra'dan ko'chirildi: apps/web/src/app/[locale]/theme.css). Shakllar oq qog'ozda — tungi rejimda ham. */
+.iq-page { display: grid; gap: 12px; }
+.iq-stage { display: flex; flex-direction: column; gap: 14px; }
+.iq-stage h2 { margin: 0; }
+.iq-option { color: #1d1740; cursor: pointer; }
+.iq-option:disabled { opacity: .5; }
+.iq-versus { margin: 0; font-weight: 800; text-align: center; background: var(--brand-50); color: var(--ink); }
+.iq-versus.won { background: var(--green-50); }
+.iq-invite { font-size: 1.15rem; padding: 18px 16px; background: linear-gradient(135deg, #ffb48a, #e59ae8 50%, #b9adff); color: #14162b; }
+.iq-name { display: grid; gap: 6px; font-weight: 600; }
+.iq-share .row { flex-wrap: wrap; gap: 8px; }
+.iq-share h3, .iq-rating h3 { margin-top: 0; }
+.iq-skills progress, .iq-break progress { accent-color: var(--brand); }
+.btn.big { padding: 14px 22px; font-size: 1.05rem; }
+.iq-stage {
+  overflow-y: auto;
+}
+.iq-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.iq-head .q-progress {
+  flex: 1 1 auto;
+}
+.iq-prompt {
+  font-size: clamp(1.05rem, 4.6vw, 1.35rem);
+  margin: 0;
+}
+.iq-stem {
+  align-self: center;
+  width: min(100%, 240px, 34svh);
+  padding: 10px;
+  background: #fff;
+  border-radius: var(--r-sm);
+  box-shadow: var(--shadow-1);
+}
+.iq-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.iq-text {
+  display: block;
+  padding: 6px 4px;
+  color: #1d1740;
+  font-weight: 800;
+  font-size: clamp(1.2rem, 6vw, 1.7rem);
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.iq-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.iq-options-text {
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+}
+.iq-option {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 64px;
+  padding: 6px;
+  background: #fff;
+  border: 3px solid transparent;
+  border-radius: 16px;
+  box-shadow: var(--shadow-1);
+}
+.iq-option.picked {
+  border-color: var(--brand);
+  background: #efeaff;
+}
+.iq-letter {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #6b66a0;
+}
+.iq-actions {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 10px;
+  margin-top: auto;
+}
+.iq-result {
+  text-align: center;
+}
+.iq-number {
+  font-family: var(--display);
+  font-size: clamp(4rem, 22vw, 6.5rem);
+  line-height: 1;
+  font-weight: 900;
+  background: linear-gradient(135deg, #ffb48a, #e59ae8 50%, #7b61ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.iq-range {
+  color: var(--muted);
+}
+.iq-skills {
+  list-style: none;
+  padding: 14px 16px;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+  text-align: left;
+}
+.iq-skills li {
+  display: grid;
+  grid-template-columns: 1fr 90px auto;
+  align-items: center;
+  gap: 8px;
+}
+/* progress pips, one per task; a wider gap marks each level */
+.iq-pips {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 2px;
+}
+.iq-pip {
+  flex: 1 1 0;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(127, 120, 180, 0.28);
+}
+.iq-pip.gap {
+  margin-left: 4px;
+}
+.iq-pip.done {
+  background: var(--brand);
+}
+.iq-pip.now {
+  background: var(--brand);
+  opacity: 0.55;
+}
+.iq-break {
+  text-align: center;
+  margin: auto 0;
+}
+.iq-break-level {
+  color: var(--muted);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.iq-break progress {
+  width: 100%;
+}
+/* the certificate */
+.iq-cert {
+  padding: 6px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #f5d27a, #b8862b 45%, #f5d27a);
+  box-shadow: var(--shadow-1);
+}
+.iq-cert-frame {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  padding: 20px 16px 18px;
+  text-align: center;
+  color: #2a1f4d;
+  background: #fffaf0;
+  border: 2px solid #d9b25e;
+  border-radius: 17px;
+}
+.iq-cert-kicker {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: #8a6420;
+}
+.iq-cert-lead {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #6b5a8a;
+}
+.iq-cert-name {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.4rem;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.iq-cert-score {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.iq-cert-unit {
+  font-weight: 900;
+  font-size: 1.2rem;
+  color: #8a6420;
+}
+.iq-cert-title {
+  margin: 0;
+  font-weight: 800;
+  font-size: 1.1rem;
+  color: #5b3fd0;
+}
+.iq-scale {
+  position: relative;
+  width: 100%;
+  height: 58px;
+  margin: 8px 0 4px;
+}
+.iq-scale-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 24px;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #7fd1ff, #7be0a2 40%, #ffd166 70%, #ff7a8a);
+}
+.iq-scale-mark {
+  position: absolute;
+  top: 18px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 0.62rem;
+  white-space: nowrap;
+}
+.iq-scale-mark i {
+  width: 4px;
+  height: 20px;
+  border-radius: 2px;
+  background: #2a1f4d;
+}
+.iq-scale-mark.me i {
+  width: 8px;
+  background: #5b3fd0;
+}
+.iq-scale-mark.me {
+  top: 12px;
+  font-weight: 800;
+  color: #5b3fd0;
+}
+.iq-scale-mark.avg {
+  top: 0;
+  flex-direction: column-reverse;
+}
+.iq-scale-mark.avg b {
+  margin-bottom: 2px;
+}
+.iq-scale-mark.ein {
+  top: 0;
+  flex-direction: column-reverse;
+  transform: translateX(-85%);
+  color: #8a6420;
+}
+.iq-cert-fun {
+  margin: 0;
+  font-size: 0.9rem;
+}
+.iq-cert-meta,
+.iq-cert-date {
+  margin: 0;
+  font-size: 0.75rem;
+  color: #6b5a8a;
+}
+.iq-seal {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: #fff;
+  background: radial-gradient(circle, #e0a93b, #a8741c);
+  box-shadow: 0 0 0 3px #f5d27a;
+}
+.iq-rating-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.iq-rating-list li {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  gap: 8px;
+}
+
+
+.iq-tabs {
+  display: flex;
+  gap: 6px;
+}
+.iq-tabs button {
+  flex: 1;
+  padding: 8px;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  background: rgba(127, 120, 180, 0.16);
+  font-weight: 700;
+}
+.iq-tabs button.on {
+  border-color: var(--brand);
+  background: #efeaff;
+  color: #1d1740;
+}
+.iq-rating-list li.me {
+  font-weight: 800;
+  color: var(--brand);
+}
+
+

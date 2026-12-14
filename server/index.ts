@@ -60,6 +60,7 @@ import { writeFileSync as writeFile, mkdirSync as mkdir } from 'node:fs';
 import { archive, knownContent, contentVersion, createLesson, createUnit, history, publish, publishedUnits, reorder, restore, saveLesson, saveUnit, seedContent, studioTree } from './content';
 import { awardXp, submitXp } from './xp';
 import { leagueView } from './league';
+import { iqChallengeInfo, iqRating, startIq, submitIq } from './iqGame';
 import { assessmentUsage, hasLangAccess, refundAssessment, requirePaidAi, useAssessment } from './entitle';
 import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, syncTelegramGroupCommands, tgApi, tgUpload, verifyInitData, verifyWidget, webhookSecret } from './telegram';
 import { checkMember, CHANNEL, handleBot, type BotDeps } from './botFlow';
@@ -1063,6 +1064,21 @@ const httpServer = createServer(async (req, res) => {
       const token = req.headers['x-token'];
       return send(res, 200, leaderboard(db, period, typeof token === 'string' ? token : undefined));
     }
+    // IQ test (Davra'dan): kalit va urug' faqat serverda; chaqiruv havolasi ma'lumoti mehmonga ham ochiq
+    if (req.method === 'POST' && url.pathname === '/api/iq/start') {
+      const b = await readJson(req);
+      return send(res, 200, startIq(db, String(b.token ?? ''), typeof b.challenge === 'string' ? b.challenge.slice(0, 40) : null, b.name, ip));
+    }
+    if (req.method === 'POST' && url.pathname === '/api/iq/submit') {
+      const b = await readJson(req, 16_384);
+      return send(res, 200, submitIq(db, String(b.token ?? ''), String(b.id ?? ''), b.answers, b.times));
+    }
+    if (req.method === 'GET' && url.pathname === '/api/iq/rating') {
+      const token = req.headers['x-token'];
+      return send(res, 200, iqRating(db, typeof token === 'string' ? token : undefined));
+    }
+    const iqc = url.pathname.match(/^\/api\/iq\/challenge\/([\w-]{6,40})$/);
+    if (iqc && req.method === 'GET') return send(res, 200, iqChallengeInfo(db, iqc[1]!));
     if (req.method === 'POST' && url.pathname === '/api/duel/create') {
       const b = await readJson(req);
       return send(res, 200, createDuel(db, String(b.token ?? '')));
