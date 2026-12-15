@@ -72,12 +72,12 @@ function LimitNote({ msg, kind, subscribed }: { msg: string; kind: 'session' | '
         <p>{msg}</p>
         {kind === 'quota' && !subscribed && <a href="#/pricing">{L('Tariflarni ko‘rish')}</a>}
       </div>
-      {kind === 'quota' && subscribed && <VoicePacks />}
+      {kind === 'quota' && <VoicePacks />}
     </div>
   );
 }
 
-/** Obunachiga: ovozli suhbat uchun qo'shimcha daqiqa paketi (bo'lsa). */
+/** Ovozli suhbat uchun daqiqa paketlari (5 va 15 daqiqa, yonma-yon): obunachiga ham, bepul o'quvchiga ham (2026-12-15). */
 function VoicePacks() {
   const [cfg, setCfg] = useState<PayConfig | null>(null);
   useEffect(() => { void payConfig().then(setCfg); }, []);
@@ -157,7 +157,7 @@ export default function Coach() {
   const nav = useRef<{ route: string; spoke: boolean; timer: ReturnType<typeof setTimeout> | null } | null>(null); // "darsga o't": ustoz tasdiqlab bo'lgach o'tamiz
   const finePointer = typeof window !== 'undefined' && !!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
   const [serverDown, setServerDown] = useState(false);
-  const [minutes, setMinutes] = useState<{ subscribed: boolean; open?: boolean; premium?: boolean; taste?: boolean; left: number; total: number } | null>(null);
+  const [minutes, setMinutes] = useState<{ subscribed: boolean; open?: boolean; premium?: boolean; taste?: boolean; pack?: boolean; left: number; total: number } | null>(null);
   const turns = useRef<Turn[]>([]);
   const liveRef = useRef(false);
   const endRef = useRef<(() => void) | null>(null);
@@ -236,7 +236,7 @@ export default function Coach() {
         onNoVoice: () => { setPhase('idle'); setHint(L('Ovoz eshitilmadi — mikrofonga yaqinroq gapirib ko‘ring.')); },
         onNavigate: (route) => { if (nav.current) return; nav.current = { route, spoke: false, timer: setTimeout(goNav, 7000) }; }, // ustoz tasdiqlamasa ham 7 soniyada o'tamiz
         onError: (msg, beforeReady, resume) => { if (!cur()) return; if (resume && !beforeReady && resumeCall()) return; if (beforeReady) { liveRefCall.current?.end(); liveRefCall.current = null; setLiveFailed(true); done(false); } else { setErr(msg); setLiveFailed(true); end(); } }, // keyingi urinish — oddiy ovozli rejim (STT + matn AI + ovoz)
-        onLimit: (m, kind, resume) => { if (!cur()) return; if (resume && kind === 'session' && resumeCall()) return; setLimitKind(kind); setLimitMsg(m || (kind === 'session' ? L('Suhbat vaqti tugadi — yangi suhbatni boshlashingiz mumkin.') : (minutes?.subscribed ? L('Ovozli suhbat daqiqalaringiz tugadi.') : L('Bepul sinov daqiqalaringiz tugadi. Ustoz bilan gaplashishni davom ettirish uchun tarif oling.')))); end(); },
+        onLimit: (m, kind, resume) => { if (!cur()) return; if (resume && kind === 'session' && resumeCall()) return; setLimitKind(kind); setLimitMsg(m || (kind === 'session' ? L('Suhbat vaqti tugadi — yangi suhbatni boshlashingiz mumkin.') : (minutes?.subscribed || minutes?.pack ? L('Ovozli suhbat daqiqalaringiz tugadi.') : L('Bepul sinov daqiqalaringiz tugadi. Ustoz bilan gaplashishni davom ettirish uchun tarif oling.')))); end(); },
         onClosed: () => { if (!cur()) return; if (settled && liveRef.current) end(); done(false); },
         onEmotion: (e) => setEmotion(e),
       }).then((c) => { liveRefCall.current = c; }).catch(() => { setLiveFailed(true); done(false); });
@@ -405,7 +405,8 @@ export default function Coach() {
   const orb = <div className={`ai-orb-wrap ${phase}`} aria-hidden="true"><AiAvatar phase={phase === 'connecting' ? 'thinking' : phase} emotion={phase === 'speaking' ? emotion : 'neutral'} level={lvl} size={live ? 'var(--face)' : 'min(46vw, 190px)'} look={personaLevel(p)} /></div>;
 
   // Sellzen ustoz — faqat tarif bilan (egasi qarori, 2026-12-08). Xodimlar uchun server `open: true` beradi.
-  if (!live && (acc ? minutes?.open === false : !hasPaidAi(p))) return <LockCard track="grammar" title={L('Sellzen ustoz faqat pullik tarifda')} reason={L('Bepul foydalanuvchilar uchun ovozli ustoz yopiq. Bu xato emas: tarif olsangiz, ustoz darhol ochiladi.')} />;
+  // Bepul o'quvchi daqiqa paketini sotib olib ham ustoz bilan gaplasha oladi (egasi, 2026-12-15).
+  if (!live && (acc ? minutes?.open === false : !hasPaidAi(p))) return <div className="tutor"><LockCard track="grammar" title={L('Sellzen ustoz faqat pullik tarifda')} reason={acc ? L('Tarif olsangiz, ustoz darhol ochiladi. Yoki pastdan daqiqa sotib olib, tarifsiz gaplashing.') : L('Bepul foydalanuvchilar uchun ovozli ustoz yopiq. Bu xato emas: tarif olsangiz, ustoz darhol ochiladi.')} />{acc && <VoicePacks />}</div>;
   // Obunachining daqiqalari tugagan: «Boshlash» o'rniga aniq xabar (avval tugma bosilib, keyin xato chiqardi).
   if (!live && acc && minutes?.subscribed && minutes.left < 1) return <MinutesOut premium={!!minutes.premium} />;
   // ---- Qo'ng'iroqdan oldin: ustoz va xarakterni tanlash, keyin "Suhbatni boshlash" ----
@@ -418,7 +419,7 @@ export default function Coach() {
             <h2>{L('Sellzen ustoz')}</h2>
             {!acc && <p>{L('Gapiring — Sellzen tinglaydi va xatoingizni tuzatadi.')}</p>}
             {acc && minutes === null && <span className="pill" style={{ visibility: 'hidden' }} aria-hidden="true">{L('Bepul: haftasiga {0} daqiqa', [FREE_INFO.liveMinutesPerWeek])}</span>}{/* daqiqalar yuklanguncha joy band — sahifa sakramaydi */}
-            {minutes?.subscribed ? <span className="pill">{minutes.premium ? L('Bugun {0} daqiqa qoldi', [minutes.left]) : L('{0} daqiqa qoldi', [minutes.left])}</span> : minutes?.taste ? <span className="pill">{L('🎁 Bepul sinov: {0} daqiqa (bir marta)', [Math.max(1, minutes.left)])}</span> : minutes && FREE_INFO.liveMinutesPerWeek > 0 ? <span className="pill">{L('Bepul: haftasiga {0} daqiqa', [FREE_INFO.liveMinutesPerWeek])}</span> : null}
+            {minutes?.subscribed || minutes?.pack ? <span className="pill">{minutes.premium ? L('Bugun {0} daqiqa qoldi', [minutes.left]) : L('{0} daqiqa qoldi', [minutes.left])}</span> : minutes?.taste ? <span className="pill">{L('🎁 Bepul sinov: {0} daqiqa (bir marta)', [Math.max(1, minutes.left)])}</span> : minutes && FREE_INFO.liveMinutesPerWeek > 0 ? <span className="pill">{L('Bepul: haftasiga {0} daqiqa', [FREE_INFO.liveMinutesPerWeek])}</span> : null}
           </div>
         </div>
         {limitMsg && <LimitNote msg={limitMsg} kind={limitKind} subscribed={!!minutes?.subscribed} />}
@@ -440,7 +441,7 @@ export default function Coach() {
     <div className={`tutor-call call${phase === 'speaking' && emotion !== 'neutral' ? ` emo-${emotion}` : ''}${talking ? ' talking' : ''}`} role="group" aria-label={L('Bosib turib gapirish')} {...(canTalk ? padProps : {})}>
       <header className="call-top">
         <span className="call-who">{L('Sellzen')}</span>
-        <span className={`call-time${nearEnd ? ' warn' : ''}`}>{mmss(secs)}{capSec > 0 ? ` / ${mmss(capSec)}` : ''}{minutes?.subscribed ? ` · ${L('{0} daqiqa qoldi', [minutes.left])}` : ''}</span>
+        <span className={`call-time${nearEnd ? ' warn' : ''}`}>{mmss(secs)}{capSec > 0 ? ` / ${mmss(capSec)}` : ''}{minutes?.subscribed || minutes?.pack ? ` · ${L('{0} daqiqa qoldi', [minutes.left])}` : ''}</span>
         <button type="button" data-nopress className="call-end" onClick={end} aria-label={L('Suhbatni tugatish')}><PhoneOff size={20} /></button>
       </header>
       <div className={`call-bar${nearEnd ? ' warn' : ''}`} aria-hidden="true">{capSec > 0 && <i style={{ width: `${Math.min(100, (secs / capSec) * 100)}%` }} />}</div>

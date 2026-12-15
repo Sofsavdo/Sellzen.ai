@@ -4,7 +4,7 @@ import type { TrackId } from '../src/lib/types';
 import { ApiError, byToken, tx } from './db';
 import { HamyonError, type HamyonApi } from './hamyon';
 import { PERIODS, isPlan, priceFor, tracksOf } from './pricing';
-import { grantPackPayment, isPackTrack, packPrice } from './packs';
+import { grantPackPayment, isPackTrack, packKindOf, packPrice } from './packs';
 import { planOf } from './entitle';
 import { grantUnlockPayment, parseUnlockTrack, unlockDays, unlockPrice } from './langUnlock';
 import { hasLangAccess } from './entitle';
@@ -60,10 +60,12 @@ export async function createPayment(db: DatabaseSync, api: HamyonApi, token: str
     if (unlock.level === 'a1' && db.prepare('SELECT 1 FROM lang_unlocks WHERE player_id = ? AND lang = ? AND level = ? AND until IS NULL').get(p.id, unlock.lang, 'a1')) throw new ApiError(409, 'Bu til allaqachon ochiq.');
     days = unlockDays(unlock.level);
   } else if (isPackTrack(track)) {
-    // Qo'shimcha paket: faqat oylik tarifi bor o'quvchiga (Kun/Hafta pass emas); «Ovoz» paketi VIP'ga sotilmaydi (kunlik limit)
+    // Qo'shimcha paket: oylik tarifi bor o'quvchiga (Kun/Hafta pass emas); «Ovoz» paketlari bepul o'quvchiga ham (egasi, 2026-12-15),
+    // lekin VIP'ga sotilmaydi (kunlik limit)
     if (packPrice(track, env) <= 0) throw new ApiError(400, 'Noma’lum tarif');
-    if (planOf(db, p.id, now) === null || isPassOnly(db, p.id, now)) throw new ApiError(409, 'Paketlar faqat oylik tarifi bor o‘quvchilar uchun.');
-    if (track === 'pack_voice' && planOf(db, p.id, now) === 'premium') throw new ApiError(409, 'VIP tarifida ovoz kunlik yangilanadi — paket kerak emas.');
+    const planNow = planOf(db, p.id, now), voicePack = packKindOf(track) === 'voice';
+    if ((planNow === null && !voicePack) || isPassOnly(db, p.id, now)) throw new ApiError(409, 'Paketlar faqat oylik tarifi bor o‘quvchilar uchun.');
+    if (voicePack && planNow === 'premium') throw new ApiError(409, 'VIP tarifida ovoz kunlik yangilanadi — paket kerak emas.');
     days = 0;
   } else if (passKind) {
     if (passInfo(passKind, env).price <= 0 || !promoOpen(db, now, env)) throw new ApiError(400, 'Noma’lum tarif');

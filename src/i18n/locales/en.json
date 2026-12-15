@@ -196,7 +196,7 @@
  "0 — o‘chiq": "0 — off",
  "0 — o‘chiq. 180 s ≈ $0,17": "0 — off. 180 s ≈ $0.17",
  "0 — o‘chiq. Har fikr bitta qisqa AI so‘rovi": "0 — off. Each feedback is one short AI request",
- "0 — o‘chiq. Xarajat ≈ $0,058 / daqiqa": "0 — off. Cost ≈ $0.058 / min",
+ "0 — o‘chiq. Bepul o‘quvchiga ham sotiladi. Xarajat ≈ $0,058 / daqiqa": "0 — off. Also sold to free users. Cost ≈ $0.058 / min",
  "0 — o‘chiq. Xarajat ≈ $0,15": "0 — off. Cost ≈ $0.15",
  "0 — to‘lov bilan ochish o‘chiq": "0 — unlocking by payment is off",
  "0,5 · 1,5 = 0,75 — boshlang‘ich qiymatga qaytmaydi.": "0.5 · 1.5 = 0.75 — it does not return to the starting value.",
@@ -17375,5 +17375,11 @@
  "{0} Suhbat yozma davom etadi.": "{0} The conversation continues in text.",
  "🧾 To‘lov cheki: {0} · {1} so‘m · ID {2}": "🧾 Payment receipt: {0} · {1} sum · ID {2}",
  "✅ To‘lovingiz tasdiqlandi. Obunangiz yoqildi.": "✅ Your payment is confirmed. Your subscription is on.",
- "Chekni yuborib bo‘lmadi. Chek rasmini adminga Telegramda yuboring: @{0}": "Couldn't send the receipt. Send the receipt photo to the admin on Telegram: @{0}"
+ "Chekni yuborib bo‘lmadi. Chek rasmini adminga Telegramda yuboring: @{0}": "Couldn't send the receipt. Send the receipt photo to the admin on Telegram: @{0}",
+ "Paket «Ovoz» (kichik): daqiqa": "Pack “Voice” (small): minutes",
+ "Paket «Ovoz» (kichik): narxi": "Pack “Voice” (small): price",
+ "Paket: ovozli suhbat (kichik)": "Pack: voice conversation (small)",
+ "Tarif olsangiz, ustoz darhol ochiladi. Yoki pastdan daqiqa sotib olib, tarifsiz gaplashing.": "Get a plan and the tutor opens right away. Or buy minutes below and talk without a plan.",
+ "Tarifsiz ham ishlaydi. Daqiqalar muddatsiz.": "Works without a plan too. Minutes never expire.",
+ "Ustoz bilan gaplashish uchun daqiqa": "Minutes to talk with the tutor"
 }

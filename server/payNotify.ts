@@ -27,6 +27,7 @@ export function ensurePayNotifyTable(db: DatabaseSync): void {
 export function trackLabel(track: string, days: number): string {
   const plan = SALE_PLANS.find((p) => p.id === track);
   if (plan) return `${plan.title} · ${days} kun`;
+  if (track === 'pack_voice5') return 'Paket: ovozli suhbat (kichik)';
   if (track === 'pack_voice') return 'Paket: ovozli suhbat';
   if (track === 'pack_writing') return 'Paket: AI Writing baholash';
   if (track === 'pack_speaking') return 'Paket: AI Speaking baholash';

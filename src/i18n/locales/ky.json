@@ -196,7 +196,7 @@
  "0 — o‘chiq": "0 — өчүк",
  "0 — o‘chiq. 180 s ≈ $0,17": "0 — өчүк. 180 с ≈ $0,17",
  "0 — o‘chiq. Har fikr bitta qisqa AI so‘rovi": "0 — өчүк. Ар бир пикир — бир кыска AI суроосу",
- "0 — o‘chiq. Xarajat ≈ $0,058 / daqiqa": "0 — өчүк. Чыгым ≈ $0,058 / мүн",
+ "0 — o‘chiq. Bepul o‘quvchiga ham sotiladi. Xarajat ≈ $0,058 / daqiqa": "0 — өчүк. Акысыз колдонуучуларга да сатылат. Чыгым ≈ $0,058 / мүн",
  "0 — o‘chiq. Xarajat ≈ $0,15": "0 — өчүк. Чыгым ≈ $0,15",
  "0 — to‘lov bilan ochish o‘chiq": "0 — төлөм менен ачуу өчүк",
  "0,5 · 1,5 = 0,75 — boshlang‘ich qiymatga qaytmaydi.": "0,5 · 1,5 = 0,75 — баштапкы мааниге кайтпайт.",
@@ -17375,5 +17375,11 @@
  "{0} Suhbat yozma davom etadi.": "{0} Сүйлөшүү жазуу түрүндө улантылат.",
  "🧾 To‘lov cheki: {0} · {1} so‘m · ID {2}": "🧾 Төлөм чеги: {0} · {1} сум · ID {2}",
  "✅ To‘lovingiz tasdiqlandi. Obunangiz yoqildi.": "✅ Төлөмүңүз тастыкталды. Жазылууңуз күйдү.",
- "Chekni yuborib bo‘lmadi. Chek rasmini adminga Telegramda yuboring: @{0}": "Чекти жөнөтүү мүмкүн болбоду. Чектин сүрөтүн администраторго Telegram аркылуу жөнөтүңүз: @{0}"
+ "Chekni yuborib bo‘lmadi. Chek rasmini adminga Telegramda yuboring: @{0}": "Чекти жөнөтүү мүмкүн болбоду. Чектин сүрөтүн администраторго Telegram аркылуу жөнөтүңүз: @{0}",
+ "Paket «Ovoz» (kichik): daqiqa": "«Үн» пакети (кичине): мүнөт",
+ "Paket «Ovoz» (kichik): narxi": "«Үн» пакети (кичине): баасы",
+ "Paket: ovozli suhbat (kichik)": "Пакет: үн менен сүйлөшүү (кичине)",
+ "Tarif olsangiz, ustoz darhol ochiladi. Yoki pastdan daqiqa sotib olib, tarifsiz gaplashing.": "Тариф алсаңыз, устат дароо ачылат. Же төмөндөн мүнөт сатып алып, тарифсиз сүйлөшүңүз.",
+ "Tarifsiz ham ishlaydi. Daqiqalar muddatsiz.": "Тарифсиз да иштейт. Мүнөттөрдүн мөөнөтү жок.",
+ "Ustoz bilan gaplashish uchun daqiqa": "Устат менен сүйлөшүү үчүн мүнөттөр"
 }

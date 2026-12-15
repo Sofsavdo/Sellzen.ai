@@ -34,7 +34,8 @@ export function addCall(db: DatabaseSync, playerId: number, seconds: number, now
   // Oylik daqiqa tugagach ortiqcha soniyalar sotib olingan «Ovoz» paketidan ayriladi (VIP — kunlik hisob, paket yo'q; pass — alohida)
   try {
     const plan = planOf(db, playerId, now);
-    if (plan && plan !== 'premium' && !isPassOnly(db, playerId, now)) {
+    if (!plan) takePack(db, playerId, 'voice', seconds); // bepul o'quvchi: faqat sotib olingan paketdan (2026-12-15)
+    else if (plan !== 'premium' && !isPassOnly(db, playerId, now)) {
       const total = planMonthSeconds(plan);
       const over = Math.max(0, before + seconds - total) - Math.max(0, before - total);
       if (over > 0) takePack(db, playerId, 'voice', over);
@@ -57,9 +58,9 @@ export function voiceUsedToday(db: DatabaseSync, playerId: number, now = Date.no
     return Math.max(0, all - free); // obunasiz paytdagi bepul qo'ng'iroqlar Premium kunlik daqiqasini yemaydi
   } catch { return 0; }
 }
-/** Ovozli suhbatning qolgan soniyalari tarif bo'yicha: Premium — bugungi kunlik qoldiq; boshqa tariflar — oylik qoldiq; obunasiz — 0. */
+/** Ovozli suhbatning qolgan soniyalari tarif bo'yicha: Premium — bugungi kunlik qoldiq; boshqa tariflar — oylik qoldiq + paket; obunasiz — paket qoldig'i. */
 export function voiceLeft(db: DatabaseSync, playerId: number, plan: string | null, now = Date.now()): number {
-  if (!plan) return 0;
+  if (!plan) return packLeft(db, playerId, 'voice'); // bepul o'quvchi — faqat sotib olingan paket (2026-12-15)
   if (plan === 'premium') return Math.max(0, premiumDailySeconds() - voiceUsedToday(db, playerId, now));
   if (plan === 'general' && isPassOnly(db, playerId, now)) return passVoice(db, playerId, now).left; // Kun/Hafta pass: cheklangan daqiqa
   return callLeft(db, playerId, true, now, planMonthSeconds(plan)) + packLeft(db, playerId, 'voice'); // + sotib olingan paket
