@@ -1,4 +1,4 @@
-import { Check, Clock, Copy, CreditCard, Loader2, X } from 'lucide-react';
+import { Check, Clock, Copy, CreditCard, ImageUp, Loader2, Send, X } from 'lucide-react';
 import { trackUser } from '../lib/track';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LANG_PLAN, SALE_PLANS, TRACK_NAME, type PlanId } from '../config';
@@ -8,7 +8,7 @@ import { PAY_EVENT, type PayTrack, createPayment, fmtSum, openPaymentId, payCanc
 import { JoinForm } from './JoinForm';
 import { L } from '../i18n';
 
-type Stage = 'account' | 'creating' | 'pending' | 'success' | 'ended' | 'error';
+type Stage = 'account' | 'creating' | 'pending' | 'success' | 'ended' | 'error' | 'receipt' | 'sent';
 
 async function copy(text: string): Promise<boolean> {
   try { await navigator.clipboard.writeText(text); return true; } catch {
@@ -16,6 +16,19 @@ async function copy(text: string): Promise<boolean> {
   }
 }
 const groupCard = (c: string) => c.replace(/\s+/g, '').replace(/(\d{4})(?=\d)/g, '$1 ');
+
+/** Katta chek rasmini (3 MB dan ortiq) brauzerda kichraytiradi: JPEG, uzun tomoni ≤ 1600 px. */
+async function shrink(file: File): Promise<File> {
+  if (file.size <= 2_500_000) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', 0.85));
+    return blob ? new File([blob], 'chek.jpg', { type: 'image/jpeg' }) : file;
+  } catch { return file; }
+}
 
 /** Kartaga o'tkazma orqali to'lov oynasi: aniq summa, karta, 5 daqiqalik taymer va holatni kuzatish. */
 export function PaySheet() {
@@ -27,6 +40,10 @@ export function PaySheet() {
   const [left, setLeft] = useState(0);
   const [note, setNote] = useState('');
   const [asking, setAsking] = useState(false); // bekor qilish sababi so'rovi (hook'lar shartli return'dan oldin turishi shart)
+  const [receipt, setReceipt] = useState<File | null>(null);
+  const [sending, setSending] = useState(false);
+  const [admin, setAdmin] = useState<string | null>('Medik005');
+  useEffect(() => { void payConfig().then((c) => { if (c.admin !== undefined) setAdmin(c.admin); }).catch(() => undefined); }, []);
   const deadline = useRef(0);
 
   const begin = useCallback(async (w: { track: PayTrack; days: number }) => {
@@ -94,7 +111,7 @@ export function PaySheet() {
   const key = pay?.track ?? want?.track;
   const langUnlock = key ? /^lang_(a1|a2)_/.exec(key) : null;
   const plan = langUnlock ? { title: langUnlock[1] === 'a1' ? L('Tilni ochish: A1') : L('Tilni ochish: A2+') } : key ? (key === 'pass_day' ? { title: L('1 kunga faollashtirish') } : key === 'pass_week' ? { title: L('7 kunga faollashtirish') } : key === 'pack_voice' ? { title: L('Qo‘shimcha paket: ovozli suhbat') } : key === 'pack_writing' ? { title: L('Qo‘shimcha paket: AI Writing baholash') } : key === 'pack_speaking' ? { title: L('Qo‘shimcha paket: AI Speaking baholash') } : (key === 'lang' ? LANG_PLAN : SALE_PLANS.find((p) => p.id === key) ?? { title: TRACK_NAME[key as keyof typeof TRACK_NAME] ?? L('Obuna') })) : null;
-  const close = () => { if (stage === 'pending') setNote(L('To‘lov fonda kuzatiladi: o‘tkazma qilsangiz, obuna avtomatik yoqiladi.')); setOpen(false); };
+  const close = () => setOpen(false);
   const cancel = (): void => { if (pay) setAsking(true); };
   /** Bekor qilish sababini bir bosishda so'raymiz (ixtiyoriy) — nega to'lanmayotganini bilish uchun. */
   const cancelWith = async (why?: string): Promise<void> => {
@@ -102,18 +119,28 @@ export function PaySheet() {
     try { await payCancel(pay.id, why); } catch { /* */ }
     setAsking(false); rememberOpen(null); setStage('ended');
   };
-  /** «Men o'tkazdim»: holatni darhol so'raydi (server Hamyon'dan o'zi tekshiradi) va natijani aytadi. */
-  const checkNow = async (): Promise<void> => {
+  /** «To'ladim»: avval holatni tekshiradi (pul tushgan bo'lsa — darhol ochiladi), aks holda chek rasmini so'raydi. */
+  const claim = async (): Promise<void> => {
     if (!pay) return;
-    void payClaim(pay.id);
-    setNote(L('To‘lov kutilmoqda…'));
+    setNote('');
     try {
       const v = await payStatus(pay.id);
-      if (v.status === 'success') { setStage('success'); rememberOpen(null); sfx('level'); confetti(80); void refreshEntitlements(); setNote(''); }
-      else if (v.status === 'cancelled' || v.status === 'expired' || v.status === 'failed') { setStage('ended'); rememberOpen(null); setNote(''); }
-      else setNote(L('Hali tushmadi. Bir necha soniya kuting — tizim avtomatik tekshiradi.'));
-    } catch { setNote(L('Hali tushmadi. Bir necha soniya kuting — tizim avtomatik tekshiradi.')); }
+      if (v.status === 'success') { setStage('success'); rememberOpen(null); sfx('level'); confetti(80); void refreshEntitlements(); return; }
+    } catch { /* tarmoq: chek so'raymiz */ }
+    setReceipt(null); setStage('receipt');
   };
+  const sendReceipt = async (): Promise<void> => {
+    if (!pay || !receipt || sending) return;
+    setSending(true); setNote('');
+    try {
+      const r = await payClaim(pay.id, await shrink(receipt));
+      if (!r.ok) { setStage('success'); rememberOpen(null); void refreshEntitlements(); return; }
+      if (!r.sent) { setNote(L('Chekni yuborib bo‘lmadi. Chek rasmini adminga Telegramda yuboring: @{0}', [admin ?? 'Medik005'])); return; }
+      setStage('sent');
+    } catch (e) { setNote((e as Error).message); }
+    finally { setSending(false); }
+  };
+  const adminLink = admin ? <a href={`https://t.me/${admin}`} target="_blank" rel="noreferrer">@{admin}</a> : <a href="#/support" onClick={() => setOpen(false)}>{L('Adminga yozish')}</a>;
   const mm = Math.floor(left / 60), ss = String(left % 60).padStart(2, '0');
 
   return (
@@ -148,19 +175,17 @@ export function PaySheet() {
               <span><span><b>{fmtSum(pay.pay_amount ?? pay.amount)}</b>  {L('so‘m')}</span><Copy size={18} /></span>
             </button>
             {!!pay.promo_pct && !!pay.list_amount && <p className="pay-disc">{L('Promo chegirma: −{0}% (asl narx {1} so‘m)', [pay.promo_pct, fmtSum(pay.list_amount)])}</p>}
-            <p className="pay-exact">{L('Aynan shu summani o‘tkazing')}{pay.pay_amount && pay.pay_amount !== pay.amount ? L(' (asl narxdan {0} so‘m farq tizim to‘lovni aniqlashi uchun kerak)', [fmtSum(pay.pay_amount - pay.amount)]) : ''}{L('. Boshqa summa tanilmaydi.')}</p>
+            <p className="pay-exact">{L('Aynan shu summani o‘tkazing. Summa boshqacha bo‘lsa, obuna o‘zi yoqilmaydi.')}</p>
             <button className="pay-card" onClick={async () => { if (pay.card && await copy(pay.card.replace(/\s+/g, ''))) setNote(L('Karta raqami nusxalandi')); }}>
               <small><CreditCard size={14} />  {L('Karta raqami')}</small>
               <span><b>{pay.card ? groupCard(pay.card) : '—'}</b><Copy size={18} /></span>
             </button>
             <div className={`pay-timer ${left < 60 ? 'low' : ''}`}><Clock size={16} />  {L('Qolgan vaqt:')} <b>{mm}:{ss}</b></div>
             <ol className="pay-steps">
-              <li>{L('Banking ilovangizda “kartaga o‘tkazma”ni oching.')}</li>
-              <li>{L('Yuqoridagi karta va summani kiriting (nusxalash uchun bosing).')}</li>
-              <li>{L('O‘tkazma qilingach, obuna bir necha soniyada o‘zi yoqiladi.')}</li>
+              <li>{L('Bank ilovangizda shu karta raqamiga shu summani o‘tkazing.')}</li>
+              <li>{L('Obuna o‘zi yoqiladi. Hech narsa bosish shart emas.')}</li>
             </ol>
-            <p className="evidence"><Loader2 className="spin" size={14} />  {L('To‘lov kutilmoqda…')}</p>
-            <button className="btn primary" style={{ width: '100%' }} onClick={() => void checkNow()}>{L('Men o‘tkazdim — tekshirish')}</button>
+            <p className="evidence"><Loader2 className="spin" size={14} />  {L('To‘lovingizni kutyapmiz…')}</p>
             {asking && (
               <div className="pay-why" role="group" aria-label={L('Nega bekor qilyapsiz?')}>
                 <b>{L('Nega bekor qilyapsiz?')}</b>
@@ -172,7 +197,30 @@ export function PaySheet() {
                 <button className="btn sm" onClick={() => setAsking(false)}>{L('Davom etaman')}</button>
               </div>
             )}
-            <div className="row"><button className="btn" onClick={cancel}>{L('Bekor qilish')}</button><button className="btn" onClick={close}>{L('Yopish (fonda kuzatiladi)')}</button></div>
+            <div className="row"><button className="btn" onClick={cancel}>{L('Bekor qilish')}</button><button className="btn" onClick={() => void claim()}>{L('To‘ladim, lekin yoqilmadi')}</button></div>
+            <p className="muted center" style={{ fontSize: 13 }}>{L('Tushunmagan joyingiz bo‘lsa, adminga yozing:')} {adminLink}</p>
+          </div>
+        )}
+
+        {stage === 'receipt' && pay && (
+          <div className="pay-body">
+            <p>{L('To‘lov chekining rasmini (skrinshot) yuklang. Admin tekshirib, obunangizni yoqadi.')}</p>
+            <label className="btn" style={{ width: '100%', justifyContent: 'center' }}>
+              <ImageUp size={16} aria-hidden="true" />  {receipt ? receipt.name : L('Chek rasmini tanlash')}
+              <input type="file" accept="image/*" hidden onChange={(e) => { setReceipt(e.target.files?.[0] ?? null); e.target.value = ''; }} />
+            </label>
+            <button className="btn primary" style={{ width: '100%' }} disabled={!receipt || sending} onClick={() => void sendReceipt()}>{sending ? <Loader2 className="spin" size={16} /> : <Send size={16} />}  {L('Chekni yuborish')}</button>
+            <div className="row"><button className="btn" onClick={() => setStage(left > 0 ? 'pending' : 'ended')}>{L('Orqaga')}</button></div>
+            <p className="muted center" style={{ fontSize: 13 }}>{L('Tushunmagan joyingiz bo‘lsa, adminga yozing:')} {adminLink}</p>
+          </div>
+        )}
+
+        {stage === 'sent' && (
+          <div className="center">
+            <span className="paid-ico"><Check size={34} /></span>
+            <p>{L('Chek adminga yuborildi. Admin tekshirgach, obunangiz yoqiladi.')}</p>
+            <p className="muted" style={{ fontSize: 13 }}>{L('Tushunmagan joyingiz bo‘lsa, adminga yozing:')} {adminLink}</p>
+            <button className="btn primary" onClick={() => setOpen(false)}>{L('Yopish')}</button>
           </div>
         )}
 
@@ -186,8 +234,9 @@ export function PaySheet() {
 
         {stage === 'ended' && (
           <div className="center">
-            <p>{L('To‘lov amalga oshmadi yoki muddati tugadi. Agar pulni o‘tkazgan bo‘lsangiz, bir necha daqiqa kuting: tizim uni avtomatik tekshiradi. Obuna yoqilmasa, quyidagi tugma orqali yordamga yozing.')}</p>
-            <div className="row" style={{ justifyContent: 'center' }}><a className="btn" href="#/support" onClick={() => setOpen(false)}>{L('Yordamga yozish')}</a>{want && <button className="btn primary" onClick={() => void begin(want)}>{L('Qayta to‘lash')}</button>}<button className="btn" onClick={() => setOpen(false)}>{L('Yopish')}</button></div>
+            <p>{L('To‘lov vaqti tugadi. Pulni o‘tkazgan bo‘lsangiz, chekni yuboring. O‘tkazmagan bo‘lsangiz, qaytadan boshlang.')}</p>
+            <div className="row" style={{ justifyContent: 'center' }}>{pay && <button className="btn" onClick={() => void claim()}>{L('Chekni yuborish')}</button>}{want && <button className="btn primary" onClick={() => void begin(want)}>{L('Qayta to‘lash')}</button>}</div>
+            <p className="muted" style={{ fontSize: 13 }}>{L('Tushunmagan joyingiz bo‘lsa, adminga yozing:')} {adminLink}</p>
           </div>
         )}
         {note && <p className="evidence center">{note}</p>}

@@ -54,7 +54,8 @@ export const supportGroup = (env: NodeJS.ProcessEnv = process.env, db?: Database
 };
 
 export const supportUsername = (env: NodeJS.ProcessEnv = process.env): string | null => {
-  const u = (env.SUPPORT_TG_USERNAME ?? '').trim().replace(/^@/, '');
+  // Egasi, 2026-12-15: sozlanmagan bo'lsa — @Medik005 (to'lov va yordam bo'yicha admin)
+  const u = (env.SUPPORT_TG_USERNAME ?? '').trim().replace(/^@/, '') || 'Medik005';
   return /^[A-Za-z0-9_]{4,32}$/.test(u) ? u : null;
 };
 

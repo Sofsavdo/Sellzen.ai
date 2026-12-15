@@ -8,7 +8,7 @@ import { Lock } from 'lucide-react';
 import { L } from '../i18n';
 import { PassOffer } from './PassOffer';
 
-export function LockCard({ track, reason }: { track: TrackId; reason?: string }) {
+export function LockCard({ track, reason, title }: { track: TrackId; reason?: string; title?: string }) {
   const plan = SALE_PLANS.find((p) => p.id === planForTrack(track))!;
   const [cfg, setCfg] = useState<PayConfig | null>(null);
   useEffect(() => { void payConfig().then(setCfg); }, []);
@@ -18,7 +18,7 @@ export function LockCard({ track, reason }: { track: TrackId; reason?: string })
   return (
     <div className="card lock">
       <span className="blob ink" style={{ margin: '0 auto 10px' }}><Lock /></span>
-      <h2>{L('{0} — tarif bilan ochiladi', [track === 'grammar' ? plan.title : TRACK_NAME[track]])}</h2>{/* «Grammar» nomli tarif yo'q: Starter tarifi ko'rsatiladi */}
+      <h2>{title ?? L('{0} — tarif bilan ochiladi', [track === 'grammar' ? plan.title : TRACK_NAME[track]])}</h2>{/* «Grammar» nomli tarif yo'q: Starter tarifi ko'rsatiladi */}
       <p>{reason ?? L('Bu bo‘lim {0} va undan yuqori tariflarda bor.', [plan.title])}</p>
       <div className="row" style={{ justifyContent: 'center' }}>
         <a className="btn" href="#/pricing">{L('Barcha tariflar')}</a>

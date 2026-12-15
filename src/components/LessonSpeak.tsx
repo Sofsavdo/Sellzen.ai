@@ -2,7 +2,7 @@ import { Mic, Square } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { parkMic, serverSttReady, sttStatusPending, waitSttStatus } from '../lib/voiceTurn';
 import { accuracy, verdict } from '../lib/shadow';
-import { listenTurn, SpeechError, stopSpeaking, sttSupported } from '../lib/speech';
+import { listenTurn, SpeechError, speechErrorText, stopSpeaking, sttSupported } from '../lib/speech';
 import { track } from '../lib/track';
 import { ClipButton } from './ClipButton';
 import { L } from '../i18n';
@@ -50,9 +50,8 @@ export function LessonSpeak({ sentences, onDone }: { sentences: string[]; onDone
         else setErr(L('Gapingiz tanilmadi. Sekinroq va aniqroq ayting, yana bosing.'));
       } else setSaid((s) => ({ ...s, [i]: r.text }));
     } catch (e) {
-      const code = e instanceof SpeechError ? e.code : 'unstable';
       setMisses((m) => ({ ...m, [i]: (m[i] ?? 0) + 1 }));
-      setErr(code === 'denied' ? L('Mikrofonga ruxsat berilmagan. Brauzer sozlamalarida ruxsat bering.') : code === 'nomic' ? L('Mikrofon topilmadi.') : code === 'network' ? L('Nutqni tanish xizmati bilan aloqa yo‘q.') : L('Nutqni tanib bo‘lmadi, qayta urinib ko‘ring.'));
+      setErr(speechErrorText(e));
     } finally { clearTimeout(hint); setActive(null); setInterim(''); setQuiet(false); setLvl(0); }
   };
 

@@ -11,7 +11,7 @@ import type { CoachEmotion } from '../content/personas';
 import { capBand } from '../lib/progress';
 import { reviewAll } from '../lib/speakingReview';
 import { Examiner, summarize, type Summary, type TurnStat } from '../lib/examiner';
-import { SpeechError, sayReaction, stopSpeaking, type MicStatus, type Signal, type TurnResult } from '../lib/speech';
+import { SpeechError, speechErrorText, sayReaction, stopSpeaking, type MicStatus, type Signal, type TurnResult } from '../lib/speech';
 import { recorderSupported, serverSttReady, serverTurn, sttStatusPending, waitSttStatus } from '../lib/voiceTurn';
 import { sayExam } from '../lib/examVoice';
 import { clarityLevel, clarityPct, weakList } from '../lib/pronunciation';
@@ -103,8 +103,7 @@ export default function Speaking() {
           } catch (e) {
             if (sig.current.cancelled) break;
             if (e instanceof SpeechError && e.retryable && attempt === 0) { setErr(L('Aloqa uzildi — qayta tinglayapman…')); continue; }
-            const msg = e instanceof SpeechError ? e.message : L('Nutqni tanishda xato');
-            setErr(L('{0}. Yozma rejimga o‘tildi, suhbat davom etadi.', [msg]));
+            setErr(L('{0} Suhbat yozma davom etadi.', [speechErrorText(e)]));
             break;
           }
         }

@@ -4,7 +4,7 @@ import { scenes, type Scene } from '../content/scenes';
 import { vocab } from '../content/vocab';
 import { LEVEL_INFO } from '../lib/levels';
 import { playClip, stopClip } from '../lib/clips';
-import { SpeechError, listenTurn, say, sttSupported, type Signal } from '../lib/speech';
+import { SpeechError, speechErrorText, listenTurn, say, sttSupported, type Signal } from '../lib/speech';
 import { accuracy, cloze, coverage, sameWord, verdict, wordsRead, type Accuracy } from '../lib/shadow';
 import { markStep, progressOf, type StepId } from '../lib/shadowStore';
 import { addXp, markDone, recordReview, useProfile } from '../lib/store';
@@ -179,7 +179,7 @@ function useRecorder() {
       try { const r = await listenTurn({ silenceMs, maxMs, noSpeechMs: 9000, lang: accent, onInterim: setLive, signal: sig.current, endRef: end }); setText(r.text); if (!r.text.trim() && r.heard === false) setErr(L('Mikrofon ovoz olmadi. Mikrofon yoqilganini va ovoz balandligini tekshirib, qayta gapiring.')); return r.text; }
       catch (e) {
         if (e instanceof SpeechError && e.retryable && attempt === 0 && !sig.current.cancelled) { setErr(L('Aloqa uzildi — qayta tinglayapman…')); continue; }
-        setErr(L('{0}. Yozma rejimga o‘tildi.', [e instanceof SpeechError ? e.message : L('Nutqni tanishda xato')])); setTextMode(true); return null;
+        setErr(speechErrorText(e)); setTextMode(true); return null;
       }
     }
     return null;

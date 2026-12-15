@@ -287,6 +287,15 @@ export function attachLive(server: Server, d: LiveDeps, engine?: LiveEngine): vo
 export const activeCalls = new Map<number, (why: string) => void>();
 
 /** Qo'ng'iroq eshigi (ikkala dvigatel uchun bir xil): hisob, avvalgi qo'ng'iroqni yopish va daqiqa qoldig'i. null — rad etildi (mijozga sababi yuborilgan). */
+/** Daqiqa tugaganda o'quvchiga ko'rinadigan aniq xabar: nima bo'ldi, qachon yangilanadi, hozir nima qilish mumkin.
+ *  `atStart` — qo'ng'iroq umuman boshlanmadi (bepul foydalanuvchi uchun: ustoz tarifda ekanini aytadi). */
+export function quotaMessage(tr: (lang: string, text: string) => string, lang: string, plan: string | null, atStart: boolean): string {
+  if (plan === 'premium') return tr(lang, 'Bugungi ovozli suhbat daqiqalaringiz tugadi. Ertaga yangi daqiqalar beriladi.');
+  if (plan) return tr(lang, 'Bu oylik ovozli suhbat daqiqalaringiz tugadi. Obunangiz yangilanganda daqiqalar qayta beriladi. Hozir davom etish uchun qo‘shimcha daqiqa paketini olishingiz mumkin.');
+  return atStart ? tr(lang, 'Sellzen ustoz faqat pullik tarifda ishlaydi. Bepul foydalanuvchilar uchun ovozli ustoz yopiq, bu xato emas.')
+    : tr(lang, 'Bepul sinov daqiqalaringiz tugadi. Ustoz bilan gaplashishni davom ettirish uchun tarif oling.');
+}
+
 export function openCall(client: WebSocket, url: URL, token: string, d: LiveDeps, log: (m: string) => void): { who: NonNullable<ReturnType<LiveDeps['auth']>>; allowance: number; lang: string; tr: (lang: string, text: string) => string; send: (o: Record<string, unknown>) => void } | null {
   const send = (o: Record<string, unknown>) => { if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify(o)); };
   const who = d.auth(token);
@@ -296,9 +305,7 @@ export function openCall(client: WebSocket, url: URL, token: string, d: LiveDeps
   const lang = String(url.searchParams.get('lang') ?? 'uz').slice(0, 2);
   const tr = d.tr ?? ((_l: string, t: string) => t);
   if (allowance < 5) {
-    const msg = who.plan === 'premium' ? tr(lang, 'Bugungi ovozli suhbat daqiqalari tugadi — ertaga yangilanadi.')
-      : who.plan ? tr(lang, 'Bu oylik ovozli suhbat daqiqalari tugadi — keyingi oyda yangilanadi. Ko‘proq gaplashish uchun — Premium tarifi.')
-      : tr(lang, 'Sellzen ustoz bilan jonli suhbat tarif bilan ochiladi.');
+    const msg = quotaMessage(tr, lang, who.plan ?? null, true);
     log(`[live] rad etildi ${who.id}: daqiqa tugagan (tarif ${who.plan ?? 'bepul'}, qoldi ${Math.round(allowance)}s)`);
     send({ type: 'limit', kind: 'quota', message: msg }); client.close(); return null;
   }
@@ -366,7 +373,7 @@ function handleClient(client: WebSocket, url: URL, token: string, d: LiveDeps, l
   // Sessiya chegarasi (10 daqiqa): ustoz gapini tugatguncha kutiladi (ko'pi 20 s), keyin mijoz o'zi qayta ulanadi — suhbat davom etadi (resume).
   // Kunlik/oylik daqiqa tugasa — suhbat tugaydi.
   let capWait: NodeJS.Timeout | null = null, capDue = false;
-  const capNow = () => { if (closed) return; send({ type: 'limit', kind: capKind, resume: capKind === 'session', message: capKind === 'session' ? tr(lang, 'Suhbat vaqti tugadi — yangi suhbatni boshlashingiz mumkin.') : tr(lang, 'Ovozli suhbat vaqti tugadi.') }); finish('limit'); };
+  const capNow = () => { if (closed) return; send({ type: 'limit', kind: capKind, resume: capKind === 'session', message: capKind === 'session' ? tr(lang, 'Suhbat vaqti tugadi — yangi suhbatni boshlashingiz mumkin.') : quotaMessage(tr, lang, who.plan ?? null, false) }); finish('limit'); };
   const cap = setTimeout(() => { if (capKind === 'session' && modelBusy) { capDue = true; capWait = setTimeout(capNow, 20_000); capWait.unref?.(); return; } capNow(); }, Math.max(1000, allowance * 1000));
   // Vaqt tugashidan 25 soniya oldin ustozga xabar: fikrini tugatib, xayrlashsin (suhbat o'rtasida to'satdan uzilmasin)
   const wrapLead = d.cfg.wrapLeadSec ?? 25;

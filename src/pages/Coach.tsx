@@ -8,7 +8,7 @@ import { TutorSetup } from '../components/TutorSetup';
 import { JoinForm } from '../components/JoinForm';
 import { getAccount, type Account } from '../lib/account';
 import { coachSay, coachStatus, newTurnId, type CoachStatus } from '../lib/coach';
-import { listenTurn, SpeechError, stopSpeaking, sttSupported } from '../lib/speech';
+import { listenTurn, SpeechError, speechErrorText, stopSpeaking, sttSupported } from '../lib/speech';
 import { lastTtsStatus, playPrepared, prepareUz } from '../lib/tts';
 import { parkMic, recordTurn, recorderSupported, resumeAudio, SttError, transcribeTurn } from '../lib/voiceTurn';
 import { lockTelegramSwipes } from '../lib/telegram';
@@ -23,10 +23,11 @@ import { addMistake } from '../lib/mistakes';
 import { logErrors } from '../lib/adaptive/store';
 import { isTaxonomyId, type TaxonomyId } from '../lib/adaptive/taxonomy';
 import { L } from '../i18n';
-import { PassOffer } from '../components/PassOffer';
+import { PackOffer } from '../components/PackOffer';
+import { payConfig, type PayConfig } from '../lib/pay';
 import { LockCard } from '../components/Gate';
 import { hasPaidAi } from '../lib/entitlement';
-import { FREE_INFO, SALE_PLANS } from '../config';
+import { FREE_INFO } from '../config';
 
 type Phase = 'idle' | 'connecting' | 'listening' | 'thinking' | 'speaking' | 'error';
 const PHASE_UZ: Record<Phase, string> = { connecting: L('Ulanmoqda…'), idle: L('Navbat sizda'), listening: L('Tinglayapman…'), thinking: L('O‘ylayapman…'), speaking: L('Sellzen gapiryapti'), error: L('Qayta urinib ko‘ring') };
@@ -67,11 +68,34 @@ function LimitNote({ msg, kind, subscribed }: { msg: string; kind: 'session' | '
     <div className="limit-note" role="status">
       <span className="ln-ic" aria-hidden="true"><Clock size={20} /></span>
       <div>
-        <b>{kind === 'session' ? L('Suhbat vaqti tugadi') : L('Bugungi limit tugadi')}</b>
+        <b>{kind === 'session' ? L('Suhbat vaqti tugadi') : L('Ovozli suhbat daqiqalari tugadi')}</b>
         <p>{msg}</p>
-        {kind === 'quota' && !subscribed && <a href="#/pricing">{L('Obuna: oyiga {0} daqiqadan', [SALE_PLANS[0]!.voiceMin])}</a>}
+        {kind === 'quota' && !subscribed && <a href="#/pricing">{L('Tariflarni ko‘rish')}</a>}
       </div>
-      {kind === 'quota' && !subscribed && <PassOffer compact />}
+      {kind === 'quota' && subscribed && <VoicePacks />}
+    </div>
+  );
+}
+
+/** Obunachiga: ovozli suhbat uchun qo'shimcha daqiqa paketi (bo'lsa). */
+function VoicePacks() {
+  const [cfg, setCfg] = useState<PayConfig | null>(null);
+  useEffect(() => { void payConfig().then(setCfg); }, []);
+  const packs = cfg?.enabled ? (cfg.packs ?? []).filter((x) => x.kind === 'voice') : [];
+  return packs.length ? <PackOffer packs={packs} /> : null;
+}
+
+/** Obunachining ovozli daqiqalari tugagan: nima bo'ldi, qachon yangilanadi, hozir nima qilish mumkin. */
+function MinutesOut({ premium }: { premium: boolean }) {
+  return (
+    <div className="tutor">
+      <section className="card lock">
+        <span className="blob ink" style={{ margin: '0 auto 10px' }}><Clock /></span>
+        <h2>{L('Ovozli suhbat daqiqalaringiz tugadi')}</h2>
+        <p>{premium ? L('Bugungi daqiqalar ishlatib bo‘lindi. Ertaga yangi daqiqalar beriladi.') : L('Bu oylik daqiqalar ishlatib bo‘lindi. Obunangiz yangilanganda daqiqalar qayta beriladi.')}</p>
+        {!premium && <div className="row" style={{ justifyContent: 'center' }}><a className="btn" href="#/pricing">{L('Premium tarifini ko‘rish')}</a></div>}
+      </section>
+      <VoicePacks />
     </div>
   );
 }
@@ -146,7 +170,8 @@ export default function Coach() {
   const useLive = !!status?.live && liveSupported() && !liveFailed;
   const canListen = server || (typeof window !== 'undefined' && sttSupported());
 
-  const loadMinutes = () => { const a = getAccount(); if (a) void fetch('/api/coach/minutes', { headers: { 'x-token': a.token } }).then((r) => (r.ok ? r.json() : null)).then(setMinutes).catch(() => undefined); };
+  const [minutesErr, setMinutesErr] = useState(false); // daqiqalarni olib bo'lmadi — «Boshlash» bloklanmaydi, server o'zi tekshiradi
+  const loadMinutes = () => { const a = getAccount(); if (a) void fetch('/api/coach/minutes', { headers: { 'x-token': a.token } }).then((r) => (r.ok ? r.json() : null)).then((m) => { if (m) setMinutes(m); else setMinutesErr(true); }).catch(() => setMinutesErr(true)); };
   useEffect(() => { loadMinutes(); }, [acc]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { void coachStatus().then(setStatus); return () => { liveRefCall.current?.end(); liveRef.current = false; sig.current.cancelled = true; listenSig.current.cancelled = true; endRef.current?.(); stopSpeaking(); parkMic(); }; }, []);
   useEffect(() => { if (!live) return; const t = setInterval(() => setSecs((s) => { secsRef.current = s + 1; return s + 1; }), 1000); return () => clearInterval(t); }, [live]);
@@ -211,7 +236,7 @@ export default function Coach() {
         onNoVoice: () => { setPhase('idle'); setHint(L('Ovoz eshitilmadi — mikrofonga yaqinroq gapirib ko‘ring.')); },
         onNavigate: (route) => { if (nav.current) return; nav.current = { route, spoke: false, timer: setTimeout(goNav, 7000) }; }, // ustoz tasdiqlamasa ham 7 soniyada o'tamiz
         onError: (msg, beforeReady, resume) => { if (!cur()) return; if (resume && !beforeReady && resumeCall()) return; if (beforeReady) { liveRefCall.current?.end(); liveRefCall.current = null; setLiveFailed(true); done(false); } else { setErr(msg); setLiveFailed(true); end(); } }, // keyingi urinish — oddiy ovozli rejim (STT + matn AI + ovoz)
-        onLimit: (m, kind, resume) => { if (!cur()) return; if (resume && kind === 'session' && resumeCall()) return; setLimitKind(kind); setLimitMsg(m || (kind === 'session' ? L('Suhbat vaqti tugadi — yangi suhbatni boshlashingiz mumkin.') : L('Bu haftalik bepul ovozli suhbat daqiqalari tugadi — dushanba kuni yangilanadi. Obuna bilan — oyiga {0} daqiqadan.', [SALE_PLANS[0]!.voiceMin]))); end(); },
+        onLimit: (m, kind, resume) => { if (!cur()) return; if (resume && kind === 'session' && resumeCall()) return; setLimitKind(kind); setLimitMsg(m || (kind === 'session' ? L('Suhbat vaqti tugadi — yangi suhbatni boshlashingiz mumkin.') : (minutes?.subscribed ? L('Ovozli suhbat daqiqalaringiz tugadi.') : L('Bepul sinov daqiqalaringiz tugadi. Ustoz bilan gaplashishni davom ettirish uchun tarif oling.')))); end(); },
         onClosed: () => { if (!cur()) return; if (settled && liveRef.current) end(); done(false); },
         onEmotion: (e) => setEmotion(e),
       }).then((c) => { liveRefCall.current = c; }).catch(() => { setLiveFailed(true); done(false); });
@@ -308,10 +333,9 @@ export default function Coach() {
       setLvl(0);
       if (e instanceof SttError) {
         if (e.status === 429 || e.status === 503) setServerDown(true); // limit tugadi — yozma rejim taklif qilinadi
-        setErr(e.message); setTextMode(true); setPhase('error'); return;
+        setErr(speechErrorText(e)); setTextMode(true); setPhase('error'); return;
       }
-      const code = e instanceof SpeechError ? e.code : 'unstable';
-      setErr(code === 'denied' ? L('Mikrofonga ruxsat berilmagan.') : code === 'nomic' ? L('Mikrofon topilmadi.') : code === 'network' ? L('Internet aloqasi uzildi.') : L('Nutqni tanib bo‘lmadi.'));
+      setErr(speechErrorText(e));
       setTextMode(true); setPhase('error');
     }
   }
@@ -381,7 +405,9 @@ export default function Coach() {
   const orb = <div className={`ai-orb-wrap ${phase}`} aria-hidden="true"><AiAvatar phase={phase === 'connecting' ? 'thinking' : phase} emotion={phase === 'speaking' ? emotion : 'neutral'} level={lvl} size={live ? 'var(--face)' : 'min(46vw, 190px)'} look={personaLevel(p)} /></div>;
 
   // Sellzen ustoz — faqat tarif bilan (egasi qarori, 2026-12-08). Xodimlar uchun server `open: true` beradi.
-  if (!live && (acc ? minutes?.open === false : !hasPaidAi(p))) return <LockCard track="grammar" reason={L('Sellzen ustoz bilan suhbat tarif bilan ochiladi.')} />;
+  if (!live && (acc ? minutes?.open === false : !hasPaidAi(p))) return <LockCard track="grammar" title={L('Sellzen ustoz faqat pullik tarifda')} reason={L('Bepul foydalanuvchilar uchun ovozli ustoz yopiq. Bu xato emas: tarif olsangiz, ustoz darhol ochiladi.')} />;
+  // Obunachining daqiqalari tugagan: «Boshlash» o'rniga aniq xabar (avval tugma bosilib, keyin xato chiqardi).
+  if (!live && acc && minutes?.subscribed && minutes.left < 1) return <MinutesOut premium={!!minutes.premium} />;
   // ---- Qo'ng'iroqdan oldin: ustoz va xarakterni tanlash, keyin "Suhbatni boshlash" ----
   if (!live) return (
     <div className="tutor">
@@ -397,7 +423,7 @@ export default function Coach() {
         </div>
         {limitMsg && <LimitNote msg={limitMsg} kind={limitKind} subscribed={!!minutes?.subscribed} />}
                 {status && !status.coach && <p className="notice">{L('Sellzen tez orada ochiladi.')}</p>}
-        {acc ? <TutorSetup onStart={start} disabled={!status?.coach} /> : <JoinForm onJoined={setAcc} text={L('Suhbat uchun hisobingizga kiring.')} />}
+        {acc ? <TutorSetup onStart={start} disabled={!status?.coach || (minutes === null && !minutesErr)} /> : <JoinForm onJoined={setAcc} text={L('Suhbat uchun hisobingizga kiring.')} />}
       </section>
     </div>
   );

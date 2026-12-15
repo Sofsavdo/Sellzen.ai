@@ -5,7 +5,7 @@ import { dayKey } from '../../lib/game';
 import { getAccount } from '../../lib/account';
 import { addXp } from '../../lib/store';
 import { SttError, parkMic, recordTurn, recorderSupported, transcribeTurn } from '../../lib/voiceTurn';
-import { SpeechError } from '../../lib/speech';
+import { SpeechError, speechErrorText } from '../../lib/speech';
 import { track } from '../../lib/track';
 import { getLang, L } from '../../i18n';
 import { readFor } from '../readScript';
@@ -163,7 +163,7 @@ function SpeakView({ ex, onDone, onSkip }: { ex: Extract<Exercise, { kind: 'spea
       const r = LANG === 'ko' ? compareKo(ex.tx, t.text) : compareWords(ex.tx, t.text, normalizeAnswer);
       setRes(r); setBest((b) => (!b || r.pct > b.pct ? r : b)); setTries((n) => n + 1); setPhase('res'); track(`lang_speak_${LANG}`);
     } catch (e) {
-      setErr(e instanceof SttError ? e.message : e instanceof SpeechError ? (e.code === 'denied' ? L('Mikrofonga ruxsat berilmagan. Brauzer sozlamalarida ruxsat bering.') : e.code === 'nomic' ? L('Mikrofon topilmadi.') : L('Gapingiz tanilmadi. Sekinroq va aniqroq ayting, yana bosing.')) : L('Gapingiz tanilmadi. Sekinroq va aniqroq ayting, yana bosing.'));
+      setErr(speechErrorText(e));
       setPhase('idle');
     }
   };
