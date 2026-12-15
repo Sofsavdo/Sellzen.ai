@@ -28,7 +28,7 @@ assert.throws(() => assertCanSend(db, Date.UTC(2026, 10, 17, 20, 0)), (e: ApiErr
 const sent: Record<string, unknown>[] = [];
 const r = await runBroadcast(db, parseInput({ text: 'Bugun aksiya: Kun pass 9 900 so‘m!', route: 'pricing', audience: 'free' }), 1, async (m) => { sent.push(m); }, (route) => `https://x/app${route}`, (_l, s) => s, T, 0);
 assert.deepEqual([r.total, r.sent, r.failed], [2, 2, 0]);
-assert.match(String(sent[0]!.text), /Kun pass 9 900[\s\S]*\/stop/);
+assert.equal(String(sent[0]!.text), 'Bugun aksiya: Kun pass 9 900 so‘m!');                     // oxirida /stop qatori yo'q
 assert.equal((sent[0]!.reply_markup as { inline_keyboard: { web_app: { url: string } }[][] }).inline_keyboard[0]![0]!.web_app.url, 'https://x/app/pricing');
 assert.equal(recent(db)[0]!.status, 'done');
 
@@ -38,4 +38,15 @@ await assert.rejects(runBroadcast(db, parseInput({ text: 'Yana bir e‘lon', rou
 const r2 = await runBroadcast(db, parseInput({ text: 'Ertangi e‘lon matni', route: 'learn', audience: 'all' }), 1, async () => { throw new Error('Forbidden: bot was blocked by the user'); }, (x) => x, (_l, s) => s, T + 13 * 3_600_000 > Date.UTC(2026, 10, 17, 17, 0) ? T + DAY : T + 13 * 3_600_000, 0);
 assert.equal(r2.failed, 3);
 assert.equal(audienceOf(db, 'all', T + DAY).length, 0, 'bloklaganlar ro‘yxatdan chiqdi');
+// Tugmasiz e'lon: reply_markup umuman yo'q
+assert.equal(parseInput({ text: 'Tugmasiz e‘lon', route: 'none', audience: 'all' }).route, 'none');
+{
+  const db2 = createDb(':memory:');
+  byToken(db2, loginTelegram(db2, 9, 'Zuhra', undefined, T - DAY).token);
+  const out: Record<string, unknown>[] = [];
+  await runBroadcast(db2, parseInput({ text: 'Tugmasiz e‘lon matni', route: 'none', audience: 'all' }), 1, async (m) => { out.push(m); }, (x) => x, (_l, s) => s, T, 0);
+  assert.equal(out.length, 1);
+  assert.equal(out[0]!.text, 'Tugmasiz e‘lon matni');
+  assert.equal(out[0]!.reply_markup, undefined, 'tugma yo‘q');
+}
 console.log('broadcast.test: OK');

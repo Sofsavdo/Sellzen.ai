@@ -27,7 +27,7 @@ export function BroadcastPanel() {
   return (
     <section className="card" style={{ marginTop: 14 }}>
       <h3 style={{ marginTop: 0 }}>{L('Bot e‘loni')}</h3>
-      <p className="muted" style={{ fontSize: 13 }}>{L('Faqat eslatmalarni /stop demagan, Telegram’ga ulangan o‘quvchilarga. 9:00–22:00 (Toshkent), 12 soatda bittadan.')}</p>
+      <p className="muted" style={{ fontSize: 13 }}>{L('Faqat eslatmalarni o‘chirmagan, Telegram’ga ulangan o‘quvchilarga. 9:00–22:00 (Toshkent), 12 soatda bittadan.')}</p>
       <textarea style={{ ...input, width: '100%', minHeight: 90 }} maxLength={600} value={f.text} onChange={(e) => { setF({ ...f, text: e.target.value }); setCount(null); }} placeholder={L('E‘lon matni')} />
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'end', marginTop: 8 }}>
         <label>{L('Kimlarga')}<br />
@@ -44,6 +44,7 @@ export function BroadcastPanel() {
             <option value="coach">{L('Gaplashish')}</option>
             <option value="placement">{L('Daraja testi')}</option>
             <option value="ilova">{L('Ilovani o‘rnatish')}</option>
+            <option value="none">{L('Tugmasiz')}</option>
           </select>
         </label>
         {count === null
