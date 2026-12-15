@@ -167,7 +167,7 @@ export const BOT_COMMANDS = [
 ];
 /** Guruhda faqat guruh adminlari ishlata oladigan buyruq. Oddiy a’zolarga bo‘sh command menu qo‘yiladi. */
 export const BOT_GROUP_ADMIN_COMMANDS = [
-  { command: 'quiz', description: 'Haftalik musobaqani boshlash' },
+  { command: 'quiz', description: 'Guruhda quiz savolini boshlash' },
 ];
 
 /** Guruh buyruqlari faqat faol, sozlangan guruhning adminlariga chiqadi. */

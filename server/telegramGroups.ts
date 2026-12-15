@@ -307,43 +307,48 @@ export async function verifyGroupSubscription(db: DatabaseSync, api: (method: st
   return verified;
 }
 
-function currentWeekKey(now = new Date()): string {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now).map((p) => [p.type, p.value]));
-  const day = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)));
-  day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
-  return day.toISOString().slice(0, 10);
-}
+const QUIZ_OPEN_MS = 7 * DAY;      // yangisi boshlanguncha yoki 7 kun ochiq turadi
+const QUIZ_GAP_MS = 2 * 60_000;    // ketma-ket bosib yuborilsa guruh to'lib ketmasin
+const QUIZ_NEXT = 'qzn:';
+const QUIZ_TITLE = '🏆 Sellzen til bellashuvi';
 
 function quizMarkup(id: string, options: string[]) {
-  return { inline_keyboard: options.map((o, i) => [{ text: `${String.fromCharCode(65 + i)}. ${o}`, callback_data: `${QUIZ_PREFIX}${id}:${i}` }]) };
+  return { inline_keyboard: [...options.map((o, i) => [{ text: `${String.fromCharCode(65 + i)}. ${o}`, callback_data: `${QUIZ_PREFIX}${id}:${i}` }]), [{ text: '⏭ Keyingi savol (admin)', callback_data: QUIZ_NEXT }]] };
 }
 
-async function startWeeklyQuiz(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>, cfg: TelegramGroupConfig, chatId: number, from: any): Promise<void> {
-  const member = await api('getChatMember', { chat_id: chatId, user_id: from.id }).catch(() => null);
-  if (!['creator', 'administrator'].includes(String(member?.status))) {
-    await ephemeral(api, chatId, from.id, 'Haftalik quizni guruh admini boshlaydi. Boshlangach savol tugmalari shu yerda chiqadi.'); return;
-  }
-  const week = currentWeekKey();
-  const existing = db.prepare('SELECT message_id FROM telegram_group_games WHERE chat_ref=? AND week_key=?').get(cfg.chatRef, week) as { message_id: number | null } | undefined;
-  if (existing) { await ephemeral(api, chatId, from.id, 'Bu haftaning quiz’i allaqachon boshlangan. Guruhdagi quiz xabaridan qatnashing.'); return; }
+/** Guruhda quiz boshlaydi (admin paneldagi tugma, guruhdagi «Keyingi savol» tugmasi yoki /quiz). Savollar bankidan navbat bilan olinadi. */
+export async function startGroupQuiz(db: DatabaseSync, api: TgApi, chatRef?: string, now = Date.now()): Promise<{ id: string; prompt: string; number: number; total: number }> {
+  const raw = (chatRef ? db.prepare('SELECT * FROM telegram_groups WHERE chat_ref=?').get(chatRef) : db.prepare('SELECT * FROM telegram_groups WHERE enabled=1 ORDER BY chat_ref LIMIT 1').get()) as any;
+  if (!raw) throw new ApiError(404, 'Guruh sozlanmagan');
+  const cfg = rowConfig(raw);
+  const last = db.prepare('SELECT created_at FROM telegram_group_games WHERE chat_ref=? ORDER BY created_at DESC LIMIT 1').get(cfg.chatRef) as { created_at: number } | undefined;
+  if (last && now - Number(last.created_at) < QUIZ_GAP_MS) throw new ApiError(429, 'Oldingi savol hozirgina yuborildi. 2 daqiqadan keyin keyingisini boshlang.');
   const quiz = cfg.quizQuestions;
-  const monday = new Date(`${week}T00:00:00Z`).getTime();
-  const question = quiz[Math.floor(monday / (7 * DAY)) % quiz.length]!;
+  if (!quiz.length) throw new ApiError(400, 'Savollar banki bo‘sh');
+  const asked = Number((db.prepare('SELECT COUNT(*) AS n FROM telegram_group_games WHERE chat_ref=?').get(cfg.chatRef) as { n: number }).n);
+  const question = quiz[asked % quiz.length]!;
   const id = randomBytes(4).toString('hex');
   db.prepare('UPDATE telegram_group_games SET active=0 WHERE chat_ref=?').run(cfg.chatRef);
   db.prepare('INSERT INTO telegram_group_games(id,chat_ref,week_key,prompt,options,answer_index,explanation,active,created_at) VALUES(?,?,?,?,?,?,?,1,?)')
-    .run(id, cfg.chatRef, week, question.prompt, JSON.stringify(question.options), question.answerIndex, question.explanation, Date.now());
+    .run(id, cfg.chatRef, `q:${id}`, question.prompt, JSON.stringify(question.options), question.answerIndex, question.explanation, now);
   try {
-    const sent = await api('sendMessage', { chat_id: chatId, text: `🏆 Sellzen haftalik til bellashuvi\n\n${question.prompt}\n\nJavobni tanlang — natija va reyting shu xabarda yangilanadi. Har bir ishtirokchi bir marta javob bera oladi.`, reply_markup: quizMarkup(id, question.options) }) as { message_id: number };
+    const sent = await api('sendMessage', { chat_id: cfg.chatRef, text: `${QUIZ_TITLE}\n\n${question.prompt}\n\nJavobni tanlang — natija va reyting shu xabarda yangilanadi. Har bir ishtirokchi bir marta javob bera oladi.`, reply_markup: quizMarkup(id, question.options) }) as { message_id: number };
     db.prepare('UPDATE telegram_group_games SET message_id=? WHERE id=?').run(sent.message_id, id);
   } catch (e) { db.prepare('DELETE FROM telegram_group_games WHERE id=?').run(id); throw e; }
+  return { id, prompt: question.prompt, number: (asked % quiz.length) + 1, total: quiz.length };
+}
+
+async function startQuizFromGroup(db: DatabaseSync, api: TgApi, cfg: TelegramGroupConfig, chatId: number, userId: number): Promise<string> {
+  if (!(await isGroupAdmin(api, chatId, userId))) return 'Keyingi savolni guruh admini boshlaydi.';
+  try { await startGroupQuiz(db, api, cfg.chatRef); return 'Yangi savol yuborildi.'; }
+  catch (e) { return (e as Error).message.slice(0, 180); }
 }
 
 async function answerQuiz(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>, q: any): Promise<boolean> {
   const m = q.message, chatId = m?.chat?.id, match = String(q.data ?? '').match(/^qz:([a-f0-9]{8}):(\d)$/);
   if (!match || !chatId || !q.from?.id) { await api('answerCallbackQuery', { callback_query_id: q.id, text: 'Quiz topilmadi.' }); return true; }
   const row = db.prepare('SELECT * FROM telegram_group_games WHERE id=? AND active=1').get(match[1]) as any;
-  if (!row || row.week_key !== currentWeekKey() || String(row.message_id) !== String(m.message_id)) { await api('answerCallbackQuery', { callback_query_id: q.id, text: 'Bu quiz yopilgan.' }); return true; }
+  if (!row || Date.now() - Number(row.created_at) > QUIZ_OPEN_MS || String(row.message_id) !== String(m.message_id)) { await api('answerCallbackQuery', { callback_query_id: q.id, text: 'Bu quiz yopilgan.' }); return true; }
   const choice = Number(match[2]), options = JSON.parse(row.options) as string[];
   if (!Number.isInteger(choice) || choice < 0 || choice >= options.length) { await api('answerCallbackQuery', { callback_query_id: q.id, text: 'Javob noto‘g‘ri.' }); return true; }
   const name = String(q.from.username ? `@${q.from.username}` : q.from.first_name || 'O‘quvchi').replace(/[\r\n\u0000-\u001f]/g, ' ').slice(0, 32);
@@ -355,12 +360,18 @@ async function answerQuiz(db: DatabaseSync, api: (method: string, body: Record<s
   const stats = db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(correct),0) AS correct FROM telegram_group_game_answers WHERE game_id=?').get(row.id) as { n: number; correct: number };
   const top = db.prepare('SELECT display_name FROM telegram_group_game_answers WHERE game_id=? AND correct=1 ORDER BY answered_at LIMIT 5').all(row.id) as { display_name: string }[];
   const board = top.length ? top.map((x, i) => `${i + 1}. ${x.display_name}`).join('\n') : 'Hozircha to‘g‘ri javob yo‘q.';
-  const text = `🏆 Sellzen haftalik til bellashuvi\n\n${row.prompt}\n\n✅ To‘g‘ri javoblar: ${stats.correct} · Ishtirokchilar: ${stats.n}\n\nReyting:\n${board}`;
+  const text = `${QUIZ_TITLE}\n\n${row.prompt}\n\n✅ To‘g‘ri javoblar: ${stats.correct} · Ishtirokchilar: ${stats.n}\n\nReyting:\n${board}`;
   await api('editMessageText', { chat_id: chatId, message_id: m.message_id, text, reply_markup: quizMarkup(row.id, options) }).catch(() => undefined);
   return true;
 }
 export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>, update: any, botUsername?: string | null): Promise<boolean> {
   void sweepTempMessages(db, api).catch(() => undefined);
+  if (update?.callback_query?.data === QUIZ_NEXT) {
+    const q = update.callback_query, cfg = configForChat(db, q.message?.chat);
+    const text = cfg && q.message?.chat?.id ? await startQuizFromGroup(db, api, cfg, Number(q.message.chat.id), Number(q.from.id)) : 'Guruh aniqlanmadi.';
+    await api('answerCallbackQuery', { callback_query_id: q.id, text, show_alert: text !== 'Yangi savol yuborildi.' }).catch(() => undefined);
+    return true;
+  }
   if (update?.callback_query?.data?.startsWith(QUIZ_PREFIX)) return answerQuiz(db, api, update.callback_query);
   if (update?.callback_query?.data?.startsWith(CHECK_PREFIX)) {
     const q = update.callback_query, chatId = q.message?.chat?.id;
@@ -432,8 +443,8 @@ export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: 
   const m = u.message ?? u.edited_message; if (!m?.chat || m.chat.type === 'private') return false;
   const cfg = configForChat(db, m.chat); if (!cfg || !cfg.enabled) return false;
   if (/^\/(?:quiz|musobaqa)(?:@\w+)?$/i.test(String(m.text ?? '').trim()) && m.from?.id) {
-    try { await startWeeklyQuiz(db, api, cfg, Number(m.chat.id), m.from); }
-    catch (e) { await ephemeral(api, Number(m.chat.id), Number(m.from.id), `Quiz boshlanmadi: ${(e as Error).message.slice(0, 120)}`); }
+    const text = await startQuizFromGroup(db, api, cfg, Number(m.chat.id), Number(m.from.id));
+    if (text !== 'Yangi savol yuborildi.') await ephemeral(api, Number(m.chat.id), Number(m.from.id), text);
     await api('deleteMessage', { chat_id: m.chat.id, message_id: m.message_id }).catch(() => undefined);
     return true;
   }

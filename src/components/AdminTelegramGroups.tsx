@@ -11,6 +11,8 @@ interface GroupConfig {
   botGroupAdmin?: boolean; canDeleteMessages?: boolean; canRestrictMembers?: boolean; canInviteUsers?: boolean; botChannelAdmin?: boolean;
 }
 interface Tier { members: number; days: number; voiceMin: number; discountPct: number }
+type QuizQ = GroupConfig['quizQuestions'][number];
+const emptyQ = (): QuizQ => ({ prompt: '', options: ['', ''], answerIndex: 0, explanation: '' });
 const STARTER_PRESETS = [0, 7, 30, 90, 180];
 interface WebhookStatus { checked: boolean; configured: boolean; pendingUpdates: number; lastError: string | null; allowedUpdates: string[] }
 
@@ -26,7 +28,7 @@ export function AdminTelegramGroups() {
   const [webhook, setWebhook] = useState<WebhookStatus | null>(null);
   const [words, setWords] = useState('');
   const [tiers, setTiers] = useState<Tier[]>([]);
-  const [quizText, setQuizText] = useState('[]');
+  const [quiz, setQuiz] = useState<QuizQ[]>([]);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<{ text: string; winners: number } | null>(null);
@@ -36,7 +38,7 @@ export function AdminTelegramGroups() {
       const data = await call<{ groups: GroupConfig[]; webhook: WebhookStatus | null }>();
       const active = data.groups[0];
       if (!active) throw new Error(L('Guruh sozlamasi topilmadi.'));
-      setGroup(active); setWebhook(data.webhook); setWords(active.blockedWords.join('\n')); setTiers(active.tiers.map((t) => ({ members: t.members, days: t.days, voiceMin: t.voiceMin ?? 0, discountPct: t.discountPct ?? 0 }))); setQuizText(JSON.stringify(active.quizQuestions, null, 2));
+      setGroup(active); setWebhook(data.webhook); setWords(active.blockedWords.join('\n')); setTiers(active.tiers.map((t) => ({ members: t.members, days: t.days, voiceMin: t.voiceMin ?? 0, discountPct: t.discountPct ?? 0 }))); setQuiz(active.quizQuestions.map((q) => ({ ...q, options: [...q.options] })));
     } catch (e) { setMessage({ ok: false, text: (e as Error).message }); }
   };
   useEffect(() => { void load(); }, []);
@@ -48,8 +50,15 @@ export function AdminTelegramGroups() {
     try {
       if (!parsedTiers.length) throw new Error(L('Kamida bitta mukofot pog‘onasi qo‘shing.'));
       if (parsedTiers.some((t) => !t.days && !t.voiceMin && !t.discountPct)) throw new Error(L('Har pog‘onada kamida bitta sovg‘a bo‘lsin.'));
-      quizQuestions = JSON.parse(quizText) as GroupConfig['quizQuestions'];
-      if (!Array.isArray(quizQuestions) || quizQuestions.length === 0) throw new Error(L('Quiz savollari JSON ro‘yxati bo‘lsin.'));
+      quizQuestions = quiz.map((q) => {
+        const options = q.options.map((o) => o.trim());
+        const answer = options[q.answerIndex] ?? '';
+        const kept = options.filter(Boolean);
+        return { prompt: q.prompt.trim(), options: kept, answerIndex: Math.max(0, kept.indexOf(answer)), explanation: q.explanation.trim() };
+      });
+      if (!quizQuestions.length) throw new Error(L('Kamida bitta quiz savoli qo‘shing.'));
+      const bad = quizQuestions.findIndex((q, i) => q.prompt.length < 5 || q.options.length < 2 || !quiz[i]!.options[quiz[i]!.answerIndex]?.trim());
+      if (bad >= 0) throw new Error(L('{0}-savol to‘liq emas: savol matni, kamida 2 ta javob va to‘g‘ri javob belgisi kerak.', [bad + 1]));
     } catch (e) { setMessage({ ok: false, text: (e as Error).message }); return; }
     const cleanWords = words.split(/\r?\n/).map((w) => w.trim()).filter(Boolean);
     setBusy(true); setMessage(null);
@@ -58,7 +67,7 @@ export function AdminTelegramGroups() {
       const saved = data.groups[0] ?? group;
       setGroup({ ...saved, botGroupAdmin: saved.botGroupAdmin ?? group.botGroupAdmin, canDeleteMessages: saved.canDeleteMessages ?? group.canDeleteMessages,
         canRestrictMembers: saved.canRestrictMembers ?? group.canRestrictMembers, canInviteUsers: saved.canInviteUsers ?? group.canInviteUsers, botChannelAdmin: saved.botChannelAdmin ?? group.botChannelAdmin });
-      setQuizText(JSON.stringify(saved.quizQuestions, null, 2)); setMessage({ ok: true, text: L('Sozlamalar saqlandi.') });
+      setQuiz(saved.quizQuestions.map((q) => ({ ...q, options: [...q.options] }))); setMessage({ ok: true, text: L('Sozlamalar saqlandi.') });
     } catch (e) { setMessage({ ok: false, text: (e as Error).message }); }
     finally { setBusy(false); }
   };
@@ -86,6 +95,16 @@ export function AdminTelegramGroups() {
   };
 
   const [pinMenu, setPinMenu] = useState(true);
+  const startQuiz = async () => {
+    if (!window.confirm(L('Guruhga quiz savoli yuboriladi. Avval o‘zgarishlarni saqlang. Davom etasizmi?'))) return;
+    setBusy(true); setMessage(null);
+    try {
+      const r = await call<{ number: number; total: number }>({ method: 'POST' }, '/api/admin/telegram-groups/quiz');
+      setMessage({ ok: true, text: L('Quiz guruhga yuborildi: {0}-savol ({1} tadan).', [r.number, r.total]) });
+    } catch (e) { setMessage({ ok: false, text: (e as Error).message }); }
+    finally { setBusy(false); }
+  };
+  const setQ = (i: number, patch: Partial<QuizQ>) => setQuiz(quiz.map((q, j) => j === i ? { ...q, ...patch } : q));
   const postMenu = async () => {
     if (!window.confirm(L('Guruhga «Do‘stni taklif qilish» tugmali xabar yuboriladi. Davom etasizmi?'))) return;
     setBusy(true); setMessage(null);
@@ -132,7 +151,7 @@ export function AdminTelegramGroups() {
     </section>
     <section className="card">
       <h3 style={{ marginTop: 0 }}>{L('Do‘st taklif qilish mukofotlari')}</h3>
-      <p className="muted">{L('Taklif qilingan yangi a’zo guruhda va kanalda belgilangan kun qolib, Sellzen’da dars bajargandan keyin sanaladi. /taklif buyrug‘i har bir odam uchun alohida havola beradi.')}</p>
+      <p className="muted">{L('Taklif qilingan yangi a’zo guruhda va kanalda belgilangan kun qolib, Sellzen’da dars bajargandan keyin sanaladi. «🎁 Do‘stni taklif qilish» tugmasi har bir odamga alohida havola beradi.')}</p>
       {toggle('rewardEnabled', L('Taklif mukofotlarini yoqish'))}
       <label className="limit-row"><b>{L('A’zoning guruhda qolish muddati, kun')}</b><input type="number" min={1} max={30} value={group.holdDays} onChange={(e) => setGroup({ ...group, holdDays: Number(e.target.value) })} /></label>
       <label className="limit-row"><b>{L('Premium chegirmasining amal qilish muddati, kun')}</b><input type="number" min={1} max={30} value={group.discountDays} onChange={(e) => setGroup({ ...group, discountDays: Number(e.target.value) })} /></label>
@@ -192,12 +211,36 @@ export function AdminTelegramGroups() {
       </table></div> : <p className="muted">{L('Hali taklif qilingan a’zo yo‘q.')}</p>}
     </section>
     <section className="card">
-      <h3 style={{ marginTop: 0 }}>{L('Haftalik til musobaqasi')}</h3>
-      <p className="muted">{L('Guruh admini haftada bir marta /quiz buyrug‘ini yuboradi. Javoblar tugma orqali olinadi, ballar va kuchli beshlik quiz xabarida jonli yangilanadi.')}</p>
-      <label className="limit-row" style={{ display: 'grid', gap: 6 }}><b>{L('Savollar banki (JSON)')}</b><small className="muted">{L('Har savolda prompt, options, answerIndex va explanation maydonlari bo‘lsin. Javob indeksi 0 dan boshlanadi.')}</small>
-        <textarea rows={16} value={quizText} onChange={(e) => setQuizText(e.target.value)} spellCheck={false} />
-      </label>
-      <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}><button className="btn primary" disabled={busy} onClick={() => void save()}>{busy ? L('Saqlanmoqda…') : L('Saqlash')}</button></div>
+      <h3 style={{ marginTop: 0 }}>{L('Guruhda quiz')}</h3>
+      <p className="muted">{L('«Quizni boshlash» tugmasi savollar bankidan navbatdagi savolni guruhga yuboradi. A’zolar javobni tugma bilan tanlaydi, to‘g‘ri javob va izoh faqat o‘ziga ko‘rinadi, reyting shu xabarda yangilanadi. Guruh admini quiz ostidagi «Keyingi savol» tugmasi bilan ham davom ettira oladi.')}</p>
+      <div className="row" style={{ justifyContent: 'flex-end', marginBottom: 12 }}><button className="btn sm" disabled={busy} onClick={() => void startQuiz()}>{L('Quizni boshlash')}</button></div>
+      <b>{L('Savollar banki: {0} ta', [quiz.length])}</b>
+      {quiz.map((q, i) => (
+        <div key={i} className="card" style={{ marginTop: 10, padding: 12 }}>
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+            <b>{L('{0}-savol', [i + 1])}</b>
+            <button className="btn sm" onClick={() => { if (window.confirm(L('Bu savol o‘chirilsinmi?'))) setQuiz(quiz.filter((_, j) => j !== i)); }}>{L('O‘chirish')}</button>
+          </div>
+          <label className="limit-row" style={{ display: 'grid', gap: 4 }}><span>{L('Savol')}</span>
+            <textarea rows={2} maxLength={300} value={q.prompt} onChange={(e) => setQ(i, { prompt: e.target.value })} /></label>
+          <span className="muted">{L('Javoblar (to‘g‘ri javobni belgilang)')}</span>
+          {q.options.map((o, k) => (
+            <div key={k} className="row" style={{ gap: 8, alignItems: 'center', marginTop: 4 }}>
+              <input type="radio" name={`ans-${i}`} checked={q.answerIndex === k} onChange={() => setQ(i, { answerIndex: k })} aria-label={L('To‘g‘ri javob')} />
+              <b>{String.fromCharCode(65 + k)}.</b>
+              <input style={{ flex: 1 }} maxLength={100} value={o} onChange={(e) => setQ(i, { options: q.options.map((x, m) => m === k ? e.target.value : x) })} />
+              {q.options.length > 2 && <button className="btn sm" aria-label={L('Javobni olib tashlash')} onClick={() => setQ(i, { options: q.options.filter((_, m) => m !== k), answerIndex: q.answerIndex === k ? 0 : q.answerIndex > k ? q.answerIndex - 1 : q.answerIndex })}>✕</button>}
+            </div>
+          ))}
+          {q.options.length < 4 && <button className="btn sm" style={{ marginTop: 6 }} onClick={() => setQ(i, { options: [...q.options, ''] })}>{L('+ Javob qo‘shish')}</button>}
+          <label className="limit-row" style={{ display: 'grid', gap: 4, marginTop: 8 }}><span>{L('Izoh (javobdan keyin ko‘rsatiladi)')}</span>
+            <input maxLength={500} value={q.explanation} onChange={(e) => setQ(i, { explanation: e.target.value })} /></label>
+        </div>
+      ))}
+      <div className="row" style={{ justifyContent: 'space-between', marginTop: 12 }}>
+        <button className="btn sm" disabled={quiz.length >= 200} onClick={() => setQuiz([...quiz, emptyQ()])}>{L('+ Savol qo‘shish')}</button>
+        <button className="btn primary" disabled={busy} onClick={() => void save()}>{busy ? L('Saqlanmoqda…') : L('Saqlash')}</button>
+      </div>
     </section>
   </>;
 }

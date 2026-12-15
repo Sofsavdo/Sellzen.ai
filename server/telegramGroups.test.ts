@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createDb } from './db';
-import { announceWinnersTick, buildWinnersPost, postGroupMenu, ensureTelegramGroupTables, handleTelegramGroupUpdate, publishWinners, liftLegacyMutes, reconcileTelegramGroupRewards, sweepTempMessages, topInviters, updateTelegramGroup } from './telegramGroups';
+import { announceWinnersTick, buildWinnersPost, postGroupMenu, startGroupQuiz, ensureTelegramGroupTables, handleTelegramGroupUpdate, publishWinners, liftLegacyMutes, reconcileTelegramGroupRewards, sweepTempMessages, topInviters, updateTelegramGroup } from './telegramGroups';
 import { ensurePassTable, ensurePromoDiscount } from './passes';
 import { ensureXpTables } from './xp';
 import { packLeft } from './packs';
@@ -222,6 +222,44 @@ assert.equal(await liftLegacyMutes(db, api2, Date.now(), 0), 0, 'faqat bir marta
   assert.ok(cm.some((x) => x.method === 'deleteMessage' && x.body.message_id === r1.messageId), 'eski e’lon o‘chadi');
   assert.ok(!cm.some((x) => x.method === 'pinChatMessage'));
   assert.notEqual(r2.messageId, r1.messageId);
+}
+
+// --- Quiz: buyruqsiz boshlash, savollar navbat bilan, ketma-ket bosishdan himoya, «Keyingi savol» faqat admin ---
+{
+  const dbq = createDb(':memory:');
+  ensureTelegramGroupTables(dbq);
+  const qs = [{ prompt: 'Question one?', options: ['a', 'b'], answerIndex: 1, explanation: 'B' }, { prompt: 'Question two?', options: ['x', 'y', 'z'], answerIndex: 0, explanation: '' }];
+  updateTelegramGroup(dbq, { chatRef: '@SellzenAi', channelRef: '@Sellzen_AI', quizQuestions: qs });
+  const cq: { method: string; body: Record<string, unknown> }[] = [];
+  let qid = 300;
+  const apiq = async (method: string, body: Record<string, unknown>) => {
+    cq.push({ method, body });
+    if (method === 'getChatAdministrators') return [{ user: { id: 1 } }];
+    if (method === 'sendMessage') return { message_id: qid++ };
+    return true;
+  };
+  const t0 = Date.now();
+  const first = await startGroupQuiz(dbq, apiq, undefined, t0);
+  assert.equal(first.number, 1); assert.equal(first.total, 2);
+  assert.match(String(cq[0]!.body.text), /Question one\?/);
+  assert.match(JSON.stringify(cq[0]!.body.reply_markup), /qzn:/);
+  await assert.rejects(startGroupQuiz(dbq, apiq, undefined, t0 + 30_000), /2 daqiqadan/);
+  const second = await startGroupQuiz(dbq, apiq, undefined, t0 + 3 * 60_000);
+  assert.equal(second.number, 2);
+  // javob: oxirgi quiz xabariga
+  const chatq = { id: -1003330001112, username: 'SellzenAi', type: 'supergroup' };
+  cq.length = 0;
+  await handleTelegramGroupUpdate(dbq, apiq, { callback_query: { id: 'a1', from: { id: 50, first_name: 'Vali' }, data: `qz:${second.id}:0`, message: { message_id: 301, chat: chatq } } });
+  assert.match(String(cq.find((x) => x.method === 'answerCallbackQuery')?.body.text), /To‘g‘ri/);
+  // eski quiz yopilgan
+  cq.length = 0;
+  await handleTelegramGroupUpdate(dbq, apiq, { callback_query: { id: 'a2', from: { id: 51 }, data: `qz:${first.id}:1`, message: { message_id: 300, chat: chatq } } });
+  assert.match(String(cq[0]?.body.text), /yopilgan/);
+  // «Keyingi savol»: oddiy a'zo bosa olmaydi
+  cq.length = 0;
+  await handleTelegramGroupUpdate(dbq, apiq, { callback_query: { id: 'n1', from: { id: 50 }, data: 'qzn:', message: { message_id: 301, chat: chatq } } });
+  assert.ok(!cq.some((x) => x.method === 'sendMessage'));
+  assert.match(String(cq.find((x) => x.method === 'answerCallbackQuery')?.body.text), /admini/);
 }
 
 console.log('telegramGroups.test: OK');
