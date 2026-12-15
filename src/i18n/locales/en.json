@@ -17768,5 +17768,15 @@
  "🧠 IQ test topshirish": "🧠 Take the IQ test",
  "🧩 Emoji topishmoq": "🧩 Emoji riddle",
  "🧩 Miyangizni charxlang: IQ test. Natijangizni ulashing va do‘stlaringizni «mendan o‘ta olasanmi?» deb chaqiring.": "🧩 Sharpen your mind: the IQ test. Share your result and challenge your friends: «can you beat me?»",
- "🧾 To‘lov cheki: {0} · {1} so‘m · ID {2}": "🧾 Payment receipt: {0} · {1} sum · ID {2}"
+ "🧾 To‘lov cheki: {0} · {1} so‘m · ID {2}": "🧾 Payment receipt: {0} · {1} sum · ID {2}",
+ "Javob / xabar": "Answers / post",
+ "Javoblar (to‘g‘ri)": "Answers (correct)",
+ "Kelgan / xabar": "Visitors / post",
+ "Qayerga": "Where",
+ "Statistika (oxirgi {0} kun)": "Statistics (last {0} days)",
+ "Statistika: hali xabar yuborilmagan.": "Statistics: no posts sent yet.",
+ "Xabar turi": "Post type",
+ "Xabarlar": "Posts",
+ "Xabarlar: {0} · Javoblar: {1} (to‘g‘ri: {2}) · Tugma orqali kelganlar: {3}": "Posts: {0} · Answers: {1} (correct: {2}) · Came via button: {3}",
+ "«Kelganlar» — xabar tugmasini bosib botga kirgan odamlar, har biri bir xabarga bir marta sanaladi. Guruhdagi o‘yin tugmalari bu yerda sanalmaydi.": "«Visitors» are people who tapped a post button and opened the bot; each person counts once per post. Game buttons in the group are not counted here."
 }

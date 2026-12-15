@@ -17768,5 +17768,15 @@
  "🧠 IQ test topshirish": "🧠 IQ тест тапсыру",
  "🧩 Emoji topishmoq": "🧩 Эмодзи жұмбақ",
  "🧩 Miyangizni charxlang: IQ test. Natijangizni ulashing va do‘stlaringizni «mendan o‘ta olasanmi?» deb chaqiring.": "🧩 Миыңызды шыңдаңыз: IQ тест. Нәтижеңізбен бөлісіп, достарыңызды «мені оза аласың ба?» деп шақырыңыз.",
- "🧾 To‘lov cheki: {0} · {1} so‘m · ID {2}": "🧾 Төлем чегі: {0} · {1} сўм · ID {2}"
+ "🧾 To‘lov cheki: {0} · {1} so‘m · ID {2}": "🧾 Төлем чегі: {0} · {1} сўм · ID {2}",
+ "Javob / xabar": "Жауап / жазба",
+ "Javoblar (to‘g‘ri)": "Жауаптар (дұрыс)",
+ "Kelgan / xabar": "Келгендер / жазба",
+ "Qayerga": "Қайда",
+ "Statistika (oxirgi {0} kun)": "Статистика (соңғы {0} күн)",
+ "Statistika: hali xabar yuborilmagan.": "Статистика: әлі хабар жіберілмеген.",
+ "Xabar turi": "Хабар түрі",
+ "Xabarlar": "Хабарлар",
+ "Xabarlar: {0} · Javoblar: {1} (to‘g‘ri: {2}) · Tugma orqali kelganlar: {3}": "Хабарлар: {0} · Жауаптар: {1} (дұрыс: {2}) · Батырма арқылы келгендер: {3}",
+ "«Kelganlar» — xabar tugmasini bosib botga kirgan odamlar, har biri bir xabarga bir marta sanaladi. Guruhdagi o‘yin tugmalari bu yerda sanalmaydi.": "«Келгендер» — хабар батырмасын басып, ботқа кірген адамдар; әрқайсысы бір хабарға бір рет саналады. Топтағы ойын батырмалары мұнда саналмайды."
 }

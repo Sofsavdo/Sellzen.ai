@@ -49,6 +49,8 @@ export interface BotDeps {
   groupCampaign?: () => { holdDays: number; channelRef: string; tiers: { members: number; days: number; voiceMin?: number; discountPct?: number }[] } | null;
   groupStats?: (tgId: number) => { joined: number; qualified: number } | null;
   groupVerify?: (tgId: number) => Promise<boolean>;
+  /** Kunlik xabar tugmasi orqali kelgan (/start go_<nom>-d<post> yoki taklif-d<post>): bosishlar statistikasi. */
+  dailyClick?: (postId: string, tgId: number) => void;
 }
 
 interface TgFrom { id: number; first_name?: string; language_code?: string }
@@ -259,6 +261,10 @@ export async function handleBot(update: unknown, d: BotDeps): Promise<void> {
   const text = (m.text ?? '').trim();
   const cmd = text.match(/^\/([a-z]+)(?:@\w+)?(?:\s+(\S+))?/i);
   const rawName = cmd?.[1]?.toLowerCase(); const name = rawName === 'koreys' ? 'korean' : rawName; // /koreys — /korean taxallusi
+  // Kunlik xabar tugmasi: oxiridagi «-d<post id>» bosishni hisoblash uchun, qolgani odatdagi buyruq
+  const daily = name === 'start' ? cmd?.[2]?.match(/^(go_[a-z]+|taklif)-d([a-f0-9]{12})$/) : null;
+  if (daily) { try { d.dailyClick?.(daily[2]!, from.id); } catch { /* statistika xatosi botni to'xtatmaydi */ } }
+  const arg = daily ? daily[1] : cmd?.[2];
   if (name === 'stop' || name === 'remind') {
     const hour = name === 'remind' && /^\d{1,2}$/.test(cmd?.[2] ?? '') ? Number(cmd![2]) : null;
     if (hour !== null) {
@@ -278,7 +284,7 @@ export async function handleBot(update: unknown, d: BotDeps): Promise<void> {
     else await d.api('sendMessage', subscribeMsg(chatId, tr, d.channel ?? CHANNEL));
     return;
   }
-  if ((name === 'taklif' || (name === 'start' && cmd?.[2] === 'taklif')) && d.groupInvite) { await sendTaklif(d, chatId, from.id); return; }
+  if ((name === 'taklif' || (name === 'start' && arg === 'taklif')) && d.groupInvite) { await sendTaklif(d, chatId, from.id); return; }
   if (name === 'ilova') { await d.api('sendMessage', installMsg(chatId, d.publicUrl, tr)); return; }
   // /kanalpost — faqat admin: «Ilovani o'rnatish» postini majburiy obuna kanaliga yuboradi (bot kanalda post yozish huquqiga ega bo'lishi kerak)
   if (name === 'kanalpost' && d.isAdmin?.(from.id)) {
@@ -289,9 +295,9 @@ export async function handleBot(update: unknown, d: BotDeps): Promise<void> {
   }
   if (name === 'stat' && d.statText && d.isAdmin?.(from.id)) { await d.api('sendMessage', { chat_id: chatId, text: await d.statText(), link_preview_options: { is_disabled: true } }); return; }
   if (name === 'parol' || (name === 'start' && cmd?.[2] === 'reset')) { await sendReset(d, chatId, from, tr); return; }
-  if (name === 'start') { const ref = cmd?.[2]?.match(/^ref_([a-z2-9]{6,10})$/)?.[1]; if (ref) d.setRef(from.id, ref); else if (cmd?.[2]) d.setSource?.(from.id, cmd[2]); }
+  if (name === 'start' && !daily) { const ref = cmd?.[2]?.match(/^ref_([a-z2-9]{6,10})$/)?.[1]; if (ref) d.setRef(from.id, ref); else if (cmd?.[2]) d.setSource?.(from.id, cmd[2]); }
   if (!(await gate(d, chatId, from, tr))) return;
-  const goKey = name === 'start' ? cmd?.[2]?.match(/^go_([a-z]+)$/)?.[1] : undefined;
+  const goKey = name === 'start' ? arg?.match(/^go_([a-z]+)$/)?.[1] : undefined;
   const go = goKey && Object.prototype.hasOwnProperty.call(GO_ROUTES, goKey) ? GO_ROUTES[goKey] : undefined;
   if (go || (name && ROUTES[name] && name !== 'app')) {
     const route = go ?? ROUTES[name!]!;

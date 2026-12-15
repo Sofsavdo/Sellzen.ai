@@ -29,11 +29,45 @@ interface DailyData {
   settings: DailySettings;
   preview: { kind: DailyKind; text: string; buttons: string[]; next: { day: string; hour: number; kind: DailyKind }[] };
   rights: { channelRef: string; admin: boolean; canPost: boolean; canDelete: boolean } | null;
+  stats?: DailyStats;
+}
+interface DailyStats {
+  days: number;
+  posts: { id: string; day: string; target: 'group' | 'channel'; kind: DailyKind; at: number; answers: number; correct: number; clicks: number }[];
+  kinds: { kind: DailyKind; posts: number; answers: number; clicks: number }[];
+  totals: { posts: number; answers: number; correct: number; clicks: number };
 }
 const dailyKindLabel = (k: DailyKind): string => ({
   invite: L('Do‘st taklif qilish'), mock: L('Mock test'), lesson: L('Dars boshlash'), game: L('Guruhda o‘yin'),
   iq: L('IQ test'), blitz: L('Blits o‘yini'), q_blank: L('Savol: bo‘sh joyni to‘ldir'), q_tr: L('Savol: tarjima'),
 })[k];
+
+const isQuestion = (k: DailyKind) => k === 'q_blank' || k === 'q_tr';
+/** Toshkent vaqti (UTC+5), «12-15 15:00». */
+const tashTime = (at: number) => { const d = new Date(at + 5 * 3_600_000); return `${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
+const perPost = (n: number, posts: number) => posts ? (n / posts).toFixed(1) : '0';
+
+function DailyStatsBlock({ stats }: { stats: DailyStats }) {
+  if (!stats.posts.length) return <p className="muted" style={{ marginTop: 12 }}>{L('Statistika: hali xabar yuborilmagan.')}</p>;
+  const cell = { padding: '4px 8px', textAlign: 'left' as const, borderBottom: '1px solid var(--border, #ddd)' };
+  return <div style={{ marginTop: 16 }}>
+    <b>{L('Statistika (oxirgi {0} kun)', [stats.days])}</b>
+    <p className="muted" style={{ fontSize: 13, margin: '4px 0 8px' }}>{L('Xabarlar: {0} · Javoblar: {1} (to‘g‘ri: {2}) · Tugma orqali kelganlar: {3}', [stats.totals.posts, stats.totals.answers, stats.totals.correct, stats.totals.clicks])}</p>
+    <p className="muted" style={{ fontSize: 13, margin: '0 0 8px' }}>{L('«Kelganlar» — xabar tugmasini bosib botga kirgan odamlar, har biri bir xabarga bir marta sanaladi. Guruhdagi o‘yin tugmalari bu yerda sanalmaydi.')}</p>
+    <div style={{ overflowX: 'auto' }}>
+      <table style={{ borderCollapse: 'collapse', fontSize: 13, width: '100%' }}>
+        <thead><tr><th style={cell}>{L('Xabar turi')}</th><th style={cell}>{L('Xabarlar')}</th><th style={cell}>{L('Javob / xabar')}</th><th style={cell}>{L('Kelgan / xabar')}</th></tr></thead>
+        <tbody>{stats.kinds.map((k) => <tr key={k.kind}><td style={cell}>{dailyKindLabel(k.kind)}</td><td style={cell}>{k.posts}</td><td style={cell}>{isQuestion(k.kind) ? perPost(k.answers, k.posts) : '—'}</td><td style={cell}>{perPost(k.clicks, k.posts)}</td></tr>)}</tbody>
+      </table>
+    </div>
+    <div style={{ overflowX: 'auto', marginTop: 12 }}>
+      <table style={{ borderCollapse: 'collapse', fontSize: 13, width: '100%' }}>
+        <thead><tr><th style={cell}>{L('Vaqt')}</th><th style={cell}>{L('Qayerga')}</th><th style={cell}>{L('Xabar turi')}</th><th style={cell}>{L('Javoblar (to‘g‘ri)')}</th><th style={cell}>{L('Kelganlar')}</th></tr></thead>
+        <tbody>{stats.posts.map((p) => <tr key={p.id}><td style={cell}>{tashTime(p.at)}</td><td style={cell}>{p.target === 'channel' ? L('Kanal') : L('Guruh')}</td><td style={cell}>{dailyKindLabel(p.kind)}</td><td style={cell}>{isQuestion(p.kind) ? `${p.answers} (${p.correct})` : '—'}</td><td style={cell}>{p.clicks}</td></tr>)}</tbody>
+      </table>
+    </div>
+  </div>;
+}
 
 function DailyPostCard() {
   const [data, setData] = useState<DailyData | null>(null);
@@ -77,6 +111,7 @@ function DailyPostCard() {
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{data.preview.buttons.map((b, i) => <span key={i} className="btn sm" aria-hidden="true">{b}</span>)}</div>
       </div>
       <p className="muted" style={{ fontSize: 13, marginTop: 12 }}>{L('Keyingi xabarlar')}: {data.preview.next.map((d) => `${d.day.slice(5)} ${String(d.hour).padStart(2, '0')}:00 ${dailyKindLabel(d.kind)}`).join(' · ')}</p>
+      {data.stats && <DailyStatsBlock stats={data.stats} />}
       <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}><button className="btn primary" disabled={busy} onClick={() => void save()}>{busy ? L('Saqlanmoqda…') : L('Saqlash')}</button></div>
     </>}
   </section>;

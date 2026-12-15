@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createDb } from './db';
-import { DAILY_KINDS, ROTATION, buildDailyPost, dailyPreview, dailySettings, dailyTick, ensureDailyTables, handleDailyCallback, kindForDay, sendDaily, updateDailySettings, type DailyKind } from './dailyPost';
+import { DAILY_KINDS, ROTATION, buildDailyPost, dailyPreview, dailySettings, dailyStats, dailyTick, ensureDailyTables, handleDailyCallback, kindForDay, recordDailyClick, sendDaily, updateDailySettings, type DailyKind } from './dailyPost';
 
 const DAY = 86_400_000;
 const db = createDb(':memory:');
@@ -38,7 +38,7 @@ for (const k of DAILY_KINDS) for (const target of ['group', 'channel'] as const)
   assert.ok(btns.length >= 1, `${k}/${target}: tugma bor`);
   for (const x of btns) {
     assert.ok(x.url || x.callback_data, 'har tugmada url yoki callback');
-    if (x.url) assert.match(String(x.url), /^https:\/\/t\.me\/(SellzenBot\?start=(taklif|go_[a-z]+)|sellzenai)$/, `${k}: havola`);
+    if (x.url) assert.match(String(x.url), /^https:\/\/t\.me\/(SellzenBot\?start=(taklif|go_[a-z]+)-dPOSTID|sellzenai)$/, `${k}: havola`);
     if (x.style) assert.ok(['success', 'primary', 'danger'].includes(String(x.style)), 'rang Bot API 9.4 qiymati');
     assert.equal(x.web_app, undefined, 'kanal/guruhda web_app tugmasi ishlamaydi');
   }
@@ -123,6 +123,25 @@ assert.match(await press(2, wrongIdx), /^❌ Noto‘g‘ri\.\nTo‘g‘ri javob:
 assert.match(await press(2, stored.correct), /allaqachon javob bergansiz/, 'ikkinchi bosish natijani o‘zgartirmaydi');
 assert.match(await press(3, stored.correct), /Javob berganlar: 3, to‘g‘ri topganlar: 2\./);
 assert.match(await press(4, stored.correct, at(qDay) + 4 * DAY), /yopilgan/, 'eski savol yopiladi');
+
+// Tugma orqali kelganlar: yuborilgan xabarda havola oxirida shu xabar id si; bir odam bir xabarga bir marta sanaladi
+const postId = optRows[0][0].callback_data.split(':')[1] as string;
+const links = sent.reply_markup.inline_keyboard.flat().filter((b: any) => b.url).map((b: any) => String(b.url));
+assert.ok(links.length && links.every((u: string) => u.endsWith(`-d${postId}`)), 'havolada xabar id');
+assert.equal(recordDailyClick(db, postId, 7, at(qDay) + 120_000), true);
+assert.equal(recordDailyClick(db, postId, 7, at(qDay) + 180_000), false, 'takror bosish sanalmaydi');
+assert.equal(recordDailyClick(db, postId, 8, at(qDay) + 180_000), true);
+assert.equal(recordDailyClick(db, 'abcdefabcdef', 9), false, 'noma’lum xabar sanalmaydi');
+assert.equal(recordDailyClick(db, 'x\' OR 1=1', 9), false);
+const st = dailyStats(db, '@quiz', at(qDay) + DAY);
+assert.equal(st.posts.length, 1);
+assert.deepEqual({ answers: st.posts[0]!.answers, correct: st.posts[0]!.correct, clicks: st.posts[0]!.clicks }, { answers: 3, correct: 2, clicks: 2 });
+assert.deepEqual(st.totals, { posts: 1, answers: 3, correct: 2, clicks: 2 });
+assert.equal(st.kinds[0]!.kind, r.kind);
+assert.equal(dailyStats(db, '@quiz', at(qDay) + 30 * DAY).posts.length, 0, 'eski xabarlar oynadan tashqarida');
+const gs = dailyStats(db, G, at(2, 21));
+assert.ok(gs.posts.length > 0 && gs.posts.length <= 18 && gs.posts.every((x, i) => i === 0 || gs.posts[i - 1]!.at >= x.at), 'yangilari birinchi');
+assert.ok(!gs.posts.some((x) => x.day.includes('#')), 'kun kalitida slot belgisi ko‘rsatilmaydi');
 calls.length = 0;
 assert.equal(await handleDailyCallback(db, api, { callback_query: { id: 'cb', from: { id: 5 }, data: 'dq:zzz' } }), true);
 assert.match(String(calls[0]?.body.text), /yopilgan/);

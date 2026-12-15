@@ -35,7 +35,8 @@ export function ensureDailyTables(db: DatabaseSync): void {
   CREATE TABLE IF NOT EXISTS telegram_daily_posts (id TEXT PRIMARY KEY, chat_ref TEXT NOT NULL, target TEXT NOT NULL, target_chat TEXT NOT NULL,
     day TEXT NOT NULL, kind TEXT NOT NULL, message_id INTEGER, q TEXT, at INTEGER NOT NULL, UNIQUE(chat_ref, target, day));
   CREATE TABLE IF NOT EXISTS telegram_daily_answers (post_id TEXT NOT NULL, user_tg_id INTEGER NOT NULL, choice INTEGER NOT NULL, correct INTEGER NOT NULL,
-    at INTEGER NOT NULL, PRIMARY KEY(post_id, user_tg_id));`);
+    at INTEGER NOT NULL, PRIMARY KEY(post_id, user_tg_id));
+  CREATE TABLE IF NOT EXISTS telegram_daily_clicks (post_id TEXT NOT NULL, user_tg_id INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(post_id, user_tg_id));`);
   // Kuniga bir necha vaqt (JSON ro'yxat, masalan [10,15,20]); eski `hour` ustuni ishlatilmaydi
   const cols = db.prepare('PRAGMA table_info(telegram_daily_settings)').all() as { name: string }[];
   if (!cols.some((c) => c.name === 'hours')) db.exec('ALTER TABLE telegram_daily_settings ADD COLUMN hours TEXT');
@@ -81,6 +82,9 @@ export interface Built { text: string; reply_markup: { inline_keyboard: any[][] 
 
 /** Botning shaxsiy chatidagi sahifa (kanal va guruhda Mini App tugmasi ishlamaydi — /start orqali ochiladi). */
 const botLink = (bot: string | null, payload: string): string | null => bot ? `https://t.me/${bot.replace(/^@/, '')}?start=${payload}` : null;
+/** Bot havolasi oxiriga post id qo'yiladigan joy (yuborishdan oldin almashtiriladi): kim qaysi xabardan kelganini sanash uchun. */
+const POST_MARK = '-dPOSTID';
+const trackedLink = (bot: string | null, payload: string): string | null => botLink(bot, payload + POST_MARK);
 const groupLink = (ref: string): string | null => /^@[A-Za-z][A-Za-z0-9_]{3,31}$/.test(ref) ? `https://t.me/${ref.slice(1)}` : null;
 type Btn = Record<string, unknown>;
 /** Rangli tugma (Bot API 9.4: style = success yashil, primary ko'k, danger qizil; eski ilovalarda oddiy ko'rinadi). */
@@ -147,14 +151,14 @@ function question(kind: 'q_blank' | 'q_tr', seed: number, skip: ReadonlySet<stri
 /** Bitta kunlik xabar (matn + tugmalar). Savolli turda tugma ma'lumoti keyin (post id ma'lum bo'lgach) qo'yiladi. */
 export function buildDailyPost(kind: DailyKind, ctx: PostContext): Built {
   const seed = daySeed(ctx.now, (ctx.target === 'channel' ? 1 : 0) + 2 * (ctx.slot ?? 0));
-  const appBtn = urlBtn('🚀 Sellzen’ni ochish', botLink(ctx.bot, 'go_app'), 'primary');
+  const appBtn = urlBtn('🚀 Sellzen’ni ochish', trackedLink(ctx.bot, 'go_app'), 'primary');
   if (kind === 'q_blank' || kind === 'q_tr') {
     const q = question(kind, seed, ctx.skip ?? new Set());
     if (q) {
       const title = kind === 'q_blank' ? '✏️ Kun savoli: Bo‘sh joyni to‘ldir' : '🎯 Kun savoli: Tez tarjima';
       const text = `${title}\n\n${q.line}\n\nJavobni tanlang — to‘g‘ri yoki xato ekanini faqat o‘zingiz ko‘rasiz 👇`;
       const opts = q.options.map((o, i) => [{ text: o, callback_data: `${DAILY_PREFIX}?:${i}` }]);
-      return { text, reply_markup: { inline_keyboard: [...opts, ...rows([urlBtn('📚 Yana mashq qilish', botLink(ctx.bot, 'go_games'), 'success')])] }, q: { options: q.options, correct: q.correct, reveal: q.reveal, key: q.key } };
+      return { text, reply_markup: { inline_keyboard: [...opts, ...rows([urlBtn('📚 Yana mashq qilish', trackedLink(ctx.bot, 'go_games'), 'success')])] }, q: { options: q.options, correct: q.correct, reveal: q.reveal, key: q.key } };
     }
     kind = 'lesson'; // bank tugab qolsa (amalda bo'lmaydi) — chorlov
   }
@@ -165,17 +169,18 @@ export function buildDailyPost(kind: DailyKind, ctx: PostContext): Built {
       return { text, reply_markup: { inline_keyboard: [[{ text: KIND_INFO[a].button, callback_data: startData(a), style: 'success' }, { text: KIND_INFO[b].button, callback_data: startData(b), style: 'primary' }]] } };
     }
     const g = groupLink(ctx.groupRef);
-    return { text, reply_markup: { inline_keyboard: rows([g ? urlBtn('🎮 Guruhda o‘ynash', g, 'success') : urlBtn('🎮 O‘yinlar', botLink(ctx.bot, 'go_games'), 'success')]) } };
+    return { text, reply_markup: { inline_keyboard: rows([g ? urlBtn('🎮 Guruhda o‘ynash', g, 'success') : urlBtn('🎮 O‘yinlar', trackedLink(ctx.bot, 'go_games'), 'success')]) } };
   }
   const c = CTA[kind];
   // Sovg'a pog'onalari o'chirilgan bo'lsa, «sovg'a» va'da qilinmaydi — faqat birinchi matn
   let text = kind === 'invite' && !ctx.rewardLine ? c.texts[0]! : pickBy(c.texts, seed);
   if (kind === 'invite' && ctx.rewardLine) text += `\n\n${ctx.rewardLine}`;
-  return { text, reply_markup: { inline_keyboard: rows([urlBtn(c.button, botLink(ctx.bot, c.payload), 'success')], kind === 'invite' ? [] : [appBtn]) } };
+  return { text, reply_markup: { inline_keyboard: rows([urlBtn(c.button, trackedLink(ctx.bot, c.payload), 'success')], kind === 'invite' ? [] : [appBtn]) } };
 }
 
 const withPostId = (markup: Built['reply_markup'], id: string) => ({ inline_keyboard: markup.inline_keyboard.map((row) => row.map((b: any) =>
-  typeof b.callback_data === 'string' && b.callback_data.startsWith(`${DAILY_PREFIX}?:`) ? { ...b, callback_data: b.callback_data.replace('?', id) } : b)) });
+  typeof b.callback_data === 'string' && b.callback_data.startsWith(`${DAILY_PREFIX}?:`) ? { ...b, callback_data: b.callback_data.replace('?', id) }
+    : typeof b.url === 'string' && b.url.endsWith(POST_MARK) ? { ...b, url: b.url.slice(0, -POST_MARK.length) + `-d${id}` } : b)) });
 
 /** Oxirgi savollar kalitlari (bir xil savol tez qaytmasin). */
 function recentKeys(db: DatabaseSync, chatRef: string): Set<string> {
@@ -269,4 +274,35 @@ export function dailyPreview(db: DatabaseSync, chatRef: string, bot: string | nu
   const first = next[0]!;
   const b = buildDailyPost(first.kind, { target: 'channel', bot, groupRef: chatRef, now: first.at, slot: first.slot, skip: recentKeys(db, chatRef), rewardLine });
   return { kind: first.kind, text: b.text, buttons: b.reply_markup.inline_keyboard.flat().map((x: any) => String(x.text)), next: next.slice(0, 6).map(({ day, hour, kind }) => ({ day, hour, kind })) };
+}
+
+/** Kunlik xabar tugmasi orqali botga kelgan odam (bir xabarga bir kishi bir marta sanaladi). Noma'lum post — e'tiborsiz. */
+export function recordDailyClick(db: DatabaseSync, postId: string, tgId: number, now = Date.now()): boolean {
+  if (!/^[a-f0-9]{12}$/.test(postId) || !Number.isSafeInteger(tgId) || tgId <= 0) return false;
+  const r = db.prepare('INSERT OR IGNORE INTO telegram_daily_clicks(post_id,user_tg_id,at) SELECT ?,?,? WHERE EXISTS (SELECT 1 FROM telegram_daily_posts WHERE id=?)').run(postId, tgId, now, postId);
+  return r.changes > 0;
+}
+
+export interface DailyStatPost { id: string; day: string; target: DailyTarget; kind: DailyKind; at: number; answers: number; correct: number; clicks: number }
+export interface DailyStatKind { kind: DailyKind; posts: number; answers: number; clicks: number }
+export interface DailyStats { days: number; posts: DailyStatPost[]; kinds: DailyStatKind[]; totals: { posts: number; answers: number; correct: number; clicks: number } }
+
+/** Admin uchun: oxirgi xabarlar (javoblar, to'g'ri javoblar, tugma orqali kelganlar) va oxirgi `days` kun bo'yicha turlar kesimi. */
+export function dailyStats(db: DatabaseSync, chatRef: string, now = Date.now(), days = 14, limit = 18): DailyStats {
+  const since = now - days * DAY;
+  const posts = (db.prepare(`SELECT p.id, p.day, p.target, p.kind, p.at,
+      (SELECT COUNT(*) FROM telegram_daily_answers a WHERE a.post_id=p.id) AS answers,
+      (SELECT COALESCE(SUM(correct),0) FROM telegram_daily_answers a WHERE a.post_id=p.id) AS correct,
+      (SELECT COUNT(*) FROM telegram_daily_clicks c WHERE c.post_id=p.id) AS clicks
+    FROM telegram_daily_posts p WHERE p.chat_ref=? AND p.at>=? ORDER BY p.at DESC, p.target`).all(chatRef, since) as any[])
+    .map((r) => ({ id: String(r.id), day: String(r.day).split('#')[0]!, target: r.target as DailyTarget, kind: r.kind as DailyKind, at: Number(r.at), answers: Number(r.answers), correct: Number(r.correct), clicks: Number(r.clicks) }));
+  const byKind = new Map<DailyKind, DailyStatKind>();
+  const totals = { posts: 0, answers: 0, correct: 0, clicks: 0 };
+  for (const p of posts) {
+    const k = byKind.get(p.kind) ?? { kind: p.kind, posts: 0, answers: 0, clicks: 0 };
+    k.posts++; k.answers += p.answers; k.clicks += p.clicks; byKind.set(p.kind, k);
+    totals.posts++; totals.answers += p.answers; totals.correct += p.correct; totals.clicks += p.clicks;
+  }
+  const kinds = [...byKind.values()].sort((a, b) => (b.answers + b.clicks) / b.posts - (a.answers + a.clicks) / a.posts);
+  return { days, posts: posts.slice(0, limit), kinds, totals };
 }

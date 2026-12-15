@@ -70,7 +70,7 @@ import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, syncT
 import { checkMember, CHANNEL, handleBot, type BotDeps } from './botFlow';
 import { closeDuePolls, closePoll, createPoll, deletePoll, duplicatePoll, ensureTelegramPollTables, handlePollUpdate, listPolls, pollVoters, postPoll, updatePoll } from './telegramPolls';
 import { raceTick } from './groupRace';
-import { dailyPreview, dailySettings, dailyTick, ensureDailyTables, handleDailyCallback, updateDailySettings } from './dailyPost';
+import { dailyPreview, dailySettings, dailyStats, dailyTick, ensureDailyTables, handleDailyCallback, recordDailyClick, updateDailySettings } from './dailyPost';
 import { tierRewardText, activeInviterStats, activeTelegramReferralTerms, announceWinnersTick, buildWinnersPost, publishWinners, postGroupMenu, startGroupQuiz, startGroupRace, createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
 import { packLeft, publicPacks, takePack } from './packs';
 import { ensureTasteTable, tasteView, tasteVoiceLeft } from './taste';
@@ -593,6 +593,7 @@ const httpServer = createServer(async (req, res) => {
         setRef: (id, ref) => setBotRef(db, id, ref), getRef: (id) => getBotRef(db, id), setSource: (id, payload) => { const t = parseStartPayload(payload); if (t) recordTouch(db, { tgId: id }, t); },
         setRemind: (id, on) => setRemind(db, id, on), setRemindHour: (id, h) => setRemindHour(db, id, h),
         resetOffer: (id) => offerReset(db, id),
+        dailyClick: (postId, id) => { recordDailyClick(db, postId, id); },
         stats: BOT_STATS, sendPhoto: (msg) => sendWelcomePhoto(bot.token, msg), profile: (id) => { try { return botProfile(db, id); } catch { return null; } },
         isAdmin: (id) => isAdminTg(db, id),
         supportReply: (m) => handleAdminReply(db, supportDeps(), m as never),
@@ -686,7 +687,7 @@ const httpServer = createServer(async (req, res) => {
         audit(db, me.id, 'telegram.group.daily', chatRef, s);
       }
       const rights = await dailyRights().then((r) => r.find((x) => x.chatRef === chatRef) ?? null).catch(() => null);
-      return send(res, 200, { settings: dailySettings(db, chatRef), preview: dailyPreview(db, chatRef, botUsername, Date.now(), dailyDeps().rewardLine(chatRef)), rights });
+      return send(res, 200, { settings: dailySettings(db, chatRef), preview: dailyPreview(db, chatRef, botUsername, Date.now(), dailyDeps().rewardLine(chatRef)), stats: dailyStats(db, chatRef), rights });
     }
     // Taklif g'oliblari: GET — ko'rib chiqish (guruhga hech narsa yozilmaydi), POST — hozir e'lon qilish
     if (url.pathname === '/api/admin/telegram-groups/winners' && (req.method === 'GET' || req.method === 'POST')) {

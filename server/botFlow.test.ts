@@ -151,6 +151,21 @@ console.log('botFlow.test (/korean): OK');
   await handleBot(msg('/start go_constructor'), h.d);
   assert.ok(!JSON.stringify(h.calls).includes('r=undefined'), 'noma’lum go_ nomi sahifa ochmaydi');
 }
+// Kunlik xabar tugmasi: oxiridagi -d<post id> bosish sifatida sanaladi, sahifa odatdagidek ochiladi, manba sifatida yozilmaydi
+{
+  const h = harness({ member: true, phone: true }); const clicks: [string, number][] = []; const src: string[] = [];
+  h.d.dailyClick = (p, id) => { clicks.push([p, id]); };
+  h.d.setSource = (_id, p) => { src.push(p); };
+  await handleBot(msg('/start go_mock-d0123456789ab'), h.d);
+  const btn = h.calls.find((c) => c.m === 'sendMessage')!.b.reply_markup.inline_keyboard[0][0];
+  assert.equal(btn.web_app.url, 'https://sellzen.uz/?tg=1&r=%2Fexam', 'post id bilan ham sahifa ochiladi');
+  assert.deepEqual(clicks, [['0123456789ab', 5]]);
+  assert.deepEqual(src, [], 'manba sifatida yozilmaydi');
+  h.d.dailyClick = () => { throw new Error('db'); };
+  h.calls.length = 0;
+  await handleBot(msg('/start go_iq-d0123456789ab'), h.d);
+  assert.ok(h.calls.some((c) => c.m === 'sendMessage'), 'statistika xatosi botni to‘xtatmaydi');
+}
 console.log('botFlow.test (go_): OK');
 
 // Jalb qilish manbasi: /start src-… — setSource chaqiriladi; ref_ — faqat do'st taklifi (manba emas)

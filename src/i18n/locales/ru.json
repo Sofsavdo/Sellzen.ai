@@ -17768,5 +17768,15 @@
  "🧠 IQ test topshirish": "🧠 Пройти тест IQ",
  "🧩 Emoji topishmoq": "🧩 Эмодзи-загадка",
  "🧩 Miyangizni charxlang: IQ test. Natijangizni ulashing va do‘stlaringizni «mendan o‘ta olasanmi?» deb chaqiring.": "🧩 Разомните мозг: тест IQ. Поделитесь результатом и бросьте друзьям вызов: «сможешь меня обойти?»",
- "🧾 To‘lov cheki: {0} · {1} so‘m · ID {2}": "🧾 Чек об оплате: {0} · {1} сум · ID {2}"
+ "🧾 To‘lov cheki: {0} · {1} so‘m · ID {2}": "🧾 Чек об оплате: {0} · {1} сум · ID {2}",
+ "Javob / xabar": "Ответов / пост",
+ "Javoblar (to‘g‘ri)": "Ответы (верные)",
+ "Kelgan / xabar": "Перешли / пост",
+ "Qayerga": "Куда",
+ "Statistika (oxirgi {0} kun)": "Статистика (последние {0} дн.)",
+ "Statistika: hali xabar yuborilmagan.": "Статистика: сообщения ещё не отправлялись.",
+ "Xabar turi": "Тип сообщения",
+ "Xabarlar": "Сообщения",
+ "Xabarlar: {0} · Javoblar: {1} (to‘g‘ri: {2}) · Tugma orqali kelganlar: {3}": "Сообщений: {0} · Ответов: {1} (верных: {2}) · Перешли по кнопке: {3}",
+ "«Kelganlar» — xabar tugmasini bosib botga kirgan odamlar, har biri bir xabarga bir marta sanaladi. Guruhdagi o‘yin tugmalari bu yerda sanalmaydi.": "«Перешли» — люди, которые нажали кнопку в сообщении и открыли бота; каждый считается один раз на сообщение. Игровые кнопки в группе здесь не учитываются."
 }
