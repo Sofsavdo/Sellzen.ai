@@ -49,7 +49,7 @@ import { EXAMINER_VOICE, EXAM_VOICE_DAILY, TTS_DAILY_LIMIT, TtsError, VOICE_DAIL
 import { backupStatus, startAutoBackup } from './autoBackup';
 import { ShareCardStore, ownLink, preparedBody } from './shareCard';
 import { AttemptLimiter, hashPassword, loginGoogle, normPhone, passwordProblem, phoneRecord, registerPhone, sessionFor, verifyPassword } from './credentials';
-import { clientIp, isPrivateIp, isScannerUa, partnersOpen, ProbeShield } from './shield';
+import { blockedIps, clientIp, isBlockedIp, isPrivateIp, isScannerUa, partnersOpen, ProbeShield } from './shield';
 import { GoogleAuthError, verifyGoogleIdToken } from './google';
 import { erasePlayer } from './erase';
 import { PHOTO_MAX, auditLog, audit, claimAll, composeFullSession, sessionForPart, sessionStatus, startFullSession, issueFor, myCertificates, profileOf, publicCertificate, recordResult, revokeCertificate, rules as certRules, savePhoto, searchCertificates, setFullName, setRule, setSettings as setCertSettings, settings as certSettings } from './certificates';
@@ -135,6 +135,7 @@ const signupsByIp = new AttemptLimiter(5, 60 * 60_000);  // bitta IP'dan soatiga
 const partnerFails = new AttemptLimiter(5, 15 * 60_000); // noto'g'ri partner kaliti urinishlari (IP bo'yicha)
 const promoFails = new AttemptLimiter(8, 15 * 60_000);   // promo kodni topishga urinishlar (IP bo'yicha)
 const resetFails = new AttemptLimiter(10, 15 * 60_000); // parol tiklash: noto'g'ri/eskirgan kalit bilan urinishlar
+const BLOCKED_IPS = blockedIps(); // 2026-12-14 hujumchilari + BLOCKED_IPS
 const probeShield = new ProbeShield(40, 60_000, 60 * 60_000); // bir IP'dan daqiqada 40 ta 404 — 1 soat blok (skanerlar)
 const supportByIp = new AttemptLimiter(20, 60 * 60_000); // adminga yozish: bitta IP'dan soatiga 20 ta xabar (soxta hisoblar bilan spam)
 const payByIp = new AttemptLimiter(12, 60 * 60_000);     // to'lov ochish: bitta IP'dan soatiga 12 ta (adminga soxta «to'lovga kirdi» xabarlari)
@@ -321,6 +322,7 @@ const httpServer = createServer(async (req, res) => {
     const ip = clientIp(req, TRUST_PROXY); // Railway: X-Real-IP (X-Forwarded-For'ning birinchi qiymatini mijoz soxtalashtira oladi)
     // Skanerlar (hodisa 2026-12-14): ko'p 404 bergan IP 1 soat bloklanadi; ochiq skaner dasturlari darhol rad etiladi
     const shielded = !isPrivateIp(ip); // proksi manzili (TRUST_PROXY o'chiq) hech qachon bloklanmaydi — aks holda hamma bloklanadi
+    if (shielded && isBlockedIp(ip, BLOCKED_IPS)) { res.writeHead(403, { 'content-type': 'text/plain' }); return void res.end('Forbidden'); } // doimiy blok (hujumchi manzillari)
     if (shielded && probeShield.isBanned(ip)) { res.writeHead(429, { 'retry-after': '3600', 'content-type': 'text/plain' }); return void res.end('Too many requests'); }
     if (isScannerUa(req.headers['user-agent'])) { if (shielded && probeShield.miss(ip)) console.warn(`[shield] scanner blocked: ${ip}`); res.writeHead(403, { 'content-type': 'text/plain' }); return void res.end('Forbidden'); }
     if (shielded) res.on('finish', () => { if (res.statusCode === 404 && probeShield.miss(ip)) console.warn(`[shield] too many 404s, IP blocked for 1h: ${ip}`); });
