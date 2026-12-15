@@ -4,10 +4,13 @@ import { L } from '../i18n';
 
 interface GroupConfig {
   chatRef: string; channelRef: string; enabled: boolean; deleteService: boolean; requireSubscription: boolean;
-  blockLinks: boolean; blockedWords: string[]; rewardEnabled: boolean; holdDays: number;
-  tiers: { members: number; days: number }[]; quizQuestions: { prompt: string; options: string[]; answerIndex: number; explanation: string }[]; members?: number; qualified?: number;
+  blockLinks: boolean; blockedWords: string[]; rewardEnabled: boolean; holdDays: number; discountDays: number;
+  tiers: Tier[]; quizQuestions: { prompt: string; options: string[]; answerIndex: number; explanation: string }[]; members?: number; qualified?: number;
+  topInviters?: { tgId: number; name: string; joined: number; qualified: number; rewardedAt: number | null }[];
   botGroupAdmin?: boolean; canDeleteMessages?: boolean; canRestrictMembers?: boolean; canInviteUsers?: boolean; botChannelAdmin?: boolean;
 }
+interface Tier { members: number; days: number; voiceMin: number; discountPct: number }
+const STARTER_PRESETS = [0, 7, 30, 90, 180];
 interface WebhookStatus { checked: boolean; configured: boolean; pendingUpdates: number; lastError: string | null; allowedUpdates: string[] }
 
 async function call<T>(init?: RequestInit, path = '/api/admin/telegram-groups'): Promise<T> {
@@ -21,7 +24,7 @@ export function AdminTelegramGroups() {
   const [group, setGroup] = useState<GroupConfig | null>(null);
   const [webhook, setWebhook] = useState<WebhookStatus | null>(null);
   const [words, setWords] = useState('');
-  const [tiers, setTiers] = useState('10:30\n25:90\n50:180\n100:365');
+  const [tiers, setTiers] = useState<Tier[]>([]);
   const [quizText, setQuizText] = useState('[]');
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -31,21 +34,18 @@ export function AdminTelegramGroups() {
       const data = await call<{ groups: GroupConfig[]; webhook: WebhookStatus | null }>();
       const active = data.groups[0];
       if (!active) throw new Error(L('Guruh sozlamasi topilmadi.'));
-      setGroup(active); setWebhook(data.webhook); setWords(active.blockedWords.join('\n')); setTiers(active.tiers.map((t) => `${t.members}:${t.days}`).join('\n')); setQuizText(JSON.stringify(active.quizQuestions, null, 2));
+      setGroup(active); setWebhook(data.webhook); setWords(active.blockedWords.join('\n')); setTiers(active.tiers.map((t) => ({ members: t.members, days: t.days, voiceMin: t.voiceMin ?? 0, discountPct: t.discountPct ?? 0 }))); setQuizText(JSON.stringify(active.quizQuestions, null, 2));
     } catch (e) { setMessage({ ok: false, text: (e as Error).message }); }
   };
   useEffect(() => { void load(); }, []);
 
   const save = async () => {
     if (!group) return;
-    let parsedTiers: { members: number; days: number }[];
+    const parsedTiers = tiers;
     let quizQuestions: GroupConfig['quizQuestions'];
     try {
-      parsedTiers = tiers.split(/\r?\n/).map((row) => row.trim()).filter(Boolean).map((row) => {
-        const [members, days, ...extra] = row.split(':').map(Number);
-        if (extra.length || !Number.isInteger(members) || !Number.isInteger(days)) throw new Error(L('Mukofot qatori “takliflar:kunlar” ko‘rinishida bo‘lsin. Masalan: 10:30'));
-        return { members, days };
-      });
+      if (!parsedTiers.length) throw new Error(L('Kamida bitta mukofot pog‘onasi qo‘shing.'));
+      if (parsedTiers.some((t) => !t.days && !t.voiceMin && !t.discountPct)) throw new Error(L('Har pog‘onada kamida bitta sovg‘a bo‘lsin.'));
       quizQuestions = JSON.parse(quizText) as GroupConfig['quizQuestions'];
       if (!Array.isArray(quizQuestions) || quizQuestions.length === 0) throw new Error(L('Quiz savollari JSON ro‘yxati bo‘lsin.'));
     } catch (e) { setMessage({ ok: false, text: (e as Error).message }); return; }
@@ -109,10 +109,35 @@ export function AdminTelegramGroups() {
       <p className="muted">{L('Taklif qilingan yangi a’zo guruhda va kanalda belgilangan kun qolib, Sellzen’da dars bajargandan keyin sanaladi. /taklif buyrug‘i har bir odam uchun alohida havola beradi.')}</p>
       {toggle('rewardEnabled', L('Taklif mukofotlarini yoqish'))}
       <label className="limit-row"><b>{L('A’zoning guruhda qolish muddati, kun')}</b><input type="number" min={1} max={30} value={group.holdDays} onChange={(e) => setGroup({ ...group, holdDays: Number(e.target.value) })} /></label>
-      <label className="limit-row" style={{ display: 'grid', gap: 6, marginTop: 12 }}><b>{L('Mukofot pog‘onalari')}</b><small className="muted">{L('Har qator: faol takliflar soni:Starter kunlari. Yuqori pog‘ona oldingi mukofot bilan orasidagi farqni qo‘shadi.')}</small>
-        <textarea rows={5} value={tiers} onChange={(e) => setTiers(e.target.value)} />
-      </label>
+      <label className="limit-row"><b>{L('Premium chegirmasining amal qilish muddati, kun')}</b><input type="number" min={1} max={30} value={group.discountDays} onChange={(e) => setGroup({ ...group, discountDays: Number(e.target.value) })} /></label>
+      <div style={{ display: 'grid', gap: 6, marginTop: 12 }}><b>{L('Mukofot pog‘onalari')}</b>
+        <small className="muted">{L('Do‘stlar soniga yetganda sovg‘a beriladi. Starter kunlari jami hisoblanadi: yuqori pog‘ona oldingisi bilan farqni qo‘shadi. AI ustoz daqiqalari va Premium chegirmasi har pog‘onada alohida beriladi. Tabrik faqat o‘ziga shaxsiy xabarda boradi.')}</small>
+        <div className="table-scroll"><table className="data">
+          <thead><tr><th>{L('Do‘stlar')}</th><th>{L('Starter, kun')}</th><th>{L('AI ustoz, daqiqa')}</th><th>{L('Premium chegirma, %')}</th><th /></tr></thead>
+          <tbody>{tiers.map((t, i) => {
+            const set = (k: keyof Tier, v: number) => setTiers(tiers.map((x, j) => j === i ? { ...x, [k]: Number.isFinite(v) ? v : 0 } : x));
+            return <tr key={i}>
+              <td><input type="number" min={1} max={100000} value={t.members} onChange={(e) => set('members', Number(e.target.value))} aria-label={L('Do‘stlar soni')} style={{ width: 80 }} /></td>
+              <td><select value={STARTER_PRESETS.includes(t.days) ? t.days : -1} onChange={(e) => { const v = Number(e.target.value); if (v >= 0) set('days', v); }} aria-label={L('Starter muddati')}>
+                {STARTER_PRESETS.map((d) => <option key={d} value={d}>{d === 0 ? L('yo‘q') : d === 7 ? L('1 hafta') : d === 30 ? L('1 oy') : d === 90 ? L('3 oy') : L('6 oy')}</option>)}
+                {!STARTER_PRESETS.includes(t.days) && <option value={-1}>{L('{0} kun', [t.days])}</option>}
+              </select></td>
+              <td><input type="number" min={0} max={600} value={t.voiceMin} onChange={(e) => set('voiceMin', Number(e.target.value))} aria-label={L('AI ustoz daqiqalari')} style={{ width: 80 }} /></td>
+              <td><input type="number" min={0} max={90} value={t.discountPct} onChange={(e) => set('discountPct', Number(e.target.value))} aria-label={L('Premium chegirmasi')} style={{ width: 70 }} /></td>
+              <td><button className="btn sm" onClick={() => setTiers(tiers.filter((_, j) => j !== i))}>{L('O‘chirish')}</button></td>
+            </tr>;
+          })}</tbody>
+        </table></div>
+        <div className="row"><button className="btn sm" disabled={tiers.length >= 12} onClick={() => { const last = tiers.at(-1); setTiers([...tiers, { members: (last?.members ?? 0) + 5, days: last?.days ?? 0, voiceMin: 0, discountPct: 0 }]); }}>{L('+ Pog‘ona qo‘shish')}</button></div>
+      </div>
       <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}><button className="btn primary" disabled={busy} onClick={() => void save()}>{busy ? L('Saqlanmoqda…') : L('Saqlash')}</button></div>
+    </section>
+    <section className="card">
+      <h3 style={{ marginTop: 0 }}>{L('Eng ko‘p taklif qilganlar')}</h3>
+      {group.topInviters?.length ? <div className="table-scroll"><table className="data">
+        <thead><tr><th>#</th><th>{L('Ism')}</th><th>{L('Qo‘shilgan')}</th><th>{L('Shartni bajargan')}</th><th>{L('Olgan pog‘ona')}</th></tr></thead>
+        <tbody>{group.topInviters.map((r, i) => <tr key={r.tgId}><td>{i + 1}</td><td>{r.name || `TG ${r.tgId}`}</td><td>{r.joined}</td><td><b>{r.qualified}</b></td><td>{r.rewardedAt ? L('{0} ta do‘st', [r.rewardedAt]) : '—'}</td></tr>)}</tbody>
+      </table></div> : <p className="muted">{L('Hali taklif qilingan a’zo yo‘q.')}</p>}
     </section>
     <section className="card">
       <h3 style={{ marginTop: 0 }}>{L('Haftalik til musobaqasi')}</h3>

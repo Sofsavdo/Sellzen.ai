@@ -4,7 +4,7 @@ import { getAccount } from './account';
 import { PAY_EVENT } from './pay';
 import { L } from '../i18n';
 
-export interface ActiveDiscount { code: string; percent: number; until: number }
+export interface ActiveDiscount { code: string; percent: number; until: number; plan?: string | null }
 export const DISCOUNT_EVENT = 'sellzen:discount';
 
 export async function fetchDiscount(): Promise<ActiveDiscount | null> {

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { createDb } from './db';
-import { ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, sweepTempMessages, updateTelegramGroup } from './telegramGroups';
+import { ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, reconcileTelegramGroupRewards, sweepTempMessages, topInviters, updateTelegramGroup } from './telegramGroups';
+import { ensurePassTable, ensurePromoDiscount } from './passes';
+import { ensureXpTables } from './xp';
+import { packLeft } from './packs';
+import { activeDiscount } from './promo';
 
 const db = createDb(':memory:');
 ensureTelegramGroupTables(db);
@@ -93,5 +97,58 @@ calls2.length = 0; channelStatus = 'left';
 const lifted = await liftLegacyMutes(db, api2, Date.now(), 0);
 assert.ok(lifted >= 1);
 assert.equal(await liftLegacyMutes(db, api2, Date.now(), 0), 0, 'faqat bir marta');
+
+// Referal mukofotlari: Starter kunlari + AI ustoz daqiqalari + faqat Premium'ga chegirma, tabrik faqat o'ziga
+{
+  ensurePassTable(db); ensurePromoDiscount(db); ensureXpTables(db);
+  assert.throws(() => updateTelegramGroup(db, { chatRef: '@SellzenAi', channelRef: '@Sellzen_AI', tiers: [{ members: 3 }] }), /kamida bitta sovg/);
+  updateTelegramGroup(db, { chatRef: '@SellzenAi', channelRef: '@Sellzen_AI', rewardEnabled: true, holdDays: 7, discountDays: 5,
+    tiers: [{ members: 2, days: 0, voiceMin: 30 }, { members: 3, days: 7, voiceMin: 0, discountPct: 20 }, { members: 5, days: 30 }] });
+  const now = Date.now(), old = now - 10 * 86_400_000;
+  const mk = (tg: number, nick: string) => Number(db.prepare('INSERT INTO players (token, nickname, tg_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').run(`t${tg}`, nick, tg, now, now).lastInsertRowid);
+  const host = mk(9001, 'Host');
+  for (const [i, tg] of [9101, 9102, 9103].entries()) {
+    const pid = mk(tg, `F${i}`);
+    db.prepare("INSERT INTO xp_events VALUES (?, ?, 'lesson', 5, 5, ?)").run(pid, `e${tg}`, now);
+    db.prepare('INSERT OR REPLACE INTO telegram_group_members(chat_ref,user_tg_id,joined_at,left_at,inviter_tg_id) VALUES(?,?,?,NULL,?)').run('@sellzenai', tg, old, 9001);
+  }
+  const sent: { method: string; body: Record<string, unknown> }[] = [];
+  const apiR = async (method: string, body: Record<string, unknown>) => { sent.push({ method, body }); return { status: 'member' }; };
+  const days = await reconcileTelegramGroupRewards(db, apiR, now);
+  assert.equal(days, 7, '3 ta do‘st — 7 kun Starter');
+  assert.equal(packLeft(db, host, 'voice'), 30 * 60, '2-pog‘ona daqiqalari ham beriladi');
+  const d = activeDiscount(db, host, now);
+  assert.equal(d?.percent, 20); assert.equal(d?.plan, 'all');
+  assert.equal(activeDiscount(db, host, now, 'general'), null, 'chegirma Starter’ga ishlamaydi');
+  assert.equal(activeDiscount(db, host, now, 'all')?.percent, 20, 'Premium’ga ishlaydi');
+  assert.ok(Math.abs((d!.until - now) - 5 * 86_400_000) < 1000, 'muddat admin sozlagan 5 kun');
+  const dm = sent.filter((x) => x.method === 'sendMessage');
+  assert.equal(dm.length, 1); assert.equal(dm[0]!.body.chat_id, 9001, 'tabrik faqat taklif qilganning o‘ziga');
+  assert.match(String(dm[0]!.body.text), /\+7 kun Starter, \+30 daqiqa AI ustoz, Premium tarifiga 20% chegirma/);
+  assert.match(String(dm[0]!.body.text), /Keyingi sovg‘a 5 ta do‘stda: 30 kun Starter/);
+  sent.length = 0;
+  assert.equal(await reconcileTelegramGroupRewards(db, apiR, now), 0, 'qayta ishga tushganda takror bermaydi');
+  assert.equal(packLeft(db, host, 'voice'), 30 * 60);
+  assert.equal(sent.filter((x) => x.method === 'sendMessage').length, 0);
+  const top = topInviters(db, '@sellzenai');
+  assert.deepEqual(top[0], { tgId: 9001, name: 'Host', joined: 3, qualified: 3, rewardedAt: 3 });
+
+  // /taklif guruhda: xabar o'chadi, natija faqat o'ziga (ephemeral)
+  const c3: { method: string; body: Record<string, unknown> }[] = [];
+  const api3 = async (method: string, body: Record<string, unknown>) => {
+    c3.push({ method, body });
+    if (method === 'getChatAdministrators') return [];
+    if (method === 'createChatInviteLink') return { invite_link: 'https://t.me/+host' };
+    return { status: 'member', message_id: 77 };
+  };
+  const chat3 = { id: -1001234567892, username: 'SellzenAi', type: 'supergroup' };
+  assert.equal(await handleTelegramGroupUpdate(db, api3, { message: { message_id: 9, chat: chat3, from: { id: 9001, first_name: 'Host' }, text: '/taklif' } }, 'Sellzenbot'), true);
+  assert.equal(c3[0]?.method, 'deleteMessage');
+  const card = c3.find((x) => x.method === 'sendMessage');
+  assert.ok(card?.body.ephemeral_message_parameters || card?.body.receiver_user_id || JSON.stringify(card?.body).includes('9001'), 'shaxsiy xabar');
+  assert.match(String(card?.body.text), /3 ta, shartni bajarganlar: 3 ta/);
+  assert.match(String(card?.body.text), /Keyingi sovg‘a 5 ta do‘stda/);
+  assert.match(JSON.stringify(card?.body.reply_markup), /t\.me\/share\/url/);
+}
 
 console.log('telegramGroups.test: OK');

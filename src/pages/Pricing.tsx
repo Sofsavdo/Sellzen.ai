@@ -60,7 +60,7 @@ export default function Pricing() {
       </div>
 
       {!ready ? <div className="card skel" role="status" aria-label={L('Yuklanmoqda…')} style={{ minHeight: 900 }} /> : <>
-      {disc && live && <div className="card promo-disc" role="status"><Sparkles size={18} aria-hidden="true" /> <span><b>{L('{0}% chegirma faol', [disc.percent])}</b> · {L('Istalgan tarifni arzonroq to‘lang — qolgan vaqt: {0}', [leftText(disc.until)])}</span></div>}
+      {disc && live && <div className="card promo-disc" role="status"><Sparkles size={18} aria-hidden="true" /> <span><b>{L('{0}% chegirma faol', [disc.percent])}</b> · {disc.plan ? L('{0} tarifini arzonroq to‘lang — qolgan vaqt: {1}', [planOf(disc.plan as Parameters<typeof planOf>[0])?.title ?? disc.plan, leftText(disc.until)]) : L('Istalgan tarifni arzonroq to‘lang — qolgan vaqt: {0}', [leftText(disc.until)])}</span></div>}
       <div className="plans5">
         {(['free', ...PLANS_ON_SALE.map((x) => x.id)] as ('free' | PlanId)[]).map((id) => {
           const Icon = ICON[id];
@@ -78,7 +78,7 @@ export default function Pricing() {
                 <div><h3>{pl ? pl.title : 'Free'}</h3><p className="p5-for">{planFor(id)}</p></div>
               </div>
               <div className="p5-price">
-                {pl ? (disc && live ? <><s className="p5-old">{fmtSum(price)}</s> <b>{fmtSum(discountedPrice(price, disc.percent))}</b> {L('so‘m')} <span>/ {per.label}</span></> : <><b>{fmtSum(price)}</b> {L('so‘m')} <span>/ {per.label}</span></>) : <><b>0</b> {L('so‘m')}</>}
+                {pl ? (disc && live && (!disc.plan || disc.plan === pl.id) ? <><s className="p5-old">{fmtSum(price)}</s> <b>{fmtSum(discountedPrice(price, disc.percent))}</b> {L('so‘m')} <span>/ {per.label}</span></> : <><b>{fmtSum(price)}</b> {L('so‘m')} <span>/ {per.label}</span></>) : <><b>0</b> {L('so‘m')}</>}
                 {monthlyEq && <small>{L('oyiga ≈ {0} so‘m', [fmtSum(monthlyEq)])}</small>}
                 {until && <span className="badge on">{L('Faol: {0} gacha', [fmtDate(until)])}</span>}
               </div>

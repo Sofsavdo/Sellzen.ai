@@ -31,6 +31,7 @@ export function ensurePromoDiscount(db: DatabaseSync): void {
   db.exec('CREATE TABLE IF NOT EXISTS promo_plan_grants (code TEXT NOT NULL, player_id INTEGER NOT NULL, plan TEXT NOT NULL, days INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (code, player_id))');
   if (!pc.includes('claim_hours')) db.exec('ALTER TABLE promo_codes ADD COLUMN claim_hours INTEGER NOT NULL DEFAULT 24');
   db.exec('CREATE TABLE IF NOT EXISTS promo_claims (code TEXT NOT NULL, player_id INTEGER NOT NULL, percent INTEGER NOT NULL, until INTEGER NOT NULL, payment_id TEXT, used_at INTEGER, created_at INTEGER NOT NULL, PRIMARY KEY (code, player_id))');
+  if (!cols('promo_claims').includes('plan')) db.exec('ALTER TABLE promo_claims ADD COLUMN plan TEXT'); // chegirma faqat shu tarifga (masalan, Telegram taklif mukofoti — Premium)
   const pay = cols('payments');
   if (pay.length) {
     if (!pay.includes('list_amount')) db.exec('ALTER TABLE payments ADD COLUMN list_amount INTEGER');

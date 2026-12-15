@@ -46,7 +46,8 @@ export interface BotDeps {
   /** /taklif: Sellzen guruhiga foydalanuvchiga xos Telegram taklif havolasi. */
   groupInvite?: (tgId: number) => Promise<string>;
   /** Joriy admin boshqaradigan guruh kampaniyasi shartlari. */
-  groupCampaign?: () => { holdDays: number; channelRef: string; tiers: { members: number; days: number }[] } | null;
+  groupCampaign?: () => { holdDays: number; channelRef: string; tiers: { members: number; days: number; voiceMin?: number; discountPct?: number }[] } | null;
+  groupStats?: (tgId: number) => { joined: number; qualified: number } | null;
   groupVerify?: (tgId: number) => Promise<boolean>;
 }
 
@@ -275,15 +276,18 @@ export async function handleBot(update: unknown, d: BotDeps): Promise<void> {
     else await d.api('sendMessage', subscribeMsg(chatId, tr, d.channel ?? CHANNEL));
     return;
   }
-  if (name === 'taklif' && d.groupInvite) {
+  if ((name === 'taklif' || (name === 'start' && cmd?.[2] === 'taklif')) && d.groupInvite) {
     try {
       const link = await d.groupInvite(from.id);
       const campaign = d.groupCampaign?.();
-      const tiers = campaign?.tiers.map((t) => `${t.members} ta — ${t.days} kun Starter`).join('\n') ?? '';
+      const gift = (t: { days: number; voiceMin?: number; discountPct?: number }) => [t.days ? `${t.days} kun Starter` : '', t.voiceMin ? `${t.voiceMin} daqiqa AI ustoz` : '', t.discountPct ? `Premium’ga ${t.discountPct}% chegirma` : ''].filter(Boolean).join(' + ');
+      const tiers = campaign?.tiers.map((t) => `${t.members} ta — ${gift(t)}`).join('\n') ?? '';
+      const st = d.groupStats?.(from.id);
+      const mine = st ? `\n\nSizning natijangiz: ${st.joined} ta do‘st qo‘shildi, ${st.qualified} tasi shartni bajardi.` : '';
       const terms = campaign
         ? `\n\nMukofot sharti: yangi a’zo guruhda ${campaign.holdDays} kun qolishi, ${campaign.channelRef} kanaliga obuna bo‘lishi va Sellzen’da dars bajarishi kerak.\n${tiers ? `Pog‘onalar:\n${tiers}` : ''}`
         : '\n\nHozir guruh takliflari uchun faol Starter kampaniyasi yo‘q.';
-      await d.api('sendMessage', { chat_id: chatId, text: `Do‘stlaringizni Sellzen guruhiga taklif qiling:\n${link}${terms}` });
+      await d.api('sendMessage', { chat_id: chatId, text: `Do‘stlaringizni Sellzen guruhiga taklif qiling:\n${link}${mine}${terms}` });
     } catch (e) { await d.api('sendMessage', { chat_id: chatId, text: `Taklif havolasi yaratilmadi. Sellzenbot guruhda admin va «A’zolarni taklif qilish» huquqiga ega ekanini tekshiring. (${String((e as Error).message).slice(0, 100)})` }); }
     return;
   }
