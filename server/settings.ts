@@ -23,8 +23,10 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TASTE_SPEAKING', group: 'free', label: 'Tatib ko‘rish: bepul AI Speaking baholash (umrbod)', hint: '0 — o‘chiq. Xarajat ≈ $0,15', def: 1, min: 0, max: 5 },
   { key: 'TASTE_VOICE_SEC', group: 'free', label: 'Tatib ko‘rish: jonli ovozli suhbat (umrbod)', hint: '0 — o‘chiq. 180 s ≈ $0,17', def: 180, min: 0, max: 1800, unit: 'sek' },
   { key: 'TASTE_GLOBAL_DAILY', group: 'free', label: 'Tatib ko‘rish: kunlik umumiy chegara (sinovlar soni)', hint: '0 — hamma sinov o‘chiq. Kuniga ≈ chegara × $0,12', def: 60, min: 0, max: 5000 },
-  // Qo'shimcha paketlar (oylik tarifi bor o'quvchiga; narx 0 — o'chiq)
-  { key: 'PACK_VOICE_PRICE', group: 'prices', label: 'Paket «Ovoz»: narxi', hint: '0 — o‘chiq. Xarajat ≈ $0,058 / daqiqa', def: 35_000, min: 0, max: 5_000_000, unit: 'uzs' },
+  // Qo'shimcha paketlar (narx 0 — o'chiq). Ovoz paketlari bepul o'quvchiga ham sotiladi (egasi, 2026-12-15); Writing/Speaking — faqat tarif bilan
+  { key: 'PACK_VOICE5_PRICE', group: 'prices', label: 'Paket «Ovoz» (kichik): narxi', hint: '0 — o‘chiq. Bepul o‘quvchiga ham sotiladi. Xarajat ≈ $0,058 / daqiqa', def: 9_900, min: 0, max: 5_000_000, unit: 'uzs' },
+  { key: 'PACK_VOICE5_MIN', group: 'prices', label: 'Paket «Ovoz» (kichik): daqiqa', def: 5, min: 1, max: 600, unit: 'min' },
+  { key: 'PACK_VOICE_PRICE', group: 'prices', label: 'Paket «Ovoz»: narxi', hint: '0 — o‘chiq. Bepul o‘quvchiga ham sotiladi. Xarajat ≈ $0,058 / daqiqa', def: 18_000, min: 0, max: 5_000_000, unit: 'uzs' },
   { key: 'PACK_VOICE_MIN', group: 'prices', label: 'Paket «Ovoz»: daqiqa', def: 15, min: 1, max: 600, unit: 'min' },
   { key: 'PACK_WRITING_PRICE', group: 'prices', label: 'Paket «Writing»: narxi', hint: '0 — o‘chiq', def: 25_000, min: 0, max: 5_000_000, unit: 'uzs' },
   { key: 'PACK_WRITING_COUNT', group: 'prices', label: 'Paket «Writing»: baholashlar soni', def: 10, min: 1, max: 500 },
@@ -102,6 +104,7 @@ export function ensureSettings(db: DatabaseSync, env: NodeJS.ProcessEnv = proces
   snapshot(env);
   for (const r of db.prepare('SELECT key, value FROM app_settings').all() as { key: string; value: number }[]) if (BY_KEY.has(r.key)) env[r.key] = String(r.value);
   applyPricingV2(db, env);
+  applyVoicePacksV2(db, env);
 }
 
 /** Tariflar v2 (2026-12-01, jonli xarajat o'lchovi: ≈ $0,058 / daqiqa): ovoz daqiqalari va pass narxlari. Standartlar yuqorida yangilangan;
@@ -119,6 +122,17 @@ export function applyPricingV2(db: DatabaseSync, env: NodeJS.ProcessEnv = proces
   if (Object.keys(patch).length) updateSettings(db, patch, null, now, env);
   db.prepare("INSERT INTO app_settings (key, value, updated_at, updated_by) VALUES ('_pricing_v2', 1, ?, NULL)").run(now);
   return Object.keys(patch);
+}
+
+/** Ovoz paketlari v2 (egasi, 2026-12-15): 15 daqiqa 35 000 → 18 000 so'm. Adminda eski 35 000 saqlangan bo'lsa — yangisiga o'tkaziladi.
+ *  Bir marta ishlaydi (belgi `_voice_packs_v2`); admin boshqa narx qo'ygan bo'lsa tegilmaydi. */
+export function applyVoicePacksV2(db: DatabaseSync, env: NodeJS.ProcessEnv = process.env, now = Date.now()): boolean {
+  if (db.prepare("SELECT 1 FROM app_settings WHERE key = '_voice_packs_v2'").get()) return false;
+  const old = db.prepare("SELECT value FROM app_settings WHERE key = 'PACK_VOICE_PRICE'").get() as { value: number } | undefined;
+  const moved = old?.value === 35_000;
+  if (moved) updateSettings(db, { PACK_VOICE_PRICE: 18_000 }, null, now, env);
+  db.prepare("INSERT INTO app_settings (key, value, updated_at, updated_by) VALUES ('_voice_packs_v2', 1, ?, NULL)").run(now);
+  return moved;
 }
 
 const valid = (d: SettingDef, v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= d.min && v <= d.max;

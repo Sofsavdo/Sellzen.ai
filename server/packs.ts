@@ -1,11 +1,13 @@
 // Qo'shimcha paketlar (egasi ruxsati, 2026-12-09): oylik tarifi bor o'quvchi limit tugaganda alohida paket sotib oladi.
-//  pack_voice — ovozli suhbat daqiqalari (Starter/Exam/Premium; VIP kunlik limitli, unga sotilmaydi), pack_writing — AI Writing baholash, pack_speaking — AI Speaking baholash.
+//  pack_voice5 / pack_voice — ovozli suhbat daqiqalari (5 va 15 daqiqa; Starter/Exam/Premium va bepul o'quvchi — 2026-12-15;
+//  VIP kunlik limitli, unga sotilmaydi), pack_writing — AI Writing baholash, pack_speaking — AI Speaking baholash (faqat tarif bilan).
 // Paket muddatsiz: oylik limit tugagandan keyin sarflanadi (limit tugamaguncha tegilmaydi). Narx va miqdor admin panelda; narx 0 — o'chiq.
 import type { DatabaseSync } from 'node:sqlite';
 import { settingValue } from './settings';
 
 export type PackKind = 'voice' | 'writing' | 'speaking';
 const DEF: Record<string, { kind: PackKind; price: string; qty: string }> = {
+  pack_voice5: { kind: 'voice', price: 'PACK_VOICE5_PRICE', qty: 'PACK_VOICE5_MIN' },
   pack_voice: { kind: 'voice', price: 'PACK_VOICE_PRICE', qty: 'PACK_VOICE_MIN' },
   pack_writing: { kind: 'writing', price: 'PACK_WRITING_PRICE', qty: 'PACK_WRITING_COUNT' },
   pack_speaking: { kind: 'speaking', price: 'PACK_SPEAKING_PRICE', qty: 'PACK_SPEAKING_COUNT' },

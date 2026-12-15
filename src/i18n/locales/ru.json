@@ -196,7 +196,7 @@
  "0 — o‘chiq": "0 — выключено",
  "0 — o‘chiq. 180 s ≈ $0,17": "0 — выкл. 180 с ≈ $0,17",
  "0 — o‘chiq. Har fikr bitta qisqa AI so‘rovi": "0 — выключено. Каждый отзыв — один короткий запрос к ИИ",
- "0 — o‘chiq. Xarajat ≈ $0,058 / daqiqa": "0 — выкл. Расход ≈ $0,058 / мин",
+ "0 — o‘chiq. Bepul o‘quvchiga ham sotiladi. Xarajat ≈ $0,058 / daqiqa": "0 — выкл. Продаётся и бесплатным пользователям. Расход ≈ $0,058 / мин",
  "0 — o‘chiq. Xarajat ≈ $0,15": "0 — выкл. Расход ≈ $0,15",
  "0 — to‘lov bilan ochish o‘chiq": "0 — открытие через оплату выключено",
  "0,5 · 1,5 = 0,75 — boshlang‘ich qiymatga qaytmaydi.": "0,5 · 1,5 = 0,75 — к начальному значению не возвращается.",
@@ -17376,6 +17376,12 @@
  "🧾 To‘lov cheki: {0} · {1} so‘m · ID {2}": "🧾 Чек об оплате: {0} · {1} сум · ID {2}",
  "✅ To‘lovingiz tasdiqlandi. Obunangiz yoqildi.": "✅ Ваша оплата подтверждена. Подписка включена.",
  "Chekni yuborib bo‘lmadi. Chek rasmini adminga Telegramda yuboring: @{0}": "Не удалось отправить чек. Отправьте фото чека администратору в Telegram: @{0}",
+ "Paket «Ovoz» (kichik): daqiqa": "Пакет «Голос» (малый): минуты",
+ "Paket «Ovoz» (kichik): narxi": "Пакет «Голос» (малый): цена",
+ "Paket: ovozli suhbat (kichik)": "Пакет: голосовой разговор (малый)",
+ "Tarif olsangiz, ustoz darhol ochiladi. Yoki pastdan daqiqa sotib olib, tarifsiz gaplashing.": "С тарифом наставник откроется сразу. Или купите минуты ниже и говорите без тарифа.",
+ "Tarifsiz ham ishlaydi. Daqiqalar muddatsiz.": "Работает и без тарифа. Минуты бессрочные.",
+ "Ustoz bilan gaplashish uchun daqiqa": "Минуты для разговора с наставником",
  "Admin bilan bog‘lanish": "Связаться с админом",
  "Chekni yuborib bo‘lmadi. «Admin bilan bog‘lanish» tugmasini bosib, chek rasmini adminga Telegramda yuboring.": "Не удалось отправить чек. Нажмите «Связаться с админом» и отправьте фото чека админу в Telegram."
 }

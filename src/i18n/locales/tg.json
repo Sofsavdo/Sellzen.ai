@@ -196,7 +196,7 @@
  "0 — o‘chiq": "0 — хомӯш",
  "0 — o‘chiq. 180 s ≈ $0,17": "0 — хомӯш. 180 с ≈ $0,17",
  "0 — o‘chiq. Har fikr bitta qisqa AI so‘rovi": "0 — хомӯш. Ҳар назар як дархости кӯтоҳи AI аст",
- "0 — o‘chiq. Xarajat ≈ $0,058 / daqiqa": "0 — хомӯш. Хароҷот ≈ $0,058 / дақ",
+ "0 — o‘chiq. Bepul o‘quvchiga ham sotiladi. Xarajat ≈ $0,058 / daqiqa": "0 — хомӯш. Ба корбарони ройгон низ фурӯхта мешавад. Хароҷот ≈ $0,058 / дақ",
  "0 — o‘chiq. Xarajat ≈ $0,15": "0 — хомӯш. Хароҷот ≈ $0,15",
  "0 — to‘lov bilan ochish o‘chiq": "0 — кушодан бо пардохт хомӯш",
  "0,5 · 1,5 = 0,75 — boshlang‘ich qiymatga qaytmaydi.": "0,5 · 1,5 = 0,75 — ба қимати аввала барнамегардад.",
@@ -17376,6 +17376,12 @@
  "🧾 To‘lov cheki: {0} · {1} so‘m · ID {2}": "🧾 Чеки пардохт: {0} · {1} сўм · ID {2}",
  "✅ To‘lovingiz tasdiqlandi. Obunangiz yoqildi.": "✅ Пардохти шумо тасдиқ шуд. Обунаатон фаъол шуд.",
  "Chekni yuborib bo‘lmadi. Chek rasmini adminga Telegramda yuboring: @{0}": "Чекро фиристодан нашуд. Акси чекро ба админ дар Telegram фиристед: @{0}",
+ "Paket «Ovoz» (kichik): daqiqa": "Баста «Овоз» (хурд): дақиқа",
+ "Paket «Ovoz» (kichik): narxi": "Баста «Овоз» (хурд): нарх",
+ "Paket: ovozli suhbat (kichik)": "Баста: суҳбати овозӣ (хурд)",
+ "Tarif olsangiz, ustoz darhol ochiladi. Yoki pastdan daqiqa sotib olib, tarifsiz gaplashing.": "Агар тариф гиред, устод дарҳол кушода мешавад. Ё аз поён дақиқа харида, бе тариф гап занед.",
+ "Tarifsiz ham ishlaydi. Daqiqalar muddatsiz.": "Бе тариф ҳам кор мекунад. Дақиқаҳо мӯҳлат надоранд.",
+ "Ustoz bilan gaplashish uchun daqiqa": "Дақиқаҳо барои суҳбат бо устод",
  "Admin bilan bog‘lanish": "Тамос бо админ",
  "Chekni yuborib bo‘lmadi. «Admin bilan bog‘lanish» tugmasini bosib, chek rasmini adminga Telegramda yuboring.": "Чекро фиристодан нашуд. Тугмаи «Тамос бо админ»-ро пахш карда, акси чекро ба админ дар Telegram фиристед."
 }

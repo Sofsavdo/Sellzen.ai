@@ -196,7 +196,7 @@
  "0 — o‘chiq": "0 — өшірулі",
  "0 — o‘chiq. 180 s ≈ $0,17": "0 — өшірулі. 180 с ≈ $0,17",
  "0 — o‘chiq. Har fikr bitta qisqa AI so‘rovi": "0 — өшірулі. Әр пікір — бір қысқа AI сұранысы",
- "0 — o‘chiq. Xarajat ≈ $0,058 / daqiqa": "0 — өшірулі. Шығын ≈ $0,058 / мин",
+ "0 — o‘chiq. Bepul o‘quvchiga ham sotiladi. Xarajat ≈ $0,058 / daqiqa": "0 — өшірулі. Тегін қолданушыларға да сатылады. Шығын ≈ $0,058 / мин",
  "0 — o‘chiq. Xarajat ≈ $0,15": "0 — өшірулі. Шығын ≈ $0,15",
  "0 — to‘lov bilan ochish o‘chiq": "0 — төлеммен ашу өшірулі",
  "0,5 · 1,5 = 0,75 — boshlang‘ich qiymatga qaytmaydi.": "0,5 · 1,5 = 0,75 — бастапқы мәнге оралмайды.",
@@ -17376,6 +17376,12 @@
  "🧾 To‘lov cheki: {0} · {1} so‘m · ID {2}": "🧾 Төлем чегі: {0} · {1} сўм · ID {2}",
  "✅ To‘lovingiz tasdiqlandi. Obunangiz yoqildi.": "✅ Төлеміңіз расталды. Жазылымыңыз қосылды.",
  "Chekni yuborib bo‘lmadi. Chek rasmini adminga Telegramda yuboring: @{0}": "Чекті жіберу мүмкін болмады. Чек суретін әкімшіге Telegram арқылы жіберіңіз: @{0}",
+ "Paket «Ovoz» (kichik): daqiqa": "«Дауыс» пакеті (шағын): минут",
+ "Paket «Ovoz» (kichik): narxi": "«Дауыс» пакеті (шағын): бағасы",
+ "Paket: ovozli suhbat (kichik)": "Пакет: дауыстық әңгіме (шағын)",
+ "Tarif olsangiz, ustoz darhol ochiladi. Yoki pastdan daqiqa sotib olib, tarifsiz gaplashing.": "Тариф алсаңыз, ұстаз бірден ашылады. Немесе төменнен минут сатып алып, тарифсіз сөйлесіңіз.",
+ "Tarifsiz ham ishlaydi. Daqiqalar muddatsiz.": "Тарифсіз де жұмыс істейді. Минуттардың мерзімі жоқ.",
+ "Ustoz bilan gaplashish uchun daqiqa": "Ұстазбен сөйлесуге арналған минуттар",
  "Admin bilan bog‘lanish": "Әкімшімен байланысу",
  "Chekni yuborib bo‘lmadi. «Admin bilan bog‘lanish» tugmasini bosib, chek rasmini adminga Telegramda yuboring.": "Түбіртекті жіберу мүмкін болмады. «Әкімшімен байланысу» түймесін басып, түбіртек суретін әкімшіге Telegram-да жіберіңіз."
 }

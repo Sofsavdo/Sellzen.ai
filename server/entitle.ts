@@ -25,6 +25,7 @@ export function hasLangAccess(db: DatabaseSync, playerId: number, now = Date.now
 /** Egasi qarori (2026-12-08): xarajatli AI (Sellzen ustoz suhbati, savol-javob, dars fikri) faqat tarifdagilar va xodimlar uchun. */
 export function requirePaidAi(db: DatabaseSync, playerId: number, staff: boolean, now = Date.now()): void {
   if (staff || planOf(db, playerId, now) !== null) return;
+  if (packLeft(db, playerId, 'voice') >= 5) return; // bepul o'quvchi ovoz paketi sotib olgan (2026-12-15): ustoz shu daqiqalar bilan ochiq
   throw new ApiError(402, 'Sellzen ustoz va AI imkoniyatlari tarif bilan ochiladi.');
 }
 

@@ -3,8 +3,9 @@ import { ApiError, byToken, createDb, join } from './db';
 import type { HamyonApi } from './hamyon';
 import { applyResult, createPayment, grant } from './payments';
 import { addCall, voiceLeft, planMonthSeconds } from './callMinutes';
-import { assessLimit, refundAssessment, useAssessment } from './entitle';
+import { assessLimit, refundAssessment, requirePaidAi, useAssessment } from './entitle';
 import { packLeft, publicPacks } from './packs';
+import { applyVoicePacksV2, ensureSettings, updateSettings } from './settings';
 
 const T0 = Date.UTC(2026, 0, 1); let n = 0;
 const api = {
@@ -15,11 +16,24 @@ const db = createDb(':memory:');
 const mk = (name: string) => { const u = join(db, name, T0); return { token: u.token, id: byToken(db, u.token).id }; };
 const buy = async (u: { token: string; id: number }, track: string, at: number) => { const p = await createPayment(db, api, u.token, track, 0, at, {}); assert.equal(applyResult(db, p.id, 'paid', { paidAmount: p.pay_amount ?? p.amount }, at + 1), 'delivered'); return p; };
 
-assert.deepEqual(publicPacks({}).map((p) => [p.track, p.price, p.qty]), [['pack_voice', 35000, 15], ['pack_writing', 25000, 10], ['pack_speaking', 38000, 5]]);
+assert.deepEqual(publicPacks({}).map((p) => [p.track, p.price, p.qty]), [['pack_voice5', 9900, 5], ['pack_voice', 18000, 15], ['pack_writing', 25000, 10], ['pack_speaking', 38000, 5]]);
 
 // obunasiz o'quvchiga paket sotilmaydi
 const free = mk('Bepul');
 await assert.rejects(() => createPayment(db, api, free.token, 'pack_writing', 0, T0, {}), (e) => e instanceof ApiError && e.status === 409);
+
+// Ovoz paketlari bepul o'quvchiga ham sotiladi (2026-12-15): ustoz ochiladi, daqiqa faqat paketdan
+assert.throws(() => requirePaidAi(db, free.id, false, T0), (e) => e instanceof ApiError && e.status === 402, 'paketsiz bepul — yopiq');
+assert.equal(voiceLeft(db, free.id, null, T0), 0);
+const p5 = await buy(free, 'pack_voice5', T0 + 1);
+assert.equal(p5.amount, 9900, '5 daqiqa — 9 900'); assert.equal(packLeft(db, free.id, 'voice'), 300);
+assert.doesNotThrow(() => requirePaidAi(db, free.id, false, T0 + 2));
+assert.equal(voiceLeft(db, free.id, null, T0 + 2), 300);
+const p15 = await buy(free, 'pack_voice', T0 + 3);
+assert.equal(p15.amount, 18000, '15 daqiqa — 18 000'); assert.equal(packLeft(db, free.id, 'voice'), 1200);
+addCall(db, free.id, 200, T0 + 4); assert.equal(packLeft(db, free.id, 'voice'), 1000, 'bepul o‘quvchi suhbati paketdan');
+addCall(db, free.id, 5000, T0 + 5); assert.equal(packLeft(db, free.id, 'voice'), 0, 'mavjudidan ortiq ayirilmaydi');
+assert.throws(() => requirePaidAi(db, free.id, false, T0 + 6), (e) => e instanceof ApiError && e.status === 402, 'paket tugagach yana yopiq');
 
 // Premium (all): Writing 20 / oy; limit tugagach paket ishlaydi
 const ali = mk('Ali');
@@ -46,4 +60,13 @@ const vip = mk('Vip');
 grant(db, 'Vip', 'premium', 30, T0);
 await assert.rejects(() => createPayment(db, api, vip.token, 'pack_voice', 0, T0 + 5, {}), (e) => e instanceof ApiError && e.status === 409);
 await buy(vip, 'pack_speaking', T0 + 6); assert.equal(packLeft(db, vip.id, 'speaking'), 5);
+
+// Adminda eski 35 000 saqlangan bo'lsa — ishga tushganda bir marta 18 000 ga o'tadi; boshqa narx qo'yilgan bo'lsa tegilmaydi
+const seeded = (price: number) => { const d = createDb(':memory:'); d.exec('CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value REAL NOT NULL, updated_at INTEGER NOT NULL, updated_by INTEGER)'); d.prepare("INSERT INTO app_settings (key, value, updated_at) VALUES ('PACK_VOICE_PRICE', ?, 1)").run(price); return d; };
+const env2: NodeJS.ProcessEnv = {}; const db2 = seeded(35000);
+ensureSettings(db2, env2); assert.equal(env2.PACK_VOICE_PRICE, '18000');
+updateSettings(db2, { PACK_VOICE_PRICE: 35000 }, null, T0, env2);
+assert.equal(applyVoicePacksV2(db2, env2, T0), false, 'bir marta'); assert.equal(env2.PACK_VOICE_PRICE, '35000');
+const env3: NodeJS.ProcessEnv = {}; const db3 = seeded(22000);
+ensureSettings(db3, env3); assert.equal(env3.PACK_VOICE_PRICE, '22000');
 console.log('packs.test: ok');

@@ -71,7 +71,7 @@ import { checkMember, CHANNEL, handleBot, type BotDeps } from './botFlow';
 import { closeDuePolls, closePoll, createPoll, deletePoll, duplicatePoll, ensureTelegramPollTables, handlePollUpdate, listPolls, pollVoters, postPoll, updatePoll } from './telegramPolls';
 import { raceTick } from './groupRace';
 import { activeInviterStats, activeTelegramReferralTerms, announceWinnersTick, buildWinnersPost, publishWinners, postGroupMenu, startGroupQuiz, startGroupRace, createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
-import { publicPacks } from './packs';
+import { packLeft, publicPacks, takePack } from './packs';
 import { ensureTasteTable, tasteView, tasteVoiceLeft } from './taste';
 import { ensurePayNotifyTable, notifyPayment, trackLabel, type PayEvent } from './payNotify';
 import { botProfile } from './botProfile';
@@ -1241,7 +1241,12 @@ const httpServer = createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/coach/minutes') {
       const tk = String(req.headers['x-token'] ?? ''); const pid = byToken(db, tk).id; const sub = entitlements(db, tk).plan !== null; const mr = roleOf(db, pid); const open = sub || mr === 'admin' || mr === 'methodologist';
       const planNow = sub ? entitlements(db, String(req.headers['x-token'] ?? '')).plan : null;
-      if (!sub && !open) { const tv = tasteView(db, pid); if (tv.voiceSec >= 5) return send(res, 200, { subscribed: false, open: true, taste: true, total: Math.round(tv.voiceSec / 60), left: Math.floor(tv.voiceSec / 60), leftSec: tv.voiceSec }); }
+      if (!sub && !open) {
+        const tv = tasteView(db, pid); const bought = packLeft(db, pid, 'voice');
+        // Bepul o'quvchi sotib olgan ovoz paketi (2026-12-15): ustoz ochiq, qolgan daqiqa = paket (+ bir martalik sinov qoldig'i)
+        if (bought >= 5) { const sec = bought + tv.voiceSec; return send(res, 200, { subscribed: false, open: true, pack: true, total: Math.round(sec / 60), left: Math.floor(sec / 60), leftSec: Math.round(sec) }); }
+        if (tv.voiceSec >= 5) return send(res, 200, { subscribed: false, open: true, taste: true, total: Math.round(tv.voiceSec / 60), left: Math.floor(tv.voiceSec / 60), leftSec: tv.voiceSec });
+      }
       if (planNow === 'premium') return send(res, 200, { subscribed: true, open, premium: true, total: Math.round(premiumDailySeconds() / 60), left: Math.floor(voiceLeft(db, pid, planNow) / 60) });
       if (planNow === 'general' && isPassOnly(db, pid, Date.now())) return send(res, 200, { subscribed: true, open, total: Math.round(passVoice(db, pid, Date.now()).total / 60), left: Math.floor(voiceLeft(db, pid, planNow) / 60) }); // Kun/Hafta pass
       return send(res, 200, { subscribed: sub, open, total: Math.round(planMonthSeconds(planNow) / 60), left: Math.floor((sub ? voiceLeft(db, pid, planNow) : callLeft(db, pid, false)) / 60) });
@@ -1574,7 +1579,7 @@ if (live) attachLive(httpServer, {
       const p = byToken(db, token);
       const role = roleOf(db, p.id);
       const plan = entitlements(db, token).plan;
-      return { id: p.id, staff: role === 'admin' || role === 'methodologist', subscriberLeftSec: plan ? voiceLeft(db, p.id, plan) : tasteVoiceLeft(db, p.id), plan };
+      return { id: p.id, staff: role === 'admin' || role === 'methodologist', subscriberLeftSec: plan ? voiceLeft(db, p.id, plan) : tasteVoiceLeft(db, p.id) + packLeft(db, p.id, 'voice'), plan };
     } catch (e) { if (!(e instanceof ApiError && e.status === 401)) console.log(`[live] kirishda xato: ${String((e as Error)?.message ?? e).slice(0, 160)}`); return null; }
   },
   prompt: (o) => buildLivePrompt(o),
@@ -1604,8 +1609,10 @@ if (live) attachLive(httpServer, {
     void runMemoryJobs(db, summarizeMemory);
   },
   onEnd: (pid, secs, model, usage, free) => {
+    const tasteBefore = free ? tasteView(db, pid).voiceSec : 0; // bepul qo'ng'iroq: avval bir martalik sinov, keyin sotib olingan paket
     recordLive(db, pid, secs, Date.now(), free === true);
     if (!free) addCall(db, pid, secs); // oylik tarif daqiqalari faqat obuna paytidagi qo'ng'iroqlardan
+    else if (secs > tasteBefore) takePack(db, pid, 'voice', secs - tasteBefore);
     // ElevenLabs agenti: daqiqa narxi bilan (PRICE_AGENT_PER_MIN; agent tokenlarni bizga qaytarmaydi)
     if (model === AGENT_MODEL) { recordAiCost(db, { playerId: pid, feature: 'live', provider: 'elevenlabs', model, units: Math.round(secs), unitKind: 'seconds', costUsd: (secs / 60) * (liveAgent?.pricePerMin ?? 0.1), estimated: true }); return; }
     // Gemini qaytargan haqiqiy tokenlar bo'yicha (audio/matn alohida narx); tokenlar kelmagan bo'lsa — daqiqa narxi bilan taxmin
