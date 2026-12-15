@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MessageCircle, Paperclip, Send, X } from 'lucide-react';
 import { getAccount } from '../lib/account';
+import { openTelegramChat } from '../lib/telegram';
 import { L } from '../i18n';
 import '../support.css';
 
@@ -80,7 +81,7 @@ export default function Support({ embedded = false, onSeen }: { embedded?: boole
     finally { setBusy(false); }
   };
 
-  const tgLink = cfg?.telegram ? <a className="btn" href={`https://t.me/${cfg.telegram}`} target="_blank" rel="noreferrer"><Send size={16} aria-hidden="true" /> {L('Telegramda yozish')}</a> : null;
+  const tgLink = cfg?.telegram ? <button type="button" className="btn" onClick={() => openTelegramChat(cfg.telegram!)}><Send size={16} aria-hidden="true" /> {L('Telegramda yozish')}</button> : null;
 
   if (!acc) return (
     <div className="card" style={{ maxWidth: 640, margin: '0 auto' }}>

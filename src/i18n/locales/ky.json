@@ -17375,5 +17375,7 @@
  "{0} Suhbat yozma davom etadi.": "{0} Сүйлөшүү жазуу түрүндө улантылат.",
  "🧾 To‘lov cheki: {0} · {1} so‘m · ID {2}": "🧾 Төлөм чеги: {0} · {1} сум · ID {2}",
  "✅ To‘lovingiz tasdiqlandi. Obunangiz yoqildi.": "✅ Төлөмүңүз тастыкталды. Жазылууңуз күйдү.",
- "Chekni yuborib bo‘lmadi. Chek rasmini adminga Telegramda yuboring: @{0}": "Чекти жөнөтүү мүмкүн болбоду. Чектин сүрөтүн администраторго Telegram аркылуу жөнөтүңүз: @{0}"
+ "Chekni yuborib bo‘lmadi. Chek rasmini adminga Telegramda yuboring: @{0}": "Чекти жөнөтүү мүмкүн болбоду. Чектин сүрөтүн администраторго Telegram аркылуу жөнөтүңүз: @{0}",
+ "Admin bilan bog‘lanish": "Админ менен байланышуу",
+ "Chekni yuborib bo‘lmadi. «Admin bilan bog‘lanish» tugmasini bosib, chek rasmini adminga Telegramda yuboring.": "Чекти жөнөтүү мүмкүн болбоду. «Админ менен байланышуу» баскычын басып, чектин сүрөтүн админге Telegram аркылуу жөнөтүңүз."
 }

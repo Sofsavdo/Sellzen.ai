@@ -88,3 +88,11 @@ function fitWidget(el: HTMLElement): void {
 }
 
 export const logout = accountLogout;
+
+/** Telegram'dagi shaxsiy chatni ochadi (masalan, admin bilan). Mini App ichida Telegram'ning o'zida ochiladi, saytda — yangi oynada. */
+export function openTelegramChat(username: string): void {
+  const url = `https://t.me/${username.replace(/^@/, '')}`;
+  const wa = webApp();
+  if (wa?.openTelegramLink) { wa.openTelegramLink(url); return; }
+  window.open(url, '_blank', 'noopener,noreferrer');
+}

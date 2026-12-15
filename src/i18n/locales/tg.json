@@ -17375,5 +17375,7 @@
  "{0} Suhbat yozma davom etadi.": "{0} Суҳбат навишта идома меёбад.",
  "🧾 To‘lov cheki: {0} · {1} so‘m · ID {2}": "🧾 Чеки пардохт: {0} · {1} сўм · ID {2}",
  "✅ To‘lovingiz tasdiqlandi. Obunangiz yoqildi.": "✅ Пардохти шумо тасдиқ шуд. Обунаатон фаъол шуд.",
- "Chekni yuborib bo‘lmadi. Chek rasmini adminga Telegramda yuboring: @{0}": "Чекро фиристодан нашуд. Акси чекро ба админ дар Telegram фиристед: @{0}"
+ "Chekni yuborib bo‘lmadi. Chek rasmini adminga Telegramda yuboring: @{0}": "Чекро фиристодан нашуд. Акси чекро ба админ дар Telegram фиристед: @{0}",
+ "Admin bilan bog‘lanish": "Тамос бо админ",
+ "Chekni yuborib bo‘lmadi. «Admin bilan bog‘lanish» tugmasini bosib, chek rasmini adminga Telegramda yuboring.": "Чекро фиристодан нашуд. Тугмаи «Тамос бо админ»-ро пахш карда, акси чекро ба админ дар Telegram фиристед."
 }

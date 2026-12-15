@@ -17375,5 +17375,7 @@
  "{0} Suhbat yozma davom etadi.": "{0} The conversation continues in text.",
  "🧾 To‘lov cheki: {0} · {1} so‘m · ID {2}": "🧾 Payment receipt: {0} · {1} sum · ID {2}",
  "✅ To‘lovingiz tasdiqlandi. Obunangiz yoqildi.": "✅ Your payment is confirmed. Your subscription is on.",
- "Chekni yuborib bo‘lmadi. Chek rasmini adminga Telegramda yuboring: @{0}": "Couldn't send the receipt. Send the receipt photo to the admin on Telegram: @{0}"
+ "Chekni yuborib bo‘lmadi. Chek rasmini adminga Telegramda yuboring: @{0}": "Couldn't send the receipt. Send the receipt photo to the admin on Telegram: @{0}",
+ "Admin bilan bog‘lanish": "Contact the admin",
+ "Chekni yuborib bo‘lmadi. «Admin bilan bog‘lanish» tugmasini bosib, chek rasmini adminga Telegramda yuboring.": "Couldn't send the receipt. Tap «Contact the admin» and send the receipt photo to the admin on Telegram."
 }
