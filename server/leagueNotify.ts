@@ -1,5 +1,5 @@
 // Haftalik liga natijasi (Telegram): yangi hafta boshlangach, o'tgan haftada ligada qatnashganlarga bitta xabar —
-// ko'tarildi / tushdi / qoldi va o'rni. Seriya eslatmalari bilan bir xil sozlama (TG_REMINDERS=1, /stop bilan o'chadi).
+// ko'tarildi / tushdi / qoldi va o'rni. Seriya eslatmalari bilan bir xil sozlama (TG_REMINDERS=1, /stop bilan o'chadi; xabarda «/stop» qatori ko'rsatilmaydi (egasi, 2026-12-15)).
 import type { DatabaseSync } from 'node:sqlite';
 import { weekStart } from './db';
 import { TIERS, settle, standings } from './league';
@@ -31,7 +31,7 @@ export function leagueMessage(r: LeagueResult, appUrl: string, tr: (s: string) =
   const text = r.after > r.before ? `🏆 ${fill(tr('Tabriklaymiz! O‘tgan haftada {0}-o‘rin — {1} ligasiga ko‘tarildingiz.'), r.rank, tierName(r.after))}`
     : r.after < r.before ? `📉 ${fill(tr('O‘tgan haftada {0}-o‘rin — {1} ligasiga tushdingiz. Bu hafta qaytib chiqing!'), r.rank, tierName(r.after))}`
     : `🏅 ${fill(tr('O‘tgan haftada {0}-o‘rin ({1} ligasi). Yangi hafta boshlandi!'), r.rank, tierName(r.after))}`;
-  return { chat_id: r.tgId, text: `${text}\n\n${tr('Eslatmalarni o‘chirish: /stop')}`, reply_markup: { inline_keyboard: [[{ text: `🏆 ${tr('Reyting')}`, web_app: { url: appUrl } }]] } };
+  return { chat_id: r.tgId, text: `${text}`, reply_markup: { inline_keyboard: [[{ text: `🏆 ${tr('Reyting')}`, web_app: { url: appUrl } }]] } };
 }
 
 export async function runLeagueNotices(db: DatabaseSync, send: (b: Record<string, unknown>) => Promise<void>, appUrl: string, now = Date.now(), tr: (lang: string | null, s: string) => string = (_l, s) => s): Promise<number> {

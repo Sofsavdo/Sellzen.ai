@@ -31,7 +31,7 @@ export function offerMessage(d: DueOffer, appUrl: string, db: DatabaseSync, now:
   const lines = passes.map((p) => `• ${p.kind === 'day' ? tr('1 kunga faollashtirish') : tr('7 kunga faollashtirish')} — ${fmt(p.price)} ${tr('so‘m')}`);
   return {
     chat_id: d.tgId,
-    text: `🔒 ${tr('Bugungi bepul darslar tugadi. Obunasiz ham davom etish mumkin:')}\n${lines.join('\n')}${lines.length ? '\n' : ''}\n${tr('Promo kodingiz bormi? Tariflar sahifasida kiriting.')}\n\n${tr('Eslatmalarni o‘chirish: /stop')}`,
+    text: `🔒 ${tr('Bugungi bepul darslar tugadi. Obunasiz ham davom etish mumkin:')}\n${lines.join('\n')}${lines.length ? '\n' : ''}\n${tr('Promo kodingiz bormi? Tariflar sahifasida kiriting.')}`,
     reply_markup: { inline_keyboard: [[{ text: `▶️ ${tr('Obuna turlari')}`, web_app: { url: appUrl } }]] },
   };
 }

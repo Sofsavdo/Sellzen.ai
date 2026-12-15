@@ -1,5 +1,5 @@
 // Telegram'da aloqada bo'lish: Telegram'ga ulangan o'quvchiga kamida 2–3 kunda bitta qisqa va foydali xabar.
-// Sukut bo'yicha yoqilgan (o'chirish: TG_NUDGES=0). O'quvchi /stop bilan to'xtatadi, /remind bilan qayta yoqadi.
+// Sukut bo'yicha yoqilgan (o'chirish: TG_NUDGES=0). O'quvchi /stop bilan to'xtatadi, /remind bilan qayta yoqadi. Xabarda «/stop» qatori ko'rsatilmaydi (egasi, 2026-12-15).
 // Boshqa bot xabarlari (seriya eslatmasi, liga natijasi) ham `last_bot_msg` ga yoziladi — shuning uchun xabarlar to'planib qolmaydi.
 import type { DatabaseSync } from 'node:sqlite';
 import { tzDayStart } from './day';
@@ -46,7 +46,7 @@ export function nudgeMessage(d: DueNudge, appUrl: (route: string) => string, tr:
   const x = NUDGES[d.n % NUDGES.length]!;
   return {
     chat_id: d.tgId,
-    text: `${x.emoji} ${tr(x.text)}\n\n${tr('Eslatmalarni o‘chirish: /stop')}`,
+    text: `${x.emoji} ${tr(x.text)}`,
     reply_markup: { inline_keyboard: [[{ text: `▶️ ${tr(x.button)}`, web_app: { url: appUrl(x.route) } }]] },
   };
 }
