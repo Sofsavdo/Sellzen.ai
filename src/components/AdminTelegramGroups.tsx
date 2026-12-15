@@ -24,10 +24,10 @@ async function call<T>(init?: RequestInit, path = '/api/admin/telegram-groups'):
 }
 
 type DailyKind = 'invite' | 'mock' | 'lesson' | 'game' | 'iq' | 'blitz' | 'q_blank' | 'q_tr';
-interface DailySettings { enabled: boolean; hour: number; group: boolean; channel: boolean }
+interface DailySettings { enabled: boolean; hours: number[]; group: boolean; channel: boolean }
 interface DailyData {
   settings: DailySettings;
-  preview: { kind: DailyKind; text: string; buttons: string[]; days: { day: string; kind: DailyKind }[] };
+  preview: { kind: DailyKind; text: string; buttons: string[]; next: { day: string; hour: number; kind: DailyKind }[] };
   rights: { channelRef: string; admin: boolean; canPost: boolean; canDelete: boolean } | null;
 }
 const dailyKindLabel = (k: DailyKind): string => ({
@@ -40,17 +40,19 @@ function DailyPostCard() {
   const [form, setForm] = useState<DailySettings | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const apply = (d: DailyData) => { setData(d); setForm(d.settings); };
+  const [hoursText, setHoursText] = useState('');
+  const apply = (d: DailyData) => { setData(d); setForm(d.settings); setHoursText(d.settings.hours.join(', ')); };
   useEffect(() => { void call<DailyData>(undefined, '/api/admin/telegram-groups/daily').then(apply).catch((e) => setNote({ ok: false, text: (e as Error).message })); }, []);
   const save = async () => {
     if (!form) return;
-    if (!Number.isInteger(form.hour) || form.hour < 0 || form.hour > 23) { setNote({ ok: false, text: L('Soat 0 dan 23 gacha bo‘lsin.') }); return; }
+    const hours = [...new Set(hoursText.split(/[^0-9]+/).filter(Boolean).map(Number))].sort((a, b) => a - b);
+    if (!hours.length || hours.length > 3 || hours.some((h) => h > 23)) { setNote({ ok: false, text: L('1 tadan 3 tagacha soat yozing, har biri 0 dan 23 gacha.') }); return; }
     setBusy(true); setNote(null);
-    try { apply(await call<DailyData>({ method: 'PUT', body: JSON.stringify(form) }, '/api/admin/telegram-groups/daily')); setNote({ ok: true, text: L('Sozlamalar saqlandi.') }); }
+    try { apply(await call<DailyData>({ method: 'PUT', body: JSON.stringify({ ...form, hours }) }, '/api/admin/telegram-groups/daily')); setNote({ ok: true, text: L('Sozlamalar saqlandi.') }); }
     catch (e) { setNote({ ok: false, text: (e as Error).message }); }
     finally { setBusy(false); }
   };
-  const flag = (key: keyof Omit<DailySettings, 'hour'>, label: string) => form && (
+  const flag = (key: keyof Omit<DailySettings, 'hours'>, label: string) => form && (
     <label className="limit-row" key={key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
       <span><b>{label}</b></span>
       <input type="checkbox" role="switch" checked={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.checked })} />
@@ -58,7 +60,7 @@ function DailyPostCard() {
   );
   return <section className="card">
     <h3 style={{ marginTop: 0 }}>{L('Kunlik xabar (kanal va guruh)')}</h3>
-    <p className="muted">{L('Bot har kuni belgilangan soatda kanal va guruhga bitta xabar yozadi: do‘st taklif qilish, mock test, dars, o‘yin, IQ test yoki bitta mini savol. Savolga javobni tugma bilan tanlaydi, to‘g‘ri yoki noto‘g‘riligi faqat bosgan odamga ko‘rinadi. Ertasi kuni oldingi xabar o‘chiriladi.')}</p>
+    <p className="muted">{L('Bot har kuni belgilangan soatlarda kanal va guruhga bittadan xabar yozadi, har safar boshqa xabar: do‘st taklif qilish, mock test, dars, o‘yin, IQ test yoki bitta mini savol. Savolga javobni tugma bilan tanlaydi, to‘g‘ri yoki noto‘g‘riligi faqat bosgan odamga ko‘rinadi. Yangi xabar chiqqanda oldingisi o‘chiriladi.')}</p>
     {note && <p className={note.ok ? 'notice ok' : 'notice'} role="status">{note.text}</p>}
     {!form || !data ? (!note && <p className="muted">{L('Yuklanmoqda…')}</p>) : <>
       {data.rights
@@ -68,13 +70,13 @@ function DailyPostCard() {
         {flag('enabled', L('Kunlik xabarni yoqish'))}
         {flag('channel', L('Kanalga yuborish'))}
         {flag('group', L('Guruhga yuborish'))}
-        <label className="limit-row"><b>{L('Soat (Toshkent vaqti)')}</b><input type="number" min={0} max={23} value={form.hour} onChange={(e) => setForm({ ...form, hour: Number(e.target.value) })} /></label>
+        <label className="limit-row"><b>{L('Soatlar (Toshkent vaqti, ko‘pi bilan 3 ta)')}</b><input value={hoursText} onChange={(e) => setHoursText(e.target.value)} placeholder="10, 15, 20" /></label>
       </div>
-      <div style={{ marginTop: 12 }}><b>{L('Bugungi xabar: {0}', [dailyKindLabel(data.preview.kind)])}</b>
+      <div style={{ marginTop: 12 }}><b>{L('Navbatdagi xabar: {0}', [dailyKindLabel(data.preview.kind)])}</b>
         <pre style={{ whiteSpace: 'pre-wrap', marginTop: 6 }}>{data.preview.text}</pre>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{data.preview.buttons.map((b, i) => <span key={i} className="btn sm" aria-hidden="true">{b}</span>)}</div>
       </div>
-      <p className="muted" style={{ fontSize: 13, marginTop: 12 }}>{L('Keyingi kunlar')}: {data.preview.days.map((d) => `${d.day.slice(5)} ${dailyKindLabel(d.kind)}`).join(' · ')}</p>
+      <p className="muted" style={{ fontSize: 13, marginTop: 12 }}>{L('Keyingi xabarlar')}: {data.preview.next.map((d) => `${d.day.slice(5)} ${String(d.hour).padStart(2, '0')}:00 ${dailyKindLabel(d.kind)}`).join(' · ')}</p>
       <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}><button className="btn primary" disabled={busy} onClick={() => void save()}>{busy ? L('Saqlanmoqda…') : L('Saqlash')}</button></div>
     </>}
   </section>;

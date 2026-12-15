@@ -15,12 +15,19 @@ const at = (day: number, hourTz = 20) => Date.UTC(2026, 11, 15 + day, hourTz - 5
 assert.notEqual(kindForDay(at(0)), kindForDay(at(1)), 'ertaga boshqa tur');
 assert.equal(kindForDay(Date.UTC(2026, 11, 15, 19, 30)), kindForDay(at(1)), 'Toshkent yarim tunidan keyin — ertangi kun');
 
-// Sozlamalar: standart 20:00, soat tekshiriladi
-assert.deepEqual(dailySettings(db, G), { enabled: true, hour: 20, group: true, channel: true });
-assert.throws(() => updateDailySettings(db, G, { hour: 24 }), /0–23/);
-assert.throws(() => updateDailySettings(db, G, { hour: 'x' }), /0–23/);
-assert.deepEqual(updateDailySettings(db, G, { channel: false }), { enabled: true, hour: 20, group: true, channel: false });
-updateDailySettings(db, G, { channel: true });
+// Sozlamalar: standart 10:00, 15:00, 20:00; soatlar tekshiriladi (1–3 ta, 0–23)
+assert.deepEqual(dailySettings(db, G), { enabled: true, hours: [10, 15, 20], group: true, channel: true });
+assert.throws(() => updateDailySettings(db, G, { hours: [24] }), /0–23/);
+assert.throws(() => updateDailySettings(db, G, { hours: [] }), /0–23/);
+assert.throws(() => updateDailySettings(db, G, { hours: [8, 12, 16, 20] }), /0–23/, 'kuniga 3 tadan ko‘p emas');
+assert.deepEqual(updateDailySettings(db, G, { hours: [20, 9, 9] }).hours, [9, 20], 'takror olib tashlanadi, tartiblanadi');
+assert.deepEqual(updateDailySettings(db, G, { channel: false }), { enabled: true, hours: [9, 20], group: true, channel: false });
+updateDailySettings(db, G, { channel: true, hours: [10, 15, 20] });
+// Kun ichidagi ketma-ket xabarlar ham, kun almashganda ham bir xil tur emas
+for (let d = 0; d < 20; d++) for (let sl = 0; sl < 3; sl++) {
+  const cur = kindForDay(at(d), sl, 3), nxt = sl < 2 ? kindForDay(at(d), sl + 1, 3) : kindForDay(at(d + 1), 0, 3);
+  assert.notEqual(cur, nxt, `kun ${d}, ${sl}-vaqt: keyingi xabar boshqa tur`);
+}
 
 // Har bir tur: matn bor, url tugmalar botga, rangli (style)
 const ctx = (target: 'group' | 'channel', now = at(0)) => ({ target, bot: 'SellzenBot', groupRef: G, now });
@@ -57,18 +64,29 @@ const api = async (method: string, body: Record<string, unknown>) => { calls.pus
 const deps = { api, bot: 'SellzenBot' };
 const groups = [{ chatRef: G, channelRef: CH, enabled: true }];
 
-assert.equal(await dailyTick(db, deps, groups, at(0, 19)), 0, '19:00 da hech narsa');
-assert.equal(await dailyTick(db, deps, groups, at(0)), 2, '20:00 da guruh va kanalga');
+assert.equal(await dailyTick(db, deps, groups, at(0, 9)), 0, '09:00 da hech narsa');
+assert.equal(await dailyTick(db, deps, groups, at(0, 10)), 2, '10:00 da guruh va kanalga');
 assert.deepEqual(calls.filter((c) => c.method === 'sendMessage').map((c) => c.body.chat_id).sort(), [CH, G].sort());
-assert.equal(await dailyTick(db, deps, groups, at(0) + 300_000), 0, 'shu kuni qayta yuborilmaydi');
+for (let m = 5; m < 60; m += 5) assert.equal(await dailyTick(db, deps, groups, at(0, 10) + m * 60_000), 0, 'shu soatda qayta yuborilmaydi');
+assert.equal(await dailyTick(db, deps, groups, at(0, 12)), 0, '12:00 da hech narsa');
+const textAt10 = calls.find((c) => c.method === 'sendMessage' && c.body.chat_id === CH)!.body.text;
 calls.length = 0;
-assert.equal(await dailyTick(db, deps, groups, at(1)), 2, 'ertasi kuni yana');
+assert.equal(await dailyTick(db, deps, groups, at(0, 15)), 2, '15:00 da yana bittadan');
+assert.deepEqual(calls.filter((c) => c.method === 'deleteMessage').map((c) => c.body.chat_id).sort(), [CH, G].sort(), '10:00 dagi xabar o‘chirildi');
+assert.notEqual(calls.find((c) => c.method === 'sendMessage' && c.body.chat_id === CH)!.body.text, textAt10, '15:00 da boshqa xabar');
+assert.equal(await dailyTick(db, deps, groups, at(0, 20)), 2, '20:00 da yana bittadan');
+assert.equal(await dailyTick(db, deps, groups, at(0, 21)), 0);
+assert.equal((db.prepare("SELECT COUNT(*) AS n FROM telegram_daily_posts WHERE chat_ref=? AND target='channel' AND day LIKE '2026-12-15%'").get(G) as { n: number }).n, 3, 'kuniga 3 ta');
+assert.equal((db.prepare("SELECT COUNT(*) AS n FROM telegram_daily_posts WHERE chat_ref=? AND message_id IS NOT NULL").get(G) as { n: number }).n, 2, 'har joyda faqat oxirgi xabar turadi');
+calls.length = 0;
+assert.equal(await dailyTick(db, deps, groups, at(1, 10)), 2, 'ertasi kuni yana');
 const deleted = calls.filter((c) => c.method === 'deleteMessage').map((c) => c.body.chat_id).sort();
 assert.deepEqual(deleted, [CH, G].sort(), 'kechagi xabarlar o‘chirildi');
 
 // O'chirilgan sozlama: yubormaydi; yopiq guruh: yubormaydi
 updateDailySettings(db, G, { enabled: false });
 assert.equal(await dailyTick(db, deps, groups, at(2)), 0);
+assert.equal(await dailyTick(db, deps, groups, at(2, 10)), 0);
 updateDailySettings(db, G, { enabled: true, group: false });
 assert.equal(await dailyTick(db, deps, [{ ...groups[0]!, enabled: false }], at(2)), 0);
 calls.length = 0;
@@ -112,9 +130,9 @@ assert.equal(await handleDailyCallback(db, api, { callback_query: { id: 'cb', fr
 
 // Admin ko'rinishi: hech narsa yubormaydi
 calls.length = 0;
-const p = dailyPreview(db, G, 'SellzenBot', at(0));
-assert.equal(p.kind, kindForDay(at(0)));
-assert.equal(p.days.length, 7);
+const p = dailyPreview(db, G, 'SellzenBot', at(0, 12));
+assert.equal(p.kind, kindForDay(at(0), 1, 3), '12:00 da navbatdagisi — 15:00 dagi xabar');
+assert.deepEqual(p.next.slice(0, 3).map((x) => x.hour), [15, 20, 10]);
 assert.ok(p.text && p.buttons.length);
 assert.equal(calls.length, 0);
 

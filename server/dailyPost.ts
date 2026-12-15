@@ -1,7 +1,7 @@
-// Kanal va guruhga kunlik chorlov xabari (egasi, 2026-12-15: «bir kunda bir marta soat 20:00 da… zeriktirmaydigan, botga chorlaydigan»).
-// Har kuni bitta xabar: navbat bilan do'st taklifi, mock test, dars, guruhdagi o'yin, IQ test, Blits yoki bitta mini savol
+// Kanal va guruhga kunlik chorlov xabari (egasi, 2026-12-15: «bir kunda 3 ta habar yani 10:00, 15:00, 20:00 da… ketma ket ko'p habar yozmasin»).
+// Har vaqtda (slot) bitta xabar, har safar boshqa tur: navbat bilan do'st taklifi, mock test, dars, guruhdagi o'yin, IQ test, Blits yoki bitta mini savol
 // (Bo'sh joyni to'ldir / Tez tarjima). Savolga tugma bilan javob beriladi, to'g'ri-noto'g'ri faqat bosgan odamga (alert) ko'rinadi.
-// Kecha yuborilgan xabar yangisi chiqqach o'chiriladi (guruh va kanal to'lib ketmasin). Admin paneldan yoqiladi/o'chiriladi.
+// Oldingi xabar yangisi chiqqach o'chiriladi (guruh va kanal to'lib ketmasin). Admin paneldan yoqiladi/o'chiriladi.
 import type { DatabaseSync } from 'node:sqlite';
 import { randomBytes } from 'node:crypto';
 import { ApiError } from './db';
@@ -24,8 +24,10 @@ export const DAILY_KINDS: readonly DailyKind[] = ['invite', 'mock', 'lesson', 'g
 export const ROTATION: readonly DailyKind[] = ['q_blank', 'invite', 'game', 'q_tr', 'mock', 'iq', 'q_blank', 'lesson', 'q_tr', 'blitz'];
 export type DailyTarget = 'group' | 'channel';
 
-export interface DailySettings { enabled: boolean; hour: number; group: boolean; channel: boolean }
-const DEFAULTS: DailySettings = { enabled: true, hour: 20, group: true, channel: true };
+export interface DailySettings { enabled: boolean; hours: number[]; group: boolean; channel: boolean }
+export const DEFAULT_HOURS = [10, 15, 20];
+const DEFAULTS: DailySettings = { enabled: true, hours: DEFAULT_HOURS, group: true, channel: true };
+const MAX_SLOTS = 3;
 
 export function ensureDailyTables(db: DatabaseSync): void {
   db.exec(`CREATE TABLE IF NOT EXISTS telegram_daily_settings (chat_ref TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 1, hour INTEGER NOT NULL DEFAULT 20,
@@ -34,35 +36,47 @@ export function ensureDailyTables(db: DatabaseSync): void {
     day TEXT NOT NULL, kind TEXT NOT NULL, message_id INTEGER, q TEXT, at INTEGER NOT NULL, UNIQUE(chat_ref, target, day));
   CREATE TABLE IF NOT EXISTS telegram_daily_answers (post_id TEXT NOT NULL, user_tg_id INTEGER NOT NULL, choice INTEGER NOT NULL, correct INTEGER NOT NULL,
     at INTEGER NOT NULL, PRIMARY KEY(post_id, user_tg_id));`);
+  // Kuniga bir necha vaqt (JSON ro'yxat, masalan [10,15,20]); eski `hour` ustuni ishlatilmaydi
+  const cols = db.prepare('PRAGMA table_info(telegram_daily_settings)').all() as { name: string }[];
+  if (!cols.some((c) => c.name === 'hours')) db.exec('ALTER TABLE telegram_daily_settings ADD COLUMN hours TEXT');
+}
+
+/** 1–3 ta har xil soat (0–23), o'sish tartibida; aks holda 400. */
+export function cleanHours(v: unknown): number[] {
+  const list = Array.isArray(v) ? v.map(Number) : [];
+  const hours = [...new Set(list)].sort((a, b) => a - b);
+  if (!hours.length || hours.length > MAX_SLOTS || hours.some((h) => !Number.isInteger(h) || h < 0 || h > 23)) throw new ApiError(400, 'Soat 0–23 oralig‘ida bo‘lsin');
+  return hours;
 }
 
 export function dailySettings(db: DatabaseSync, chatRef: string): DailySettings {
   const r = db.prepare('SELECT * FROM telegram_daily_settings WHERE chat_ref=?').get(chatRef) as any;
-  if (!r) return { ...DEFAULTS };
-  return { enabled: !!r.enabled, hour: Number(r.hour), group: !!r.to_group, channel: !!r.to_channel };
+  if (!r) return { ...DEFAULTS, hours: [...DEFAULT_HOURS] };
+  let hours = [...DEFAULT_HOURS];
+  try { if (r.hours) hours = cleanHours(JSON.parse(r.hours)); } catch { /* buzilgan qiymat: standart vaqtlar */ }
+  return { enabled: !!r.enabled, hours, group: !!r.to_group, channel: !!r.to_channel };
 }
 
 export function updateDailySettings(db: DatabaseSync, chatRef: string, patch: Record<string, unknown>, now = Date.now()): DailySettings {
   const old = dailySettings(db, chatRef);
   const bool = (k: keyof DailySettings) => patch[k] === undefined ? old[k] as boolean : patch[k] === true;
-  const hour = patch.hour === undefined ? old.hour : Number(patch.hour);
-  if (!Number.isInteger(hour) || hour < 0 || hour > 23) throw new ApiError(400, 'Soat 0–23 oralig‘ida bo‘lsin');
-  const s: DailySettings = { enabled: bool('enabled'), hour, group: bool('group'), channel: bool('channel') };
-  db.prepare(`INSERT INTO telegram_daily_settings(chat_ref,enabled,hour,to_group,to_channel,updated_at) VALUES(?,?,?,?,?,?)
-    ON CONFLICT(chat_ref) DO UPDATE SET enabled=excluded.enabled,hour=excluded.hour,to_group=excluded.to_group,to_channel=excluded.to_channel,updated_at=excluded.updated_at`)
-    .run(chatRef, Number(s.enabled), s.hour, Number(s.group), Number(s.channel), now);
+  const hours = patch.hours === undefined ? old.hours : cleanHours(patch.hours);
+  const s: DailySettings = { enabled: bool('enabled'), hours, group: bool('group'), channel: bool('channel') };
+  db.prepare(`INSERT INTO telegram_daily_settings(chat_ref,enabled,hour,hours,to_group,to_channel,updated_at) VALUES(?,?,?,?,?,?,?)
+    ON CONFLICT(chat_ref) DO UPDATE SET enabled=excluded.enabled,hour=excluded.hour,hours=excluded.hours,to_group=excluded.to_group,to_channel=excluded.to_channel,updated_at=excluded.updated_at`)
+    .run(chatRef, Number(s.enabled), s.hours[s.hours.length - 1]!, JSON.stringify(s.hours), Number(s.group), Number(s.channel), now);
   return s;
 }
 
-/** Toshkent kuni bo'yicha navbatdagi tur (kun raqami → ROTATION). */
-export function kindForDay(now: number): DailyKind {
-  const dayNo = Math.floor((now + TZ_OFFSET_MS) / DAY);
-  return ROTATION[((dayNo % ROTATION.length) + ROTATION.length) % ROTATION.length]!;
+/** Navbatdagi tur: Toshkent kuni va kun ichidagi vaqt (slot) bo'yicha ROTATION da uzluksiz yuradi — ketma-ket ikki xabar bir xil tur emas. */
+export function kindForDay(now: number, slot = 0, slots = 1): DailyKind {
+  const n = Math.floor((now + TZ_OFFSET_MS) / DAY) * slots + slot;
+  return ROTATION[((n % ROTATION.length) + ROTATION.length) % ROTATION.length]!;
 }
 const daySeed = (now: number, salt = 0): number => (Math.floor((now + TZ_OFFSET_MS) / DAY) * 7919 + salt) >>> 0;
 const pickBy = <T>(items: readonly T[], seed: number): T => items[seed % items.length]!;
 
-export interface PostContext { target: DailyTarget; bot: string | null; groupRef: string; now: number; skip?: ReadonlySet<string>; rewardLine?: string }
+export interface PostContext { target: DailyTarget; bot: string | null; groupRef: string; now: number; slot?: number; skip?: ReadonlySet<string>; rewardLine?: string }
 export interface Built { text: string; reply_markup: { inline_keyboard: any[][] }; q?: { options: string[]; correct: number; reveal: string; key: string } }
 
 /** Botning shaxsiy chatidagi sahifa (kanal va guruhda Mini App tugmasi ishlamaydi — /start orqali ochiladi). */
@@ -85,7 +99,7 @@ const CTA: Record<Exclude<DailyKind, 'q_blank' | 'q_tr' | 'game'>, { texts: stri
   mock: {
     texts: [
       '📝 Bugun darajangizni sinab ko‘ring!\n\nIELTS uslubidagi mock testni topshiring — natijangiz darhol chiqadi.',
-      '⏱ Ingliz tilingiz qaysi darajada? Taxmin qilmang — aniq biling.\n\nMock test bepul. Bugun kechqurun sinab ko‘rasizmi?',
+      '⏱ Ingliz tilingiz qaysi darajada? Taxmin qilmang — aniq biling.\n\nMock test bepul. Bugun sinab ko‘rasizmi?',
       '🎯 Imtihonga tayyorlanyapsizmi?\n\nHaqiqiy formatdagi mock test topshiring va qaysi bo‘limni kuchaytirish kerakligini ko‘ring.',
     ],
     button: '📝 Mock test topshirish', payload: 'go_mock',
@@ -94,7 +108,7 @@ const CTA: Record<Exclude<DailyKind, 'q_blank' | 'q_tr' | 'game'>, { texts: stri
     texts: [
       '📚 Kuniga 10 daqiqa — bir oyda katta farq.\n\nBugungi darsingizni boshlang, ketma-ketlikni uzmang!',
       '🔥 Bugun hali dars qilmadingizmi?\n\nBitta qisqa dars — yangi so‘zlar, grammatika va mashq. Hoziroq boshlang.',
-      '🌙 Uxlashdan oldin bitta dars — eng yaxshi odat.\n\nSellzen’da darsingiz sizni kutyapti.',
+      '✨ Har kuni bitta dars — eng yaxshi odat.\n\nSellzen’da darsingiz sizni kutyapti.',
     ],
     button: '📚 Darsni boshlash', payload: 'go_learn',
   },
@@ -132,7 +146,7 @@ function question(kind: 'q_blank' | 'q_tr', seed: number, skip: ReadonlySet<stri
 
 /** Bitta kunlik xabar (matn + tugmalar). Savolli turda tugma ma'lumoti keyin (post id ma'lum bo'lgach) qo'yiladi. */
 export function buildDailyPost(kind: DailyKind, ctx: PostContext): Built {
-  const seed = daySeed(ctx.now, ctx.target === 'channel' ? 1 : 0);
+  const seed = daySeed(ctx.now, (ctx.target === 'channel' ? 1 : 0) + 2 * (ctx.slot ?? 0));
   const appBtn = urlBtn('🚀 Sellzen’ni ochish', botLink(ctx.bot, 'go_app'), 'primary');
   if (kind === 'q_blank' || kind === 'q_tr') {
     const q = question(kind, seed, ctx.skip ?? new Set());
@@ -173,18 +187,19 @@ function recentKeys(db: DatabaseSync, chatRef: string): Set<string> {
 
 export interface DailyDeps { api: TgApi; bot: string | null; rewardLine?: (chatRef: string) => string | undefined }
 
-/** Bitta manzilga bugungi xabarni yuboradi (bugun yuborilgan bo'lsa — hech narsa). Kechagi xabar o'chiriladi. */
-export async function sendDaily(db: DatabaseSync, d: DailyDeps, chatRef: string, target: DailyTarget, targetChat: string, now = Date.now()): Promise<{ posted: boolean; kind: DailyKind; messageId?: number }> {
-  const day = tzDay(now), kind = kindForDay(now);
+/** Bitta manzilga shu vaqtning (slot) xabarini yuboradi (yuborilgan bo'lsa — hech narsa). Oldingi xabar o'chiriladi. */
+export async function sendDaily(db: DatabaseSync, d: DailyDeps, chatRef: string, target: DailyTarget, targetChat: string, now = Date.now(), slot = 0, slots = 1): Promise<{ posted: boolean; kind: DailyKind; messageId?: number }> {
+  // Kun kaliti slot bilan: kuniga ko'pi bilan `slots` ta xabar (bir vaqtda faqat bittasi)
+  const day = slot ? `${tzDay(now)}#${slot}` : tzDay(now), kind = kindForDay(now, slot, slots);
   const id = randomBytes(6).toString('hex');
   const claim = db.prepare('INSERT OR IGNORE INTO telegram_daily_posts(id,chat_ref,target,target_chat,day,kind,at) VALUES(?,?,?,?,?,?,?)').run(id, chatRef, target, targetChat, day, kind, now);
   if (!claim.changes) return { posted: false, kind };
   try {
-    const built = buildDailyPost(kind, { target, bot: d.bot, groupRef: chatRef, now, skip: recentKeys(db, chatRef), rewardLine: d.rewardLine?.(chatRef) });
+    const built = buildDailyPost(kind, { target, bot: d.bot, groupRef: chatRef, now, slot, skip: recentKeys(db, chatRef), rewardLine: d.rewardLine?.(chatRef) });
     const sent = await d.api('sendMessage', { chat_id: targetChat, text: built.text, link_preview_options: { is_disabled: true }, reply_markup: withPostId(built.reply_markup, id) }) as { message_id?: number };
     const messageId = Number(sent?.message_id ?? 0) || null;
     db.prepare('UPDATE telegram_daily_posts SET message_id=?, q=? WHERE id=?').run(messageId, built.q ? JSON.stringify(built.q) : null, id);
-    // Kechagi (va undan oldingi) xabar o'chiriladi — 48 soatdan eskisini Telegram o'chirmaydi, xato e'tiborsiz
+    // Oldingi xabar(lar) o'chiriladi — 48 soatdan eskisini Telegram o'chirmaydi, xato e'tiborsiz
     for (const old of db.prepare('SELECT id, message_id FROM telegram_daily_posts WHERE chat_ref=? AND target=? AND id<>? AND message_id IS NOT NULL').all(chatRef, target, id) as { id: string; message_id: number }[]) {
       db.prepare('UPDATE telegram_daily_posts SET message_id=NULL WHERE id=?').run(old.id);
       await d.api('deleteMessage', { chat_id: targetChat, message_id: old.message_id }).catch(() => undefined);
@@ -197,19 +212,20 @@ export async function sendDaily(db: DatabaseSync, d: DailyDeps, chatRef: string,
   }
 }
 
-/** Har 5 daqiqada: belgilangan soat (Toshkent vaqti) kelganda guruh va/yoki kanalga bugungi xabar. */
+/** Har 5 daqiqada: belgilangan soatlardan biri (Toshkent vaqti) kelganda guruh va/yoki kanalga shu vaqtning xabari. */
 export async function dailyTick(db: DatabaseSync, d: DailyDeps, groups: { chatRef: string; channelRef: string; enabled: boolean }[], now = Date.now()): Promise<number> {
   const hour = new Date(now + TZ_OFFSET_MS).getUTCHours();
   let posted = 0;
   for (const g of groups) {
     if (!g.enabled) continue;
     const s = dailySettings(db, g.chatRef);
-    if (!s.enabled || s.hour !== hour) continue;
+    const slot = s.hours.indexOf(hour);
+    if (!s.enabled || slot < 0) continue;
     const targets: [DailyTarget, string][] = [];
     if (s.group) targets.push(['group', g.chatRef]);
     if (s.channel && g.channelRef) targets.push(['channel', g.channelRef]);
     for (const [t, chat] of targets) {
-      try { if ((await sendDaily(db, d, g.chatRef, t, chat, now)).posted) posted++; }
+      try { if ((await sendDaily(db, d, g.chatRef, t, chat, now, slot, s.hours.length)).posted) posted++; }
       catch (e) { console.warn('[daily-post] %s (%s) ga yuborilmadi: %s', chat, t, (e as Error).message.slice(0, 200)); }
     }
   }
@@ -227,7 +243,7 @@ export async function handleDailyCallback(db: DatabaseSync, api: TgApi, update: 
   const post = m ? db.prepare('SELECT * FROM telegram_daily_posts WHERE id=?').get(m[1]) as { id: string; q: string | null; at: number } | undefined : undefined;
   let qd: { options: string[]; correct: number; reveal: string } | null = null;
   try { qd = post?.q ? JSON.parse(post.q) : null; } catch { qd = null; }
-  if (!m || !post || !qd || !userId || now - post.at > ANSWER_DAYS * DAY) { await answer('Bu savol yopilgan. Yangi savol har kuni kechqurun chiqadi!'); return true; }
+  if (!m || !post || !qd || !userId || now - post.at > ANSWER_DAYS * DAY) { await answer('Bu savol yopilgan. Yangi savollar har kuni chiqadi!'); return true; }
   const choice = Number(m[2]);
   if (choice < 0 || choice >= qd.options.length) { await answer('Javob topilmadi.'); return true; }
   const prev = db.prepare('SELECT choice, correct FROM telegram_daily_answers WHERE post_id=? AND user_tg_id=?').get(post.id, userId) as { choice: number; correct: number } | undefined;
@@ -244,10 +260,13 @@ export async function handleDailyCallback(db: DatabaseSync, api: TgApi, update: 
   return true;
 }
 
-/** Admin paneli uchun: bugungi tur va namuna matn (hech narsa yuborilmaydi). */
-export function dailyPreview(db: DatabaseSync, chatRef: string, bot: string | null, now = Date.now(), rewardLine?: string): { kind: DailyKind; text: string; buttons: string[]; days: { day: string; kind: DailyKind }[] } {
-  const kind = kindForDay(now);
-  const b = buildDailyPost(kind, { target: 'channel', bot, groupRef: chatRef, now, skip: recentKeys(db, chatRef), rewardLine });
-  const days = Array.from({ length: 7 }, (_, i) => ({ day: tzDay(now + i * DAY), kind: kindForDay(now + i * DAY) }));
-  return { kind, text: b.text, buttons: b.reply_markup.inline_keyboard.flat().map((x: any) => String(x.text)), days };
+/** Admin paneli uchun: navbatdagi xabar namunasi va keyingi xabarlar ro'yxati (hech narsa yuborilmaydi). */
+export function dailyPreview(db: DatabaseSync, chatRef: string, bot: string | null, now = Date.now(), rewardLine?: string): { kind: DailyKind; text: string; buttons: string[]; next: { day: string; hour: number; kind: DailyKind }[] } {
+  const hours = dailySettings(db, chatRef).hours;
+  const hourNow = new Date(now + TZ_OFFSET_MS).getUTCHours();
+  const next: { day: string; hour: number; kind: DailyKind; at: number; slot: number }[] = [];
+  for (let d = 0; d < 3; d++) hours.forEach((h, slot) => { if (d > 0 || h >= hourNow) next.push({ day: tzDay(now + d * DAY), hour: h, kind: kindForDay(now + d * DAY, slot, hours.length), at: now + d * DAY, slot }); });
+  const first = next[0]!;
+  const b = buildDailyPost(first.kind, { target: 'channel', bot, groupRef: chatRef, now: first.at, slot: first.slot, skip: recentKeys(db, chatRef), rewardLine });
+  return { kind: first.kind, text: b.text, buttons: b.reply_markup.inline_keyboard.flat().map((x: any) => String(x.text)), next: next.slice(0, 6).map(({ day, hour, kind }) => ({ day, hour, kind })) };
 }
