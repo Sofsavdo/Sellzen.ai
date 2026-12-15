@@ -6,7 +6,7 @@ import { tracksOf } from './pricing';
 import { TZ_OFFSET_MS, tzDay } from './day';
 import { addPack } from './packs';
 import { grantPlanDiscount } from './promo';
-import { RACE_PREFIX, RACE_START, answerRace, ensureRaceTables, gameButtons, kindOfStart, startRace } from './groupRace';
+import { RACE_MENU, RACE_PREFIX, RACE_START, answerRace, ensureRaceTables, gameButtons, kindOfStart, showGameList, startRace } from './groupRace';
 
 const DAY = 86_400_000;
 function normalizeChat(v: unknown): string {
@@ -346,6 +346,11 @@ export async function startGroupQuiz(db: DatabaseSync, api: TgApi, chatRef?: str
     const sent = await api('sendMessage', { chat_id: cfg.chatRef, text: `${QUIZ_TITLE}\n\n${question.prompt}\n\nJavobni tanlang — natija va reyting shu xabarda yangilanadi. Har bir ishtirokchi bir marta javob bera oladi.`, reply_markup: quizMarkup(id, question.options) }) as { message_id: number };
     db.prepare('UPDATE telegram_group_games SET message_id=? WHERE id=?').run(sent.message_id, id);
   } catch (e) { db.prepare('DELETE FROM telegram_group_games WHERE id=?').run(id); throw e; }
+  // Oldingi quiz xabarlari o'chiriladi: guruhda faqat hozirgi savol qoladi
+  for (const g of db.prepare('SELECT id, message_id, created_at FROM telegram_group_games WHERE chat_ref=? AND id<>? AND message_id IS NOT NULL ORDER BY created_at DESC LIMIT 20').all(cfg.chatRef, id) as { id: string; message_id: number; created_at: number }[]) {
+    db.prepare('UPDATE telegram_group_games SET message_id=NULL WHERE id=?').run(g.id);
+    if (now - Number(g.created_at) < 47 * 3_600_000) await api('deleteMessage', { chat_id: cfg.chatRef, message_id: g.message_id }).catch(() => undefined);
+  }
   return { id, prompt: question.prompt, number: (asked % quiz.length) + 1, total: quiz.length };
 }
 
@@ -390,6 +395,12 @@ export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: 
       return true;
     }
     return answerQuiz(db, api, q);
+  }
+  if (update?.callback_query?.data === RACE_MENU) {
+    const q = update.callback_query;
+    if (q.message?.chat?.id && q.message?.message_id) await showGameList(api, q.message.chat.id, q.message.message_id);
+    await api('answerCallbackQuery', { callback_query_id: q.id, text: 'O‘yinni tanlang.' }).catch(() => undefined);
+    return true;
   }
   if (update?.callback_query?.data?.startsWith(RACE_START) || update?.callback_query?.data?.startsWith(RACE_PREFIX)) {
     const q = update.callback_query, cfg = configForChat(db, q.message?.chat);
@@ -581,7 +592,7 @@ export function groupMenuText(cfg: TelegramGroupConfig): string {
     lines.push('', ...cfg.tiers.map((t) => `• ${t.members} ta do‘st — ${tierRewardText(t)}`), '', `Do‘stingiz guruhda ${cfg.holdDays} kun qolib, ${cfg.channelRef} kanaliga obuna bo‘lib, Sellzen’da dars bajarsa — sanaladi.`);
   }
   lines.push('', 'Pastdagi tugmani bosing: shaxsiy havolangiz va natijangiz faqat sizga ko‘rinadi. Guruhga o‘zingiz qo‘shgan do‘stlar ham sanaladi.');
-  lines.push('', '🎯 «Tez tarjima o‘yini» tugmasi — guruhda so‘z tarjimasi bo‘yicha tezlik bellashuvi.');
+  lines.push('', '🎮 O‘yin tugmalari — guruhda tezlik bellashuvi: Tez tarjima, Aralash harflar, So‘z zanjiri, Bo‘sh joyni to‘ldir, Emoji topishmoq.');
   return lines.join('\n');
 }
 export async function postGroupMenu(db: DatabaseSync, api: TgApi, chatRef: string, pin: boolean): Promise<{ messageId: number; pinned: boolean }> {
@@ -720,6 +731,13 @@ export async function publishWinners(db: DatabaseSync, api: TgApi, chatRef: stri
   const post = buildWinnersPost(db, chatRef, now);
   let messageId: number | null = null;
   if (post.winners) messageId = Number((await api('sendMessage', { chat_id: chatRef, text: post.text, disable_notification: true, link_preview_options: { is_disabled: true }, reply_markup: groupMenuKeyboard() }) as { message_id?: number })?.message_id ?? 0) || null;
+  if (messageId) {
+    // O'tgan haftaning e'loni o'chiriladi (48 soatdan eskisini Telegram o'chirmaydi — xato e'tiborsiz)
+    for (const a of db.prepare('SELECT period_key, message_id FROM telegram_group_announcements WHERE chat_ref=? AND message_id IS NOT NULL').all(chatRef) as { period_key: string; message_id: number }[]) {
+      db.prepare('UPDATE telegram_group_announcements SET message_id=NULL WHERE chat_ref=? AND period_key=?').run(chatRef, a.period_key);
+      await api('deleteMessage', { chat_id: chatRef, message_id: a.message_id }).catch(() => undefined);
+    }
+  }
   db.prepare('INSERT OR IGNORE INTO telegram_group_announcements(chat_ref,period_key,message_id,winners,at) VALUES(?,?,?,?,?)').run(chatRef, periodKey, messageId, post.winners, now);
   return { posted: post.winners > 0, winners: post.winners };
 }
