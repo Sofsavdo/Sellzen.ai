@@ -49,7 +49,7 @@ assert.throws(() => redeemCode(db, d, auto.code, T0), (e: ApiError) => e.status 
 setCodeActive(db, auto.code, true);
 assert.equal(redeemCode(db, d, auto.code, T0).days, 30);
 
-// ---- Taklif aksiyasi: 3 ta faol do'st → 30 kun General English (ovozisiz) ----
+// ---- Saytdagi taklif: faol do'stlar sanaladi, lekin obuna mukofoti bermaydi ----
 const hj = join(db, 'Taklifchi', T0); const host = byToken(db, hj.token);
 const code = refCodeOf(db, host.id);
 const friend = (n: number, withTg: boolean) => {
@@ -68,15 +68,9 @@ assert.equal(qualifiedFriends(db, host.id), 2, 'bog‘lanmagan hisob sanalmaydi'
 assert.equal(entitlements(db, hostToken, T0 + 11_000).plan, null);
 friend(4, true);
 assert.equal(qualifiedFriends(db, host.id), 3);
-const e2 = entitlements(db, hostToken, T0 + 20_000);
-assert.equal(e2.plan, 'general', '3 ta faol do‘st — General English');
-assert.ok(e2.subs.grammar! >= T0 + 29 * DAY);
-assert.equal(voiceLeft(db, host.id, 'general', T0 + 20_000), 0, 'AI ustozsiz');
-friend(5, true); friend(6, true);
-assert.equal(qualifiedFriends(db, host.id), 5);
-assert.equal((db.prepare('SELECT COUNT(*) AS n FROM invite_rewards WHERE inviter_id = ?').get(host.id) as { n: number }).n, 1, '5 ta — hali bitta partiya');
-friend(7, true);
-assert.equal((db.prepare('SELECT COUNT(*) AS n FROM invite_rewards WHERE inviter_id = ?').get(host.id) as { n: number }).n, 2, '6 ta — ikkinchi oy');
+// Eski «3 ta faol do'st → Starter» triggeri o'chirilgan (obuna mukofoti endi faqat Telegram guruh aksiyasida, telegramGroups.test)
+assert.equal(entitlements(db, hostToken, T0 + 20_000).plan, null, 'saytdagi taklif obuna bermaydi');
+assert.equal((db.prepare('SELECT COUNT(*) AS n FROM invite_rewards WHERE inviter_id = ?').get(host.id) as { n: number }).n, 0, 'eski partiya yozilmaydi');
 
 // ======== Chegirma kodi: istalgan tarif uchun foiz chegirma, soat ichida ishlatiladi ========
 {
@@ -98,15 +92,15 @@ assert.equal((db.prepare('SELECT COUNT(*) AS n FROM invite_rewards WHERE inviter
   assert.equal(red.kind, 'discount'); assert.equal(red.percent, 80); assert.equal(red.until, t1 + 1000 + DAY);
   assert.equal(entitlements(db, X.token, t1 + 2000).plan, null, 'chegirma kodi obuna bermaydi');
   assert.throws(() => redeemCode(db, X.id, 'CHEGIRMA80', t1 + 3000), (e: ApiError) => e.status === 409, 'bir hisob bir marta');
-  assert.deepEqual(activeDiscount(db, X.id, t1 + 4000), { code: 'CHEGIRMA80', percent: 80, until: t1 + 1000 + DAY });
+  assert.deepEqual(activeDiscount(db, X.id, t1 + 4000), { code: 'CHEGIRMA80', percent: 80, until: t1 + 1000 + DAY, plan: null });
   // istalgan tarif: 80% chegirma bilan to'lov summasi
   const env = { PLAN_PRICE_GENERAL: '69000', PLAN_PRICE_ALL: '129000', PLAN_PRICE_PREMIUM: '499000' };
   const pay = await createPayment(db, fake(), X.token, 'all', 30, t1 + 5000, env);
   assert.equal(pay.amount, 25_800, 'Premium 129 000 → 25 800'); assert.equal(pay.list_amount, 129_000); assert.equal(pay.promo_pct, 80); assert.equal(pay.pay_amount, 25_800);
   // chegirma ochiq to'lovga band: ikkinchi to'lov asl narxda
   assert.equal(activeDiscount(db, X.id, t1 + 6000), null, 'band qilingan');
-  const full = await createPayment(db, fake(), X.token, 'premium', 30, t1 + 6000, env);
-  assert.equal(full.amount, 499_000, 'ikkinchi to‘lov chegirmasiz'); assert.equal(full.promo_pct, null);
+  const full = await createPayment(db, fake(), X.token, 'general', 30, t1 + 6000, env);
+  assert.equal(full.amount, 69_000, 'ikkinchi to‘lov chegirmasiz'); assert.equal(full.promo_pct, null);
   // to'lov bekor bo'lsa chegirma qaytadi
   const { cancelPayment } = await import('./payments');
   await cancelPayment(db, fake(), X.token, pay.id, t1 + 7000);

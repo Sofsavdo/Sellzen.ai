@@ -20,6 +20,7 @@ import Exam from './pages/Exam';
 import Pricing from './pages/Pricing';
 import Support from './pages/Support';
 import { SupportWidget } from './components/SupportWidget';
+import { PageBoundary } from './components/PageBoundary';
 import { useStaleBuild } from './lib/updateCheck';
 import { usePresence } from './lib/presence';
 import Placement from './pages/Placement';
@@ -212,7 +213,7 @@ function MainApp() {
   return (
     <>
       {!shadowId && <Header hash={hash} />}
-      <main className={`container${fit ? ' fit' : ''}`}>{hash !== '#/welcome' && (section || /^#\/(skills|groups)/.test(hash)) && <h1 className="sr-only">{section ? t(section.label) : L('Sellzen')}</h1>}{!wall && where && where.section.children.length > 1 && !lessonId && !tr && !bossUnit && !duelCode && !gameDuel && !shadowId && <SubNav items={where.section.children} hash={hash} active={where.section.children.some((c) => c.href === where.page.href) ? where.page.href : where.section.item.href} />}{!wall && where && where.section.children.length <= 1 && hash !== where.section.item.href && INNER.test(hash) && <a className="back-link" href={where.section.item.href}><ArrowLeft size={15} />  {t(where.section.item.label)}</a>}{!wall && GAME_ROUTE.test(hash) && <a className="back-link game-exit" href="#/" onClick={markGamesBack}><X size={15} />  {L('O‘yinlardan chiqish')}</a>}<Suspense fallback={<Loading />}>{page}</Suspense></main>
+      <main className={`container${fit ? ' fit' : ''}`}>{hash !== '#/welcome' && (section || /^#\/(skills|groups)/.test(hash)) && <h1 className="sr-only">{section ? t(section.label) : L('Sellzen')}</h1>}{!wall && where && where.section.children.length > 1 && !lessonId && !tr && !bossUnit && !duelCode && !gameDuel && !shadowId && <SubNav items={where.section.children} hash={hash} active={where.section.children.some((c) => c.href === where.page.href) ? where.page.href : where.section.item.href} />}{!wall && where && where.section.children.length <= 1 && hash !== where.section.item.href && INNER.test(hash) && <a className="back-link" href={where.section.item.href}><ArrowLeft size={15} />  {t(where.section.item.label)}</a>}{!wall && GAME_ROUTE.test(hash) && <a className="back-link game-exit" href="#/" onClick={markGamesBack}><X size={15} />  {L('O‘yinlardan chiqish')}</a>}<PageBoundary route={hash}><Suspense fallback={<Loading />}>{page}</Suspense></PageBoundary></main>
       {!fit && <Footer />}
       <PlanRunBar hash={hash} />
       <TabBar hash={hash} />

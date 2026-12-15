@@ -2485,3 +2485,11 @@ body.has-planrun main.container:has(> .home) { padding-bottom: 96px; }
 .invite-fold[open] .invite-chev { transform: rotate(180deg); }
 .invite-fold-body { margin-top: 12px; }
 .invite-fold-skel { min-height: 76px; }
+
+/* Qisqa sahifa skrol bo'lmasin (egasi, 2026-12-15): sahifa ekranga sig'sa, footer ekran pastida turadi — ortiqcha skrol yo'q.
+   Uzun sahifada footer odatdagidek kontentdan keyin. Avval main 100vh + footer edi: kompyuterda har sahifa footer bo'yicha skrol bo'lardi.
+   Ildiz balandligi = ko'rinadigan oyna − pastki menyu o'rni (body padding-bottom bilan bir xil). */
+#root { display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; }
+#root > main.container { flex: 1 0 auto; width: 100%; min-height: 0; }
+#root > .site-footer { flex: none; }
+@media (max-width: 979px) { #root { min-height: calc(100vh - 66px - env(safe-area-inset-bottom)); min-height: calc(100svh - 66px - env(safe-area-inset-bottom)); } }
