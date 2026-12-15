@@ -8,7 +8,7 @@ import { TutorSetup } from '../components/TutorSetup';
 import { JoinForm } from '../components/JoinForm';
 import { getAccount, type Account } from '../lib/account';
 import { coachSay, coachStatus, newTurnId, type CoachStatus } from '../lib/coach';
-import { listenTurn, SpeechError, stopSpeaking, sttSupported } from '../lib/speech';
+import { listenTurn, SpeechError, speechErrorText, stopSpeaking, sttSupported } from '../lib/speech';
 import { lastTtsStatus, playPrepared, prepareUz } from '../lib/tts';
 import { parkMic, recordTurn, recorderSupported, resumeAudio, SttError, transcribeTurn } from '../lib/voiceTurn';
 import { lockTelegramSwipes } from '../lib/telegram';
@@ -332,10 +332,9 @@ export default function Coach() {
       setLvl(0);
       if (e instanceof SttError) {
         if (e.status === 429 || e.status === 503) setServerDown(true); // limit tugadi — yozma rejim taklif qilinadi
-        setErr(e.message); setTextMode(true); setPhase('error'); return;
+        setErr(speechErrorText(e)); setTextMode(true); setPhase('error'); return;
       }
-      const code = e instanceof SpeechError ? e.code : 'unstable';
-      setErr(code === 'denied' ? L('Mikrofonga ruxsat berilmagan.') : code === 'nomic' ? L('Mikrofon topilmadi.') : code === 'network' ? L('Internet aloqasi uzildi.') : L('Nutqni tanib bo‘lmadi.'));
+      setErr(speechErrorText(e));
       setTextMode(true); setPhase('error');
     }
   }

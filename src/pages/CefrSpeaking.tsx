@@ -3,7 +3,7 @@
 import { Mic, Square } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CEFR_SPEAKING, type CefrSpeakingSet } from '../content/cefrProductive';
-import { SpeechError, listenTurn, sttSupported, type Signal } from '../lib/speech';
+import { SpeechError, speechErrorText, listenTurn, sttSupported, type Signal } from '../lib/speech';
 import { coverage } from '../lib/shadow';
 import { wordCount } from '../lib/lessons';
 import { markFullCefr, loadFullCefr } from '../lib/fullCefr';
@@ -38,7 +38,7 @@ function Answer({ prompt, maxMs, minWords, cues, onResult }: { prompt: string; m
       if (!r.text.trim()) setErr(r.heard === false ? L('Mikrofondan ovoz kelmadi. Telefonni og‘izga yaqinroq tuting va yana bosing.') : L('Gapingiz tanilmadi. Sekinroq va aniqroq ayting, yana bosing.'));
       else { setText(r.text); judge(r.text); }
     } catch (e) {
-      setErr(e instanceof SpeechError && e.code === 'denied' ? L('Mikrofonga ruxsat berilmagan. Brauzer sozlamalarida ruxsat bering.') : L('Nutqni tanib bo‘lmadi. Yozib javob bering.'));
+      setErr(speechErrorText(e));
       setTyped(true);
     } finally { setBusy(false); }
   };

@@ -1,7 +1,7 @@
 import { Mic, RotateCcw, Share2, Square } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { BRICKS_PER_FLOOR, LEVELS, LINKER_BONUS, ROUND_MS, START_GRACE_MS, bricksOf, checkFall, floorsOf, levelOf, pickTopic, reaction, result, score, wobble, type ChallengeLevel, type RoundResult } from '../lib/silenceGame';
-import { say, SpeechError, sttSupported, stopSpeaking } from '../lib/speech';
+import { say, SpeechError, speechErrorText, sttSupported, stopSpeaking } from '../lib/speech';
 import { chunkedListen, serverSttReady, sttStatusPending, waitSttStatus } from '../lib/voiceTurn';
 import { findIssues } from '../lib/grammarCheck';
 import { addMistake } from '../lib/mistakes';
@@ -101,8 +101,7 @@ export default function Challenge() {
       addXp(Math.min(40, Math.round(score(rr) / 10)));
       for (const i of findIssues(r.text)) { try { addMistake('coach', { kind: 'fix', wrong: i.wrong, right: i.right, whyUz: i.ruleUz }, []); } catch { /* skip */ } }
     } catch (e) {
-      const code = e instanceof SpeechError ? e.code : 'unstable';
-      setErr(code === 'denied' ? L('Mikrofonga ruxsat berilmagan.') : code === 'nomic' ? L('Mikrofon topilmadi.') : code === 'network' ? L('Nutqni tanish uchun internet kerak.') : L('Nutqni tanish to‘xtab qoldi. Qayta urinib ko‘ring.'));
+      setErr(speechErrorText(e));
       setPhase('setup');
     }
   };

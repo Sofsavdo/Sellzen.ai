@@ -5,7 +5,7 @@
 import type { Reaction } from '../content/roasts';
 import { playClip, stopClip } from './clips';
 import { playUz, stopUz, uzTtsExpressive } from './tts';
-import { serverSttReady, serverTurn, sttStatusPending, waitSttStatus } from './voiceTurn';
+import { serverSttReady, serverTurn, SttError, sttStatusPending, waitSttStatus } from './voiceTurn';
 import { L } from '../i18n';
 
 export interface Signal { cancelled: boolean }
@@ -33,7 +33,18 @@ export interface TurnResult { text: string; seconds: number; latencyMs: number; 
 
 export class SpeechError extends Error {
   /** retryable — vaqtincha xato (tarmoq, server band, juda qisqa ovoz): bir marta qayta tinglash mumkin, yozma rejimga o'tish shart emas */
-  constructor(public code: 'denied' | 'network' | 'nomic' | 'unstable' | 'unsupported', message: string, public retryable = false) { super(message); }
+  constructor(public code: 'denied' | 'network' | 'nomic' | 'unstable' | 'unsupported' | 'service', message: string, public retryable = false) { super(message); }
+}
+
+/** Ovozli mashqdagi xato — o'quvchiga tushunarli matn. Asosiy farq: mikrofon muammosi (ruxsat, qurilma) va bizdagi xizmat
+ *  nosozligi (ovozni matnga aylantirish ishlamayapti) aniq ajratiladi — ilgari ikkinchisi ham «mikrofon ishlamayapti» deb o'qilardi. */
+export function speechErrorText(e: unknown): string {
+  const code = e instanceof SpeechError ? e.code : e instanceof SttError ? (e.status === 0 ? 'network' : e.status >= 500 ? 'service' : 'unstable') : 'unstable';
+  if (code === 'denied') return L('Mikrofonga ruxsat yo‘q. Telefon sozlamalarida Telegram (yoki brauzer) uchun mikrofonga ruxsat bering, so‘ng qayta bosing.');
+  if (code === 'nomic') return L('Mikrofon topilmadi yoki boshqa ilova uni band qilgan. Boshqa ilovalarni yopib, qayta bosing.');
+  if (code === 'network') return L('Internet aloqasi uzildi. Internetni tekshirib, qayta bosing.');
+  if (code === 'service' || code === 'unsupported') return L('Ovozni tanish xizmatida vaqtincha nosozlik bor. Mikrofoningiz ishlayapti, muammo bizda. Hozircha yozib javob bering.');
+  return L('Gapingiz tanilmadi. Sekinroq va aniqroq ayting, yana bosing.');
 }
 
 

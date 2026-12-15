@@ -246,7 +246,7 @@ export async function serverTurn(o: TurnOptions): Promise<TurnResult> {
     return { text: t.text, seconds: r.speechMs / 1000, latencyMs: performance.now() - start, heard: true, score: t.score, weak: t.weak, blob: r.blob, mime: r.mime };
   } catch (e) {
     if (e instanceof SttError) { const ms = sttBlockFor(e.status); if (ms) blockedUntil = Date.now() + ms; }
-    throw e instanceof SttError ? new SpeechError(e.status === 0 ? 'network' : 'unstable', e.message, sttRetryable(e.status)) : e;
+    throw e instanceof SttError ? new SpeechError(e.status === 0 ? 'network' : e.status === 503 ? 'service' : 'unstable', e.message, sttRetryable(e.status) && e.status !== 503) : e;
   }
 }
 
@@ -269,7 +269,7 @@ export async function chunkedListen(o: { chunkMs: number; maxMs: number; signal:
   } finally { o.endRef.current = null; }
   await Promise.race([Promise.all(pending), new Promise<void>((r) => setTimeout(r, 12_000))]);
   const text = parts.join(' ').replace(/\s+/g, ' ').trim();
-  if (!text && sent && lastErr) throw new SpeechError((lastErr as SttError).status === 0 ? 'network' : 'unstable', (lastErr as SttError).message);
+  if (!text && sent && lastErr) throw new SpeechError((lastErr as SttError).status === 0 ? 'network' : (lastErr as SttError).status === 503 ? 'service' : 'unstable', (lastErr as SttError).message);
   return { text, seconds };
 }
 
