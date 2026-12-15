@@ -88,4 +88,35 @@ assert.match(String(calls.find((c) => c.method === 'answerCallbackQuery')!.body.
     db3.prepare('UPDATE telegram_group_races SET active=0, finished_at=? WHERE id=?').run(t0 + i * 3_600_000 + 1, row.id);
   }
 }
+// Majburiy obuna: kanalga a'zo bo'lmagan oddiy a'zo o'yinni boshlay olmaydi va javob bera olmaydi, unga obuna tugmasi boradi
+{
+  const db4 = createDb(':memory:');
+  ensureTelegramGroupTables(db4);
+  updateTelegramGroup(db4, { chatRef: '@SellzenAi', channelRef: '@Sellzen_AI', enabled: true, requireSubscription: true });
+  const c4: { method: string; body: Record<string, any> }[] = [];
+  let member = false;
+  const api4 = async (method: string, body: Record<string, any>) => {
+    c4.push({ method, body });
+    if (method === 'getChatAdministrators') return [];
+    if (method === 'getChatMember') return { status: member ? 'member' : 'left' };
+    return method === 'sendMessage' ? { message_id: 50, chat: { id: -1001 } } : true;
+  };
+  const chat = { id: -1001, username: 'SellzenAi', type: 'supergroup' };
+  await handleTelegramGroupUpdate(db4, api4, { callback_query: { id: 's1', data: RACE_START, from: { id: 31, first_name: 'Ali' }, message: { message_id: 1, chat } } });
+  assert.equal(activeRace(db4, '@sellzenai'), undefined, 'obunasiz a’zo o‘yin boshlay olmaydi');
+  assert.match(String(c4.find((c) => c.method === 'answerCallbackQuery')!.body.text), /obuna/);
+  const prompt = c4.find((c) => c.method === 'sendMessage')!;
+  assert.match(String(prompt.body.text), /o‘yin o‘ynash uchun @sellzen_ai/i);
+  assert.equal(prompt.body.reply_markup.inline_keyboard.some((row: any[]) => row.some((b) => /Tekshirish/.test(b.text))), true, 'obuna tugmasi yuboriladi');
+  // Obuna bo'lgach o'ynay oladi (kesh: yangi foydalanuvchi)
+  member = true; c4.length = 0;
+  await handleTelegramGroupUpdate(db4, api4, { callback_query: { id: 's2', data: RACE_START, from: { id: 32, first_name: 'Vali' }, message: { message_id: 1, chat } } });
+  const game = activeRace(db4, '@sellzenai');
+  assert.ok(game, 'obunachi o‘yinni boshlaydi');
+  // Obunasiz a'zo javob bera olmaydi
+  member = false; c4.length = 0;
+  await handleTelegramGroupUpdate(db4, api4, { callback_query: { id: 's3', data: `wr:${game!.id}:0:0`, from: { id: 33, first_name: 'G' }, message: { message_id: game!.message_id, chat } } });
+  assert.equal(Number((db4.prepare('SELECT COUNT(*) AS n FROM telegram_group_race_answers').get() as { n: number }).n), 0, 'obunasiz javob yozilmaydi');
+  assert.match(String(c4.find((c) => c.method === 'answerCallbackQuery')!.body.text), /obuna/);
+}
 console.log('groupRace: OK');

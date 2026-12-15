@@ -235,6 +235,7 @@ assert.equal(await liftLegacyMutes(db, api2, Date.now(), 0), 0, 'faqat bir marta
   const apiq = async (method: string, body: Record<string, unknown>) => {
     cq.push({ method, body });
     if (method === 'getChatAdministrators') return [{ user: { id: 1 } }];
+    if (method === 'getChatMember') return { status: 'member' };
     if (method === 'sendMessage') return { message_id: qid++ };
     return true;
   };
@@ -254,7 +255,7 @@ assert.equal(await liftLegacyMutes(db, api2, Date.now(), 0), 0, 'faqat bir marta
   // eski quiz yopilgan
   cq.length = 0;
   await handleTelegramGroupUpdate(dbq, apiq, { callback_query: { id: 'a2', from: { id: 51 }, data: `qz:${first.id}:1`, message: { message_id: 300, chat: chatq } } });
-  assert.match(String(cq[0]?.body.text), /yopilgan/);
+  assert.match(String(cq.find((x) => x.method === 'answerCallbackQuery')?.body.text), /yopilgan/);
   // «Keyingi savol»: oddiy a'zo bosa olmaydi
   cq.length = 0;
   await handleTelegramGroupUpdate(dbq, apiq, { callback_query: { id: 'n1', from: { id: 50 }, data: 'qzn:', message: { message_id: 301, chat: chatq } } });

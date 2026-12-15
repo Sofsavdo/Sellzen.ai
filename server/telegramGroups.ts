@@ -309,6 +309,15 @@ export async function verifyGroupSubscription(db: DatabaseSync, api: (method: st
   return verified;
 }
 
+/** Guruh o'yinlari (Tez tarjima, quiz va boshqalar) majburiy obunadan keyin o'ynaladi (egasi, 2026-12-15). */
+export const GAME_SUB_TEXT = 'O‘ynash uchun avval kanalga obuna bo‘ling. Obuna tugmasini sizga yubordim.';
+async function gameAllowed(db: DatabaseSync, api: TgApi, cfg: TelegramGroupConfig, chatId: number, user: { id: number; first_name?: string; username?: string }): Promise<boolean> {
+  if (!cfg.requireSubscription || !cfg.channelRef) return true;
+  if (await isChannelMember(api, cfg.channelRef, Number(user.id), Date.now())) return true;
+  await notifyMember(db, api, chatId, user, `o‘yin o‘ynash uchun ${cfg.channelRef} kanaliga obuna bo‘ling, keyin «Tekshirish» tugmasini bosing.`, subscribeKeyboard(cfg, chatId), Date.now(), { kind: 'game' }).catch(() => undefined);
+  return false;
+}
+
 const QUIZ_OPEN_MS = 7 * DAY;      // yangisi boshlanguncha yoki 7 kun ochiq turadi
 const QUIZ_GAP_MS = 2 * 60_000;    // ketma-ket bosib yuborilsa guruh to'lib ketmasin
 const QUIZ_NEXT = 'qzn:';
@@ -374,20 +383,28 @@ export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: 
     await api('answerCallbackQuery', { callback_query_id: q.id, text, show_alert: text !== 'Yangi savol yuborildi.' }).catch(() => undefined);
     return true;
   }
-  if (update?.callback_query?.data?.startsWith(QUIZ_PREFIX)) return answerQuiz(db, api, update.callback_query);
+  if (update?.callback_query?.data?.startsWith(QUIZ_PREFIX)) {
+    const q = update.callback_query, cfg = configForChat(db, q.message?.chat);
+    if (cfg?.enabled && q.message?.chat?.id && q.from?.id && !(await gameAllowed(db, api, cfg, Number(q.message.chat.id), q.from))) {
+      await api('answerCallbackQuery', { callback_query_id: q.id, text: GAME_SUB_TEXT, show_alert: true }).catch(() => undefined);
+      return true;
+    }
+    return answerQuiz(db, api, q);
+  }
   if (update?.callback_query?.data === RACE_START || update?.callback_query?.data?.startsWith(RACE_PREFIX)) {
     const q = update.callback_query, cfg = configForChat(db, q.message?.chat);
     if (!cfg || !cfg.enabled || !q.message?.chat?.id || !q.from?.id) { await api('answerCallbackQuery', { callback_query_id: q.id, text: 'O‘yin faqat guruhda o‘ynaladi.' }).catch(() => undefined); return true; }
     const chatId = Number(q.message.chat.id), userId = Number(q.from.id);
     if (q.data === RACE_START) {
       let answer: { text: string; show_alert?: boolean } = { text: 'O‘yin boshlandi! Tezroq javob bering.' };
-      try { await startRace(db, api, cfg.chatRef, chatId, await isGroupAdmin(api, chatId, userId)); }
+      const admin = await isGroupAdmin(api, chatId, userId);
+      if (!admin && !(await gameAllowed(db, api, cfg, chatId, q.from))) { await api('answerCallbackQuery', { callback_query_id: q.id, text: GAME_SUB_TEXT, show_alert: true }).catch(() => undefined); return true; }
+      try { await startRace(db, api, cfg.chatRef, chatId, admin); }
       catch (e) { answer = { text: (e as Error).message.slice(0, 190), show_alert: true }; }
       await api('answerCallbackQuery', { callback_query_id: q.id, ...answer }).catch(() => undefined);
       return true;
     }
-    const canScore = (tgId: number) => cfg.requireSubscription ? isChannelMember(api, cfg.channelRef, tgId, Date.now()) : Promise.resolve(true);
-    const r = await answerRace(db, api, q, canScore);
+    const r = await answerRace(db, api, q, () => gameAllowed(db, api, cfg, chatId, q.from));
     await api('answerCallbackQuery', { callback_query_id: q.id, text: r.text, show_alert: !!r.alert }).catch(() => undefined);
     return true;
   }
@@ -398,7 +415,7 @@ export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: 
     const ok = await isChannelMember(api, cfg.channelRef, q.from.id, Date.now(), true);
     if (!ok) { await api('answerCallbackQuery', { callback_query_id: q.id, text: `Avval ${cfg.channelRef} kanaliga obuna bo‘ling, keyin «Tekshirish»ni bosing.`, show_alert: true }); return true; }
     await liftMute(api, chatId, q.from.id);
-    await api('answerCallbackQuery', { callback_query_id: q.id, text: 'Obuna tasdiqlandi. Guruhda yozishingiz mumkin.' });
+    await api('answerCallbackQuery', { callback_query_id: q.id, text: 'Obuna tasdiqlandi. Endi guruhda yozishingiz va o‘yin o‘ynashingiz mumkin.' });
     if (cfg.rewardEnabled) await ephemeral(api, Number(chatId), Number(q.from.id), 'Obuna tasdiqlandi, endi guruhda yozishingiz mumkin. Do‘stlaringizni taklif qilib sovg‘a oling — pastdagi tugmani bosing.', groupMenuKeyboard());
     // Guruhdagi vaqtinchalik eslatma bo'lsa — darhol o'chiramiz (shaxsiy xabarlar Telegram'da o'zi yo'qoladi).
     if (q.message?.message_id && q.message?.from?.is_bot && !q.message?.receiver_user) {
