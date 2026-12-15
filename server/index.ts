@@ -69,7 +69,7 @@ import { assessmentUsage, hasLangAccess, refundAssessment, requirePaidAi, useAss
 import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, syncTelegramGroupCommands, tgApi, tgUpload, verifyInitData, verifyWidget, webhookSecret } from './telegram';
 import { checkMember, CHANNEL, handleBot, type BotDeps } from './botFlow';
 import { closeDuePolls, closePoll, createPoll, deletePoll, duplicatePoll, ensureTelegramPollTables, handlePollUpdate, listPolls, pollVoters, postPoll, updatePoll } from './telegramPolls';
-import { activeInviterStats, activeTelegramReferralTerms, announceWinnersTick, buildWinnersPost, publishWinners, postGroupMenu, createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
+import { activeInviterStats, activeTelegramReferralTerms, announceWinnersTick, buildWinnersPost, publishWinners, postGroupMenu, startGroupQuiz, createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
 import { publicPacks } from './packs';
 import { ensureTasteTable, tasteView, tasteVoiceLeft } from './taste';
 import { ensurePayNotifyTable, notifyPayment, type PayEvent } from './payNotify';
@@ -629,6 +629,14 @@ const httpServer = createServer(async (req, res) => {
       if (!bot) throw new ApiError(503, 'Telegram bot sozlanmagan');
       const r = await publishWinners(db, (m, b) => tgApi(bot.token, m, b), chatRef, `manual:${Date.now()}`);
       audit(db, me.id, 'telegram.group.winners', chatRef, r);
+      return send(res, 200, r);
+    }
+    // Guruhda quiz savolini boshlash (buyruqsiz, admin paneldagi tugma)
+    if (req.method === 'POST' && url.pathname === '/api/admin/telegram-groups/quiz') {
+      const me = requireRole(db, String(req.headers['x-token'] ?? ''), []);
+      if (!bot) throw new ApiError(503, 'Telegram bot sozlanmagan');
+      const r = await startGroupQuiz(db, (m, b) => tgApi(bot.token, m, b));
+      audit(db, me.id, 'telegram.group.quiz', r.id, { number: r.number });
       return send(res, 200, r);
     }
     // Guruhga «Do'stni taklif qilish» tugmali e'lon (buyruq yozmasdan ishlatish uchun), xohlansa tepaga qadaladi
