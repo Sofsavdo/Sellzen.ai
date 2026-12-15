@@ -3,6 +3,7 @@
 // Hammasi urug'dan (seed) deterministik: chaqiruv, duel va kunlik o'yinda hamma bir xil savollarni oladi, kalit faqat serverda.
 import { COURSES } from '../../src/content/course/index';
 import { vocab } from '../../src/content/vocab';
+import { gameVocab } from '../../src/content/gameVocab';
 import { Rng } from '../iq/iq-rng';
 import { norm, seedFrom, wordHash } from '../../src/lib/gameWords';
 
@@ -40,6 +41,8 @@ export function entries(lang: GameLang): Entry[] {
   const raw: Entry[] = [];
   if (lang === 'en') {
     for (const w of vocab) { const word = wordOf(lang, w.word); raw.push({ tx: tidy(w.word), uz: tidy(w.uz), level: w.level, single: !!word, word }); }
+    // O‘yin uchun qo‘shimcha so‘zlar: lug‘atdagilar ustun, takrorlari pastda chetlanadi.
+    for (const w of gameVocab) { const word = wordOf(lang, w.word); raw.push({ tx: tidy(w.word), uz: tidy(w.uz), level: w.level, single: !!word, word }); }
   } else {
     for (const m of COURSES[lang].modules) for (const l of m.lessons) for (const c of l.cards) {
       if (c.kind !== 'word' && c.kind !== 'phrase') continue;
@@ -71,6 +74,16 @@ export function poolFor(lang: GameLang, levels: readonly string[], filter: (e: E
 }
 
 
+/**
+ * Yaqinda ko'rilgan so'zlarni chetlash (egasi, 2026-12-15: «takror kelib zeriktirmasin»).
+ * Chetlangandan keyin ham yetarli so'z qolsa — faqat yangilari, aks holda to'liq havza (daraja buzilmasin).
+ */
+export function freshOf(pool: Entry[], skip: ReadonlySet<string> | undefined, need: number): Entry[] {
+  if (!skip?.size) return pool;
+  const fresh = pool.filter((e) => !skip.has(norm(e.tx)));
+  return fresh.length >= need ? fresh : pool;
+}
+
 // ---------------- Blits: 4 variantli savollar ----------------
 export interface ChoiceQuestion { id: string; text: string; ask: 'meaning' | 'word'; options: string[] }
 export interface ChoiceRound { questions: ChoiceQuestion[]; key: { id: string; correct: number }[]; review: Record<string, { tx: string; uz: string }> }
@@ -79,13 +92,15 @@ export interface ChoiceRound { questions: ChoiceQuestion[]; key: { id: string; c
 const shapeOf = (t: string): number => { const n = t.trim().split(/\s+/).length; return n <= 1 ? 1 : n <= 3 ? 2 : 3; };
 
 /** Savollar: yarmi «so'zning ma'nosi», yarmi «ma'noning so'zi»; noto'g'ri variantlar shu havzadan, matni farq qiladi. */
-export function buildChoice(seed: number, lang: GameLang, levels: readonly string[], n: number): ChoiceRound {
+export function buildChoice(seed: number, lang: GameLang, levels: readonly string[], n: number, skip?: ReadonlySet<string>): ChoiceRound {
   const rng = new Rng(seed);
   const pool = poolFor(lang, levels);
+  // Savollar yaqinda ko'rilmagan so'zlardan; noto'g'ri variantlar esa butun havzadan
+  const fresh = freshOf(pool, skip, Math.max(2 * n, 60));
   // Bir raundda bir xil ma'noli (yoki bir xil yozilgan) ikki so'z bo'lmasin: savol matni takrorlanmaydi
   const seenSides = new Set<string>();
   const picked: Entry[] = [];
-  for (const e of rng.shuffle(pool)) {
+  for (const e of rng.shuffle(fresh)) {
     if (picked.length === n) break;
     const a = `t:${norm(e.tx)}`, b = `u:${norm(e.uz)}`;
     if (seenSides.has(a) || seenSides.has(b)) continue;
@@ -126,13 +141,13 @@ const chars = (w: string): string[] => [...norm(w)];
 const wordChars = (e: Entry): string[] => [...(e.word ?? norm(e.tx))];
 
 /** Ma'no ko'rsatiladi, o'quvchi so'zni aralashtirilgan harflardan yig'adi (har birida 2 ta ortiqcha harf). */
-export function buildTiles(seed: number, lang: GameLang, levels: readonly string[], n: number): TileRound {
+export function buildTiles(seed: number, lang: GameLang, levels: readonly string[], n: number, skip?: ReadonlySet<string>): TileRound {
   const rng = new Rng(seed);
   const max = lang === 'ko' ? 5 : 9;
   const min = lang === 'ko' ? 2 : 3;
   const pool = poolFor(lang, levels, (e) => e.single && wordChars(e).length >= min && wordChars(e).length <= max, 40);
   const alphabet = [...new Set(pool.flatMap(wordChars))];
-  const picked = rng.shuffle(pool).slice(0, n);
+  const picked = rng.shuffle(freshOf(pool, skip, Math.max(2 * n, 40))).slice(0, n);
   const questions: TileQuestion[] = [];
   const key: TileRound['key'] = [];
   const review: TileRound['review'] = {};

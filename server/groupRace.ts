@@ -5,7 +5,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { randomBytes, randomInt } from 'node:crypto';
 import { ApiError } from './db';
-import { buildChoice } from './games/pools';
+import { buildChoice, norm } from './games/pools';
 
 type TgApi = (method: string, body: Record<string, unknown>) => Promise<any>;
 
@@ -32,11 +32,22 @@ export function ensureRaceTables(db: DatabaseSync): void {
     correct INTEGER NOT NULL, points INTEGER NOT NULL, answered_at INTEGER NOT NULL,
     PRIMARY KEY(race_id, idx, user_tg_id)
   );`);
+  const cols = (db.prepare('PRAGMA table_info(telegram_group_races)').all() as { name: string }[]).map((c) => c.name);
+  if (!cols.includes('skip')) db.exec('ALTER TABLE telegram_group_races ADD COLUMN skip TEXT');
 }
 
-interface RaceRow { id: string; chat_ref: string; chat_id: string | null; message_id: number | null; seed: number; words: number; idx: number; round_started_at: number; active: number; created_at: number; finished_at: number | null }
+/** Guruhdagi oxirgi shuncha o'yin so'zlari yangi o'yinda qaytmaydi. */
+export const RACE_FRESH = 10;
 
-const round = (r: RaceRow) => buildChoice(Number(r.seed), 'en', LEVELS, Number(r.words));
+interface RaceRow { id: string; chat_ref: string; chat_id: string | null; message_id: number | null; seed: number; words: number; idx: number; round_started_at: number; active: number; created_at: number; finished_at: number | null; skip?: string | null }
+
+const parseSkip = (v: unknown): string[] => { try { const a = JSON.parse(String(v ?? '[]')); return Array.isArray(a) ? a.filter((x): x is string => typeof x === 'string') : []; } catch { return []; } };
+const round = (r: RaceRow) => { const skip = parseSkip(r.skip); return buildChoice(Number(r.seed), 'en', LEVELS, Number(r.words), skip.length ? new Set(skip) : undefined); };
+/** Guruhning oxirgi RACE_FRESH o'yinida chiqqan so'zlar. */
+function recentRaceWords(db: DatabaseSync, chatRef: string): string[] {
+  const rows = db.prepare('SELECT * FROM telegram_group_races WHERE chat_ref=? ORDER BY created_at DESC LIMIT ?').all(chatRef, RACE_FRESH) as unknown as RaceRow[];
+  return [...new Set(rows.flatMap((r) => Object.values(round(r).review).map((x) => norm(x.tx))))];
+}
 const cleanName = (from: any): string => String(from?.username ? `@${from.username}` : from?.first_name || 'O‘quvchi').replace(/[\r\n\u0000-\u001f]/g, ' ').slice(0, 32);
 const medal = (i: number) => ['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`;
 
@@ -139,7 +150,8 @@ export async function startRace(db: DatabaseSync, api: TgApi, chatRef: string, t
   }
   const id = randomBytes(4).toString('hex');
   const seed = randomInt(1, 2 ** 31 - 1);
-  db.prepare('INSERT INTO telegram_group_races(id,chat_ref,seed,words,idx,round_started_at,active,created_at) VALUES(?,?,?,?,0,?,1,?)').run(id, chatRef, seed, RACE_WORDS, now, now);
+  const skip = recentRaceWords(db, chatRef);
+  db.prepare('INSERT INTO telegram_group_races(id,chat_ref,seed,words,idx,round_started_at,active,created_at,skip) VALUES(?,?,?,?,0,?,1,?,?)').run(id, chatRef, seed, RACE_WORDS, now, now, skip.length ? JSON.stringify(skip) : null);
   const row = load(db, id)!;
   try {
     const sent = await api('sendMessage', { chat_id: target, text: raceText(db, row), reply_markup: raceMarkup(row), disable_notification: true }) as { message_id?: number; chat?: { id?: number } };

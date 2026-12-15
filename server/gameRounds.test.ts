@@ -162,4 +162,28 @@ assert.throws(() => setPlayName(db, 'bad', gn.id, 'X', now), (e: ApiError) => e.
 setPlayName(db, 'iq', 'iqplay01', 'Sardor aka', now);
 assert.equal(getGameDuel(db, iqd.code).creator, 'Sardor aka');
 
+// Takrorsiz: o'yinchining oxirgi o'yinlarida chiqqan so'zlar yangi o'yinda qaytmaydi; chaqiruv aynan shu savollarni beradi
+{
+  const fdb = createDb(':memory:');
+  const t = Date.UTC(2026, 11, 15, 8);
+  const pa = joinPlayer(fdb, 'Zarina', t), pb = joinPlayer(fdb, 'Bek', t);
+  const wordsOf = (id: string): string[] => JSON.parse(String((fdb.prepare('SELECT words FROM game_plays WHERE id = ?').get(id) as { words: string }).words));
+  const plays = [0, 1, 2].map((i) => startRound(fdb, pa.token, { game: 'blitz', lang: 'en', level: 'A1' }, 'x', t + i * 120_000));
+  const [w0, w1, w2] = plays.map((x) => new Set(wordsOf(x.id)));
+  for (const w of w1!) assert.ok(!w0!.has(w), `qayta chiqdi: ${w}`);
+  for (const w of w2!) assert.ok(!w0!.has(w) && !w1!.has(w), `qayta chiqdi: ${w}`);
+  // baholash chetlangan so'zlar bilan qayta yasalgan savollarga mos
+  const row = fdb.prepare('SELECT seed, skip FROM game_plays WHERE id = ?').get(plays[2]!.id) as { seed: number; skip: string };
+  const key = buildChoice(row.seed, 'en', ['A1'], 40, new Set(JSON.parse(row.skip))).key;
+  const done = submitRound(fdb, pa.token, plays[2]!.id, { answers: key.slice(0, 20).map((k) => ({ q: k.id, choice: k.correct, ms: 1500 })) }, t + 240_000 + 40_000);
+  assert.equal(done.correct, 20, 'takrorsiz o‘yin to‘g‘ri baholanadi');
+  const ch = startRound(fdb, pb.token, { challenge: plays[2]!.id }, 'x', t + 300_000);
+  assert.deepEqual(ch.questions, plays[2]!.questions, 'do‘st xuddi shu savollarni oladi');
+  // tarjima (harflar) o'yini ham
+  const t1 = startRound(fdb, pa.token, { game: 'translate', lang: 'en', level: 'A1' }, 'x', t + 400_000);
+  const t2 = startRound(fdb, pa.token, { game: 'translate', lang: 'en', level: 'A1' }, 'x', t + 500_000);
+  const tw1 = new Set(wordsOf(t1.id));
+  for (const w of wordsOf(t2.id)) assert.ok(!tw1.has(w), `tarjimada qayta chiqdi: ${w}`);
+}
+
 console.log('gameRounds: ok');

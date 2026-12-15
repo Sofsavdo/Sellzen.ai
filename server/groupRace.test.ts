@@ -73,4 +73,19 @@ const api2 = async (method: string, body: Record<string, any>) => { calls.push({
 await handleTelegramGroupUpdate(db2, api2, { callback_query: { id: 'x', data: RACE_START, from: { id: 9 }, message: { message_id: 1, chat: { id: -1001, username: 'SellzenAi', type: 'supergroup' } } } });
 assert.equal(calls.some((c) => c.method === 'sendMessage' && /Tez tarjima/.test(String(c.body.text))), true, 'guruhdagi tugma o‘yinni boshlaydi');
 assert.match(String(calls.find((c) => c.method === 'answerCallbackQuery')!.body.text), /boshlandi/);
+// Guruhda oxirgi o'yinlar so'zlari yangi o'yinda qaytmaydi
+{
+  const db3 = createDb(':memory:');
+  ensureTelegramGroupTables(db3);
+  updateTelegramGroup(db3, { chatRef: '@SellzenAi', channelRef: '@Sellzen_AI', enabled: true, requireSubscription: false });
+  const seen = new Set<string>();
+  for (let i = 0; i < 5; i++) {
+    await startRace(db3, api, '@SellzenAi', -100, true, t0 + i * 3_600_000);
+    const row = activeRace(db3, '@SellzenAi')!;
+    const skip = row.skip ? new Set<string>(JSON.parse(row.skip)) : undefined;
+    const words = Object.values(buildChoice(Number(row.seed), 'en', ['A1', 'A2'], RACE_WORDS, skip).review).map((x) => x.tx.toLowerCase());
+    for (const w of words) { assert.ok(!seen.has(w), `guruhda qayta chiqdi: ${w}`); seen.add(w); }
+    db3.prepare('UPDATE telegram_group_races SET active=0, finished_at=? WHERE id=?').run(t0 + i * 3_600_000 + 1, row.id);
+  }
+}
 console.log('groupRace: OK');

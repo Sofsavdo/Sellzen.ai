@@ -6,7 +6,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { randomBytes, randomInt } from 'node:crypto';
 import { ApiError, byToken, playerIdOf } from './db';
 import { cleanGuestName } from './iqGame';
-import { buildChoice, buildLetters, buildTiles, isGameLang, isLevel, LANG_LEVELS, LETTERS_LANGS, dictFor, seedFrom, type ChoiceQuestion, type GameLang, type TileQuestion } from './games/pools';
+import { buildChoice, buildLetters, buildTiles, isGameLang, isLevel, LANG_LEVELS, LETTERS_LANGS, dictFor, norm, seedFrom, type ChoiceQuestion, type GameLang, type TileQuestion } from './games/pools';
 import { scoreChoice, scoreLetters, scoreTiles, type RoundOutcome } from './games/scoring';
 
 export const ROUND_GAMES = ['blitz', 'daily', 'translate', 'letters'] as const;
@@ -62,6 +62,10 @@ export function ensureGameTables(db: DatabaseSync): void {
     counted INTEGER NOT NULL DEFAULT 0,
     result TEXT
   )`);
+  const cols = (db.prepare('PRAGMA table_info(game_plays)').all() as { name: string }[]).map((c) => c.name);
+  // skip — shu o'yin yasalganda chetlangan so'zlar (qayta yasash bir xil chiqishi uchun), words — shu o'yinda chiqqan so'zlar
+  if (!cols.includes('skip')) db.exec('ALTER TABLE game_plays ADD COLUMN skip TEXT');
+  if (!cols.includes('words')) db.exec('ALTER TABLE game_plays ADD COLUMN words TEXT');
   db.exec('CREATE INDEX IF NOT EXISTS game_plays_player ON game_plays (player_id, started_at)');
   db.exec('CREATE INDEX IF NOT EXISTS game_plays_rating ON game_plays (game, lang, level, counted, finished_at)');
   db.exec('CREATE INDEX IF NOT EXISTS game_plays_challenge ON game_plays (challenge_of)');
@@ -74,19 +78,33 @@ export function ensureGameTables(db: DatabaseSync): void {
   )`);
 }
 
+/** Takrorsiz so'z tanlanadigan o'yinlar va qancha oldingi o'yin hisobga olinadi. */
+const FRESH_GAMES: readonly RoundGame[] = ['blitz', 'translate'];
+export const FRESH_PLAYS = 4;
+const FRESH_WINDOW_MS = 3 * 86_400_000;
+const parseWords = (v: unknown): string[] => { try { const a = JSON.parse(String(v ?? '[]')); return Array.isArray(a) ? a.filter((x): x is string => typeof x === 'string').slice(0, 400) : []; } catch { return []; } };
+/** O'yinchining shu o'yin, til va darajadagi oxirgi FRESH_PLAYS o'yinida (3 kun ichida) chiqqan so'zlar. */
+function recentWords(db: DatabaseSync, playerId: number, game: RoundGame, lang: GameLang, level: string, now: number): string[] {
+  const rows = db.prepare('SELECT words FROM game_plays WHERE player_id = ? AND game = ? AND lang = ? AND level = ? AND started_at > ? AND words IS NOT NULL ORDER BY started_at DESC LIMIT ?')
+    .all(playerId, game, lang, level, now - FRESH_WINDOW_MS, FRESH_PLAYS) as { words: string }[];
+  return [...new Set(rows.flatMap((r) => parseWords(r.words)))];
+}
+
 /** Har o'yin turi uchun ochiq holat (mijozga) va kalit (faqat serverda) — urug'dan qayta yasaladi. */
 interface Built {
   questions?: ChoiceQuestion[];
   tiles?: TileQuestion[];
   letters?: { letters: string[]; hashes: string[]; total: number; min: number };
   score: (submission: Record<string, unknown>, elapsedMs: number) => RoundOutcome & { review: Review[] };
+  /** Savol bo'lib chiqqan so'zlar (keyingi o'yinlarda takrorlanmasligi uchun). */
+  words?: string[];
 }
 export interface Review { tx: string; uz: string; found?: boolean }
 
 const levelsOf = (game: RoundGame, lang: GameLang, level: string): string[] =>
   game === 'daily' ? DAILY_LEVELS[lang] : game === 'letters' ? [...LANG_LEVELS[lang]] : [level];
 
-function build(game: RoundGame, seed: number, lang: GameLang, level: string, salt: string): Built {
+function build(game: RoundGame, seed: number, lang: GameLang, level: string, salt: string, skip?: ReadonlySet<string>): Built {
   const durationMs = SPEC[game].sec * 1000;
   if (game === 'letters') {
     const r = buildLetters(seed, lang, salt);
@@ -105,18 +123,20 @@ function build(game: RoundGame, seed: number, lang: GameLang, level: string, sal
     };
   }
   if (game === 'translate') {
-    const r = buildTiles(seed, lang, levelsOf(game, lang, level), SPEC[game].n);
+    const r = buildTiles(seed, lang, levelsOf(game, lang, level), SPEC[game].n, skip);
     return {
       tiles: r.questions,
+      words: Object.values(r.review).map((x) => norm(x.tx)),
       score: (sub, elapsedMs) => {
         const out = scoreTiles(r.key, sub.answers, { durationMs, elapsedMs });
         return { ...out, review: out.wrong.slice(0, 20).map((id) => r.review[id]!) };
       },
     };
   }
-  const r = buildChoice(seed, lang, levelsOf(game, lang, level), SPEC[game].n);
+  const r = buildChoice(seed, lang, levelsOf(game, lang, level), SPEC[game].n, skip);
   return {
     questions: r.questions,
+    words: Object.values(r.review).map((x) => norm(x.tx)),
     score: (sub, elapsedMs) => {
       const out = scoreChoice(r.key, sub.answers, { durationMs, elapsedMs });
       return { ...out, review: out.wrong.slice(0, 20).map((id) => r.review[id]!) };
@@ -131,7 +151,7 @@ export interface RoundStart {
   challenger: Challenger | null;
 }
 
-interface PlayRow { id: string; game: RoundGame; lang: GameLang; level: string; day: string | null; seed: number; player_id: number | null; challenge_of: string | null; started_at: number; finished_at: number | null; score: number | null; counted: number; nickname: string }
+interface PlayRow { id: string; game: RoundGame; lang: GameLang; level: string; day: string | null; seed: number; skip: string | null; player_id: number | null; challenge_of: string | null; started_at: number; finished_at: number | null; score: number | null; counted: number; nickname: string }
 const PLAY_SQL = `SELECT g.*, COALESCE(p.nickname, g.guest_name, '') AS nickname FROM game_plays g LEFT JOIN players p ON p.id = g.player_id WHERE g.id = ?`;
 const playRow = (db: DatabaseSync, id: unknown): PlayRow | undefined => db.prepare(PLAY_SQL).get(String(id ?? '').slice(0, 40)) as PlayRow | undefined;
 
@@ -145,10 +165,12 @@ export function startRound(db: DatabaseSync, token: string, body: Record<string,
   let day: string | null = null;
   let challengeOf: string | null = null;
   let challenger: Challenger | null = null;
+  let skip: string[] = [];
   const c = typeof body.challenge === 'string' && body.challenge ? playRow(db, body.challenge) : undefined;
   // O'z chaqiruvini o'zi qayta yechsa — oddiy yangi o'yin (bir xil savollarni yodlab ballni ko'tarib bo'lmasin)
   if (c && c.counted === 1 && (!p || c.player_id !== p.id)) {
     ({ game, lang, level, seed, day } = c);
+    skip = parseWords(c.skip); // do'st aynan shu savollarni oladi
     challengeOf = c.id;
     challenger = { nickname: c.nickname, score: c.score ?? 0 };
   }
@@ -160,10 +182,12 @@ export function startRound(db: DatabaseSync, token: string, body: Record<string,
   if (game === 'daily' || game === 'letters') level = 'all';
   else if (!isLevel(lang, level)) throw new ApiError(400, 'Darajani tanlang');
   if (game === 'daily' && !challengeOf) { day = dayOf(now); seed = seedFrom(`daily:${day}:${lang}`); }
+  // O'z o'yinida yaqinda ko'rgan so'zlari qayta chiqmasin (kunlik va chaqiruvda hamma uchun bir xil savollar qoladi)
+  if (p && !challengeOf && FRESH_GAMES.includes(game)) skip = recentWords(db, p.id, game, lang, String(level), now);
   const id = randomBytes(9).toString('base64url');
-  const b = build(game, seed, lang, String(level), id);
-  db.prepare('INSERT INTO game_plays (id, game, lang, level, day, seed, player_id, guest_name, challenge_of, started_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(id, game, lang, String(level), day, seed, p?.id ?? null, p ? null : cleanGuestName(body.name), challengeOf, now);
+  const b = build(game, seed, lang, String(level), id, skip.length ? new Set(skip) : undefined);
+  db.prepare('INSERT INTO game_plays (id, game, lang, level, day, seed, player_id, guest_name, challenge_of, started_at, skip, words) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, game, lang, String(level), day, seed, p?.id ?? null, p ? null : cleanGuestName(body.name), challengeOf, now, skip.length ? JSON.stringify(skip) : null, b.words ? JSON.stringify(b.words) : null);
   return { id, game, lang, level: String(level), day, durationSec: SPEC[game].sec, questions: b.questions, tiles: b.tiles, letters: b.letters, challenger };
 }
 
@@ -188,7 +212,8 @@ export function submitRound(db: DatabaseSync, token: string, id: string, body: R
   if (!row || (row.player_id != null && row.player_id !== p?.id)) throw new ApiError(404, 'O‘yin topilmadi');
   if (row.finished_at !== null) throw new ApiError(409, 'Bu o‘yin allaqachon yakunlangan');
   if (now - row.started_at > PLAY_TTL_MS) throw new ApiError(410, 'O‘yin muddati tugagan. Yangisini boshlang.');
-  const out = build(row.game, row.seed, row.lang, row.level, row.id).score(body, now - row.started_at);
+  const rowSkip = parseWords(row.skip);
+  const out = build(row.game, row.seed, row.lang, row.level, row.id, rowSkip.length ? new Set(rowSkip) : undefined).score(body, now - row.started_at);
   const flags = [...out.flags];
   // Mijoz vaqt tugashi bilan o'zi yuboradi; juda kech yuborilgan natija (masalan, javoblarni qidirib o'tirgan) hisoblanmaydi
   if (now - row.started_at > (SPEC[row.game].sec + LATE_GRACE_SEC) * 1000) flags.push('late');
