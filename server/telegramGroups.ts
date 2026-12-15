@@ -6,6 +6,7 @@ import { tracksOf } from './pricing';
 import { TZ_OFFSET_MS, tzDay } from './day';
 import { addPack } from './packs';
 import { grantPlanDiscount } from './promo';
+import { RACE_PREFIX, RACE_START, answerRace, ensureRaceTables, startRace } from './groupRace';
 
 const DAY = 86_400_000;
 function normalizeChat(v: unknown): string {
@@ -48,6 +49,7 @@ export interface TelegramGroupConfig {
 }
 
 export function ensureTelegramGroupTables(db: DatabaseSync): void {
+  ensureRaceTables(db);
   db.exec(`CREATE TABLE IF NOT EXISTS telegram_groups (
     chat_ref TEXT PRIMARY KEY, channel_ref TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1,
     delete_service INTEGER NOT NULL DEFAULT 1, require_subscription INTEGER NOT NULL DEFAULT 1,
@@ -290,7 +292,7 @@ const CHECK_PREFIX = 'gsub:';
 const INVITE_PREFIX = 'ginv:';
 const STATS_PREFIX = 'gst:';
 export function groupMenuKeyboard() {
-  return { inline_keyboard: [[{ text: '🎁 Do‘stni taklif qilish', callback_data: INVITE_PREFIX }], [{ text: '📊 Mening natijam', callback_data: STATS_PREFIX }]] };
+  return { inline_keyboard: [[{ text: '🎁 Do‘stni taklif qilish', callback_data: INVITE_PREFIX }], [{ text: '📊 Mening natijam', callback_data: STATS_PREFIX }], [{ text: '🎯 Tez tarjima o‘yini', callback_data: RACE_START }]] };
 }
 const QUIZ_PREFIX = 'qz:';
 const MEMBER_PERMISSIONS = { can_send_messages: true, can_send_audios: true, can_send_documents: true, can_send_photos: true, can_send_videos: true, can_send_video_notes: true, can_send_voice_notes: true, can_send_polls: true, can_send_other_messages: true, can_add_web_page_previews: true };
@@ -373,6 +375,22 @@ export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: 
     return true;
   }
   if (update?.callback_query?.data?.startsWith(QUIZ_PREFIX)) return answerQuiz(db, api, update.callback_query);
+  if (update?.callback_query?.data === RACE_START || update?.callback_query?.data?.startsWith(RACE_PREFIX)) {
+    const q = update.callback_query, cfg = configForChat(db, q.message?.chat);
+    if (!cfg || !cfg.enabled || !q.message?.chat?.id || !q.from?.id) { await api('answerCallbackQuery', { callback_query_id: q.id, text: 'O‘yin faqat guruhda o‘ynaladi.' }).catch(() => undefined); return true; }
+    const chatId = Number(q.message.chat.id), userId = Number(q.from.id);
+    if (q.data === RACE_START) {
+      let answer: { text: string; show_alert?: boolean } = { text: 'O‘yin boshlandi! Tezroq javob bering.' };
+      try { await startRace(db, api, cfg.chatRef, chatId, await isGroupAdmin(api, chatId, userId)); }
+      catch (e) { answer = { text: (e as Error).message.slice(0, 190), show_alert: true }; }
+      await api('answerCallbackQuery', { callback_query_id: q.id, ...answer }).catch(() => undefined);
+      return true;
+    }
+    const canScore = (tgId: number) => cfg.requireSubscription ? isChannelMember(api, cfg.channelRef, tgId, Date.now()) : Promise.resolve(true);
+    const r = await answerRace(db, api, q, canScore);
+    await api('answerCallbackQuery', { callback_query_id: q.id, text: r.text, show_alert: !!r.alert }).catch(() => undefined);
+    return true;
+  }
   if (update?.callback_query?.data?.startsWith(CHECK_PREFIX)) {
     const q = update.callback_query, chatId = q.message?.chat?.id;
     const cfg = configForChat(db, q.message?.chat);
@@ -544,6 +562,7 @@ export function groupMenuText(cfg: TelegramGroupConfig): string {
     lines.push('', ...cfg.tiers.map((t) => `• ${t.members} ta do‘st — ${tierRewardText(t)}`), '', `Do‘stingiz guruhda ${cfg.holdDays} kun qolib, ${cfg.channelRef} kanaliga obuna bo‘lib, Sellzen’da dars bajarsa — sanaladi.`);
   }
   lines.push('', 'Pastdagi tugmani bosing: shaxsiy havolangiz va natijangiz faqat sizga ko‘rinadi. Guruhga o‘zingiz qo‘shgan do‘stlar ham sanaladi.');
+  lines.push('', '🎯 «Tez tarjima o‘yini» tugmasi — guruhda so‘z tarjimasi bo‘yicha tezlik bellashuvi.');
   return lines.join('\n');
 }
 export async function postGroupMenu(db: DatabaseSync, api: TgApi, chatRef: string, pin: boolean): Promise<{ messageId: number; pinned: boolean }> {
@@ -713,4 +732,11 @@ export function topInviters(db: DatabaseSync, chatRef: string, limit = 50): { tg
     FROM telegram_group_members m LEFT JOIN players p ON p.tg_id=m.inviter_tg_id
     WHERE m.chat_ref=? AND m.inviter_tg_id IS NOT NULL GROUP BY m.inviter_tg_id
     ORDER BY qualified DESC, joined DESC LIMIT ?`).all(chatRef, limit) as any[]).map((r) => ({ tgId: Number(r.tgId), name: String(r.name), joined: Number(r.joined), qualified: Number(r.qualified), rewardedAt: r.rewardedAt === null ? null : Number(r.rewardedAt) }));
+}
+
+/** Admin paneldan «Tez tarjima» o'yinini boshlash (adminga vaqt cheklovi yo'q, lekin bir vaqtda bitta o'yin). */
+export async function startGroupRace(db: DatabaseSync, api: TgApi, now = Date.now()): Promise<{ id: string; words: number }> {
+  const cfg = firstGroup(db);
+  if (!cfg || !cfg.enabled) throw new ApiError(404, 'Guruh sozlanmagan');
+  return startRace(db, api, cfg.chatRef, groupChatId(db, cfg.chatRef), true, now);
 }

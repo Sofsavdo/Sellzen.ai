@@ -104,6 +104,15 @@ export function AdminTelegramGroups() {
     } catch (e) { setMessage({ ok: false, text: (e as Error).message }); }
     finally { setBusy(false); }
   };
+  const startRaceGame = async () => {
+    if (!window.confirm(L('Guruhga «Tez tarjima» o‘yini yuboriladi (8 ta so‘z, har biriga 20 soniya). Davom etasizmi?'))) return;
+    setBusy(true); setMessage(null);
+    try {
+      await call<{ id: string; words: number }>({ method: 'POST' }, '/api/admin/telegram-groups/race');
+      setMessage({ ok: true, text: L('«Tez tarjima» o‘yini guruhda boshlandi.') });
+    } catch (e) { setMessage({ ok: false, text: (e as Error).message }); }
+    finally { setBusy(false); }
+  };
   const setQ = (i: number, patch: Partial<QuizQ>) => setQuiz(quiz.map((q, j) => j === i ? { ...q, ...patch } : q));
   const postMenu = async () => {
     if (!window.confirm(L('Guruhga «Do‘stni taklif qilish» tugmali xabar yuboriladi. Davom etasizmi?'))) return;
@@ -209,6 +218,11 @@ export function AdminTelegramGroups() {
         <thead><tr><th>#</th><th>{L('Ism')}</th><th>{L('Qo‘shilgan')}</th><th>{L('Shartni bajargan')}</th><th>{L('Olgan pog‘ona')}</th></tr></thead>
         <tbody>{group.topInviters.map((r, i) => <tr key={r.tgId}><td>{i + 1}</td><td>{r.name || `TG ${r.tgId}`}</td><td>{r.joined}</td><td><b>{r.qualified}</b></td><td>{r.rewardedAt ? L('{0} ta do‘st', [r.rewardedAt]) : '—'}</td></tr>)}</tbody>
       </table></div> : <p className="muted">{L('Hali taklif qilingan a’zo yo‘q.')}</p>}
+    </section>
+    <section className="card">
+      <h3 style={{ marginTop: 0 }}>{L('Tez tarjima o‘yini')}</h3>
+      <p className="muted">{L('Bot guruhga inglizcha so‘z yuboradi, a’zolar tarjimani 4 ta tugmadan tanlaydi. Birinchi 3 ta to‘g‘ri javob 3, 2 va 1 ball oladi, 3 kishi topsa yoki 20 soniya o‘tsa keyingi so‘z chiqadi. Hammasi bitta xabarda yangilanadi, oxirida o‘yin va hafta reytingi ko‘rinadi. A’zolar ham guruhdagi «Tez tarjima o‘yini» tugmasi bilan boshlay oladi (oldingi o‘yindan 10 daqiqa o‘tgach).')}</p>
+      <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn sm" disabled={busy} onClick={() => void startRaceGame()}>{L('O‘yinni boshlash')}</button></div>
     </section>
     <section className="card">
       <h3 style={{ marginTop: 0 }}>{L('Guruhda quiz')}</h3>
