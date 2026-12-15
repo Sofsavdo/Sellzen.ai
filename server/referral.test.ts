@@ -18,7 +18,7 @@ assert.equal(attachReferral(db, guest.id, code), true);
 assert.equal(attachReferral(db, guest.id, code), false);
 assert.equal(attachReferral(db, host.id, code), false);
 assert.equal(attachReferral(db, guest.id, 'BAD!!'), false);
-assert.deepEqual({ ...refStats(db, host.id), code: 'x' }, { code: 'x', invited: 1, activated: 0, xpEach: refXp(), planDays: refPlanDays(), qualified: 0, inviteTarget: 3, inviteDays: 30 });
+assert.deepEqual({ ...refStats(db, host.id), code: 'x' }, { code: 'x', invited: 1, activated: 0, xpEach: refXp(), planDays: refPlanDays(), qualified: 0, inviteTarget: 0, inviteDays: 0 }); // eski 3-do'st aksiyasi o'chirilgan (Telegram guruh aksiyasi bilan almashtirilgan)
 
 // O'yin o'ynash mukofot bermaydi; birinchi dars — ikkalasiga XP, faqat bir marta
 const xp = (id: number) => (db.prepare('SELECT COALESCE(SUM(accepted),0) AS s FROM xp_events WHERE player_id = ?').get(id) as { s: number }).s;
@@ -54,17 +54,11 @@ assert.equal(planOf(db, guest.id, T), null, 'o‘chiq holatda obuna berilmagan')
     assert.equal(maybeRewardReferral(db, u.id, at, env), false, 'takroriy chaqiruv — mukofot yo‘q');
     return u;
   };
+  // Eski REF_PLAN_DAYS bonusi o'chirilgan (76aae44e): sozlama yoqilgan bo'lsa ham saytdagi taklif obuna bermaydi, faqat XP
   const a = invite(6001, T);
-  assert.equal(planOf(db, a.id, T), 'all', 'taklif qilingan: All Access');
-  assert.equal(until(a.id), T + 7 * 86_400_000);
-  assert.equal(until(boss.id), T + 7 * 86_400_000, 'taklif qilgan: +7 kun');
-  invite(6002, T + 1000);
-  assert.equal(until(boss.id), T + 14 * 86_400_000, 'ikkinchi taklif: yana +7 (kunlar qo‘shiladi)');
-  const c = invite(6003, T + 2000);
-  assert.equal(until(boss.id), T + 14 * 86_400_000, 'cheklov (2/30 kun): uchinchisiga taklif qilganga kun yo‘q');
-  assert.equal(planOf(db, c.id, T), 'all', '…lekin taklif qilingan baribir oladi');
-  invite(6004, T + 31 * 86_400_000);
-  assert.ok(until(boss.id) > T + 31 * 86_400_000, '30 kundan keyin cheklov yangilanadi');
+  assert.equal(planOf(db, a.id, T), null, 'taklif qilingan: obuna yo‘q');
+  assert.equal(until(a.id), 0);
+  assert.equal(until(boss.id), 0, 'taklif qilgan: obuna kuni yo‘q');
 }
 
 // Mehmon mock → ro'yxat: mazmunli mock ham "haqiqiy mashg'ulot" (kamida yarmiga javob + kamida bittasi to'g'ri); bo'sh/tasodifiy topshirish emas

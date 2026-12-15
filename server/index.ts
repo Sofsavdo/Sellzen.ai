@@ -276,6 +276,14 @@ function rlimited(ip: string): boolean {
   return ++h.n > 60;
 }
 
+// Mijoz xatolari jurnali uchun alohida chegara: bir manbadan soatiga 20 ta (sindirilgan sahifa jurnalni to'ldirib yubormasin)
+const cehits = new Map<string, { n: number; reset: number }>();
+function clientErrLimited(ip: string): boolean {
+  const now = Date.now(); const h = cehits.get(ip);
+  if (!h || h.reset < now) { if (cehits.size > 20_000) cehits.clear(); cehits.set(ip, { n: 1, reset: now + 3_600_000 }); return false; }
+  return ++h.n > 20;
+}
+
 let langsCache: { at: number; langs: string[] } | null = null; // tayyor tillar ro'yxati (5 daqiqa kesh)
 /** So'rov tili: ilova sarlavhasi (x-lang), bo'lmasa brauzer tili. */
 const reqLang = (req: IncomingMessage): string => String(req.headers['x-lang'] ?? String(req.headers['accept-language'] ?? '').split(/[,;-]/)[0] ?? '').toLowerCase();
@@ -351,6 +359,15 @@ const httpServer = createServer(async (req, res) => {
       const b = await readJson(req, 256);
       recordEvent(db, b.name, ip, b.vid); // anonim identifikator xeshlanadi; IP faqat xotirada (suiiste'mol chegarasi)
       if (b.cid !== undefined) recordClickEvent(db, b.cid, b.name); // creator linkidan kelgan click bilan bog'liq hodisa (ro'yxatdagi nomlargina, bir click — bir marta)
+      res.writeHead(204); return void res.end();
+    }
+    // Mijozdagi sahifa xatosi (src/components/PageBoundary): jurnalga bir qator, bazaga yozilmaydi. IP bo'yicha soatiga 20 ta.
+    if (req.method === 'POST' && url.pathname === '/api/client-error') {
+      const b = await readJson(req, 2048);
+      if (!clientErrLimited(ip)) {
+        const clean = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').slice(0, n);
+        console.warn(`[client-error] ${clean(b.route, 120)} :: ${clean(b.msg, 300)} :: ${clean(b.stack, 600)}`);
+      }
       res.writeHead(204); return void res.end();
     }
     // «Hozir onlayn»: har ~40 soniyada mijoz yo'lini yuboradi (token ixtiyoriy: mehmon ham sanaladi). Bazaga yozilmaydi.

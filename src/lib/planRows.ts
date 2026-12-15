@@ -20,7 +20,7 @@ function values(t: Tier): Record<string, { v: string; weak?: boolean }> {
   const dailyOne = { v: per, weak: true };
   if (t === 'free') return {
     en: dailyOne, lang: { v: L('boshlanish bepul'), weak: true }, exam: { v: L('mock testlar + {0}', [per]), weak: true },
-    ai: freeAi, voice: f.liveMinutesPerWeek > 0 ? { v: L('haftasiga {0} daqiqa', [f.liveMinutesPerWeek]), weak: true } : none,
+    ai: freeAi, voice: f.liveMinutesPerWeek > 0 ? { v: L('haftasiga {0} daqiqa', [f.liveMinutesPerWeek]), weak: true } : { v: L('daqiqa paketi bilan'), weak: true }, // bepul o'quvchi ham 5/15 daqiqalik paket oladi (#367)
   };
   if (t === 'general') return { en: { v: L('cheksiz') }, lang: { v: L('hammasi ochiq') }, exam: { v: L('mock testlar + {0}', [per]), weak: true }, ai: ai('general'), voice: voice('general') };
   return { en: { v: L('cheksiz') }, lang: { v: L('hammasi ochiq') }, exam: { v: L('to‘liq tayyorgarlik') }, ai: ai(t), voice: voice(t) };
