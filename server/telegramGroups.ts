@@ -84,6 +84,7 @@ export function ensureTelegramGroupTables(db: DatabaseSync): void {
   if (!gcols.includes('winners_enabled')) db.exec('ALTER TABLE telegram_groups ADD COLUMN winners_enabled INTEGER NOT NULL DEFAULT 0');
   if (!gcols.includes('winners_weekday')) db.exec('ALTER TABLE telegram_groups ADD COLUMN winners_weekday INTEGER NOT NULL DEFAULT 0');
   if (!gcols.includes('winners_hour')) db.exec('ALTER TABLE telegram_groups ADD COLUMN winners_hour INTEGER NOT NULL DEFAULT 19');
+  if (!gcols.includes('menu_message_id')) db.exec('ALTER TABLE telegram_groups ADD COLUMN menu_message_id INTEGER');
   db.exec('CREATE TABLE IF NOT EXISTS telegram_group_announcements (chat_ref TEXT NOT NULL, period_key TEXT NOT NULL, message_id INTEGER, winners INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, PRIMARY KEY(chat_ref, period_key))');
   const rcols = (db.prepare('PRAGMA table_info(telegram_group_rewards)').all() as { name: string }[]).map((c) => c.name);
   if (!rcols.includes('voice_min')) db.exec('ALTER TABLE telegram_group_rewards ADD COLUMN voice_min INTEGER NOT NULL DEFAULT 0');
@@ -285,6 +286,12 @@ function hasLink(text: string, message?: any): boolean {
 }
 
 const CHECK_PREFIX = 'gsub:';
+/** Guruh tugmalari: buyruq yozish shart emas — bosgan odamga natija/havola faqat o'ziga ko'rinadi. */
+const INVITE_PREFIX = 'ginv:';
+const STATS_PREFIX = 'gst:';
+export function groupMenuKeyboard() {
+  return { inline_keyboard: [[{ text: '🎁 Do‘stni taklif qilish', callback_data: INVITE_PREFIX }], [{ text: '📊 Mening natijam', callback_data: STATS_PREFIX }]] };
+}
 const QUIZ_PREFIX = 'qz:';
 const MEMBER_PERMISSIONS = { can_send_messages: true, can_send_audios: true, can_send_documents: true, can_send_photos: true, can_send_videos: true, can_send_video_notes: true, can_send_voice_notes: true, can_send_polls: true, can_send_other_messages: true, can_add_web_page_previews: true };
 
@@ -363,6 +370,7 @@ export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: 
     if (!ok) { await api('answerCallbackQuery', { callback_query_id: q.id, text: `Avval ${cfg.channelRef} kanaliga obuna bo‘ling, keyin «Tekshirish»ni bosing.`, show_alert: true }); return true; }
     await liftMute(api, chatId, q.from.id);
     await api('answerCallbackQuery', { callback_query_id: q.id, text: 'Obuna tasdiqlandi. Guruhda yozishingiz mumkin.' });
+    if (cfg.rewardEnabled) await ephemeral(api, Number(chatId), Number(q.from.id), 'Obuna tasdiqlandi, endi guruhda yozishingiz mumkin. Do‘stlaringizni taklif qilib sovg‘a oling — pastdagi tugmani bosing.', groupMenuKeyboard());
     // Guruhdagi vaqtinchalik eslatma bo'lsa — darhol o'chiramiz (shaxsiy xabarlar Telegram'da o'zi yo'qoladi).
     if (q.message?.message_id && q.message?.from?.is_bot && !q.message?.receiver_user) {
       db.prepare('DELETE FROM telegram_group_temp_messages WHERE chat_id=? AND message_id=?').run(String(chatId), q.message.message_id);
@@ -370,6 +378,8 @@ export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: 
     }
     return true;
   }
+  const cbData = String(update?.callback_query?.data ?? '');
+  if (cbData.startsWith(INVITE_PREFIX) || cbData.startsWith(STATS_PREFIX)) return answerMenuButton(db, api, update.callback_query, botUsername);
   const u = update as { message?: any; edited_message?: any; chat_member?: any; my_chat_member?: any };
   const memberUpdate = u.chat_member;
   if (memberUpdate) {
@@ -384,7 +394,9 @@ export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: 
           const owner = invite ? db.prepare('SELECT inviter_tg_id FROM telegram_group_invite_links WHERE chat_ref=? AND invite_link=?').get(cfg.chatRef, invite) as { inviter_tg_id: number } | undefined : undefined;
           const siteReferrer = db.prepare(`SELECT host.tg_id AS inviter_tg_id FROM players invited JOIN players host ON host.id=invited.referred_by
             WHERE invited.tg_id=? AND host.tg_id IS NOT NULL`).get(userId) as { inviter_tg_id: number } | undefined;
-          const inviterTgId = owner?.inviter_tg_id ?? siteReferrer?.inviter_tg_id ?? null;
+          // Guruhga to'g'ridan-to'g'ri qo'shgan odam ham sanaladi (kirgan o'zi bo'lmasa va bot bo'lmasa)
+          const adder = memberUpdate.from && !memberUpdate.from.is_bot && Number(memberUpdate.from.id) !== userId ? Number(memberUpdate.from.id) : null;
+          const inviterTgId = owner?.inviter_tg_id ?? adder ?? siteReferrer?.inviter_tg_id ?? null;
           db.prepare(`INSERT INTO telegram_group_members(chat_ref,user_tg_id,joined_at,left_at,inviter_tg_id,invite_link,qualified_at)
             VALUES(?,?,?,NULL,?,?,NULL) ON CONFLICT(chat_ref,user_tg_id) DO UPDATE SET joined_at=excluded.joined_at,left_at=NULL,
             inviter_tg_id=COALESCE(telegram_group_members.inviter_tg_id,excluded.inviter_tg_id),
@@ -395,8 +407,9 @@ export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: 
           if (cfg.requireSubscription) {
             const joined = await isChannelMember(api, cfg.channelRef, userId, now);
             if (!joined) await ephemeral(api, memberUpdate.chat.id, userId, `Xush kelibsiz! Guruhda yozish uchun ${cfg.channelRef} kanaliga obuna bo‘ling, keyin «Tekshirish» tugmasini bosing.`, subscribeKeyboard(cfg, memberUpdate.chat.id));
-          } else if (botUsername) {
-            await ephemeral(api, memberUpdate.chat.id, userId, 'Xush kelibsiz! Sellzenbot’da darslarni boshlang. Do‘stlaringizni taklif qilib mukofot ham olishingiz mumkin.', { inline_keyboard: [[{ text: 'Sellzenbotni ochish', url: `https://t.me/${botUsername}?start=groupverify` }]] });
+            else await ephemeral(api, memberUpdate.chat.id, userId, welcomeText(cfg), welcomeKeyboard(cfg, botUsername));
+          } else {
+            await ephemeral(api, memberUpdate.chat.id, userId, welcomeText(cfg), welcomeKeyboard(cfg, botUsername));
           }
         } else if (was && !active) {
           db.prepare('UPDATE telegram_group_members SET left_at=? WHERE chat_ref=? AND user_tg_id=?').run(now, cfg.chatRef, userId);
@@ -451,27 +464,90 @@ export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: 
 
 const INVITE_CMD = /^\/(?:taklif|mening|referal|dostlar)(?:@\w+)?(?:\s|$)/i;
 /** /taklif guruhda: shaxsiy havola, o'z natijasi va keyingi sovg'a — faqat o'ziga ko'rinadi. */
-async function sendInviteCard(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>, cfg: TelegramGroupConfig, chatId: number | string, from: { id: number; first_name?: string; username?: string }, botUsername?: string | null): Promise<void> {
+async function sendInviteCard(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>, cfg: TelegramGroupConfig, chatId: number | string, from: { id: number; first_name?: string; username?: string }, botUsername?: string | null): Promise<'ephemeral' | 'temp' | 'skipped' | 'failed'> {
   const tgId = Number(from.id);
   const botBtn = botUsername ? { inline_keyboard: [[{ text: 'Botda ochish', url: `https://t.me/${botUsername}?start=taklif` }]] } : undefined;
   let link = '';
   try { link = await createGroupInvite(db, api, tgId); } catch (e) { console.warn('[telegram-group] taklif havolasi yaratilmadi:', (e as Error).message); }
-  if (!link) { await notifyMember(db, api, chatId, from, 'taklif havolasini hozir yaratib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.', undefined, Date.now(), { kind: 'invite' }); return; }
+  if (!link) { await notifyMember(db, api, chatId, from, 'taklif havolasini hozir yaratib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.', undefined, Date.now(), { kind: 'invite' }); return 'failed'; }
   const s = inviterStats(db, cfg.chatRef, tgId);
   const isPlayer = !!db.prepare('SELECT 1 FROM players WHERE tg_id=?').get(tgId);
   const next = cfg.rewardEnabled ? cfg.tiers.find((t) => t.members > s.qualified) : undefined;
   const lines = [`shaxsiy taklif havolangiz:\n${link}`, `Qo‘shilgan do‘stlar: ${s.joined} ta, shartni bajarganlar: ${s.qualified} ta.`];
   if (next) lines.push(`Keyingi sovg‘a ${next.members} ta do‘stda: ${tierRewardText(next)}.`);
-  if (cfg.rewardEnabled) lines.push(`Do‘st guruhda ${cfg.holdDays} kun qolib, kanalga obuna bo‘lib, Sellzen’da dars bajarsa — sanaladi.`);
+  if (cfg.rewardEnabled) lines.push(`Do‘st guruhda ${cfg.holdDays} kun qolib, kanalga obuna bo‘lib, Sellzen’da dars bajarsa — sanaladi. Guruhga o‘zingiz qo‘shgan do‘stlar ham sanaladi.`);
   if (!isPlayer && cfg.rewardEnabled) lines.push('Sovg‘ani olish uchun Sellzen botida ro‘yxatdan o‘ting.');
   const shareText = 'Sellzen guruhiga qo‘shil — ingliz tilini birga o‘rganamiz!';
   const keyboard = { inline_keyboard: [[{ text: '📨 Do‘stlarga yuborish', url: `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(shareText)}` }]] };
-  await notifyMember(db, api, chatId, from, lines.join('\n'), keyboard, Date.now(), { kind: 'invite', fallbackText: botUsername ? 'taklif havolangiz va natijangizni botda ko‘ring.' : 'taklif havolangizni olish uchun botga /taklif yozing.', fallbackKeyboard: botBtn });
+  return notifyMember(db, api, chatId, from, lines.join('\n'), keyboard, Date.now(), { kind: 'invite', fallbackText: botUsername ? 'taklif havolangiz va natijangizni botda ko‘ring.' : 'taklif havolangizni Sellzen botidan oling.', fallbackKeyboard: botBtn });
 }
 
 function subscribeKeyboard(cfg: TelegramGroupConfig, chatId: number | string) {
   const channelUrl = /^@/.test(cfg.channelRef) ? `https://t.me/${cfg.channelRef.slice(1)}` : null;
   return { inline_keyboard: [...(channelUrl ? [[{ text: 'Kanalga obuna bo‘lish', url: channelUrl }]] : []), [{ text: '✅ Tekshirish', callback_data: `${CHECK_PREFIX}${chatId}` }]] };
+}
+
+function welcomeText(cfg: TelegramGroupConfig): string {
+  return cfg.rewardEnabled ? 'Xush kelibsiz! Do‘stlaringizni taklif qilib sovg‘a oling: pastdagi tugmani bosing, havolangiz va natijangiz faqat sizga ko‘rinadi.' : 'Xush kelibsiz! Sellzen’da ingliz tilini birga o‘rganamiz.';
+}
+function welcomeKeyboard(cfg: TelegramGroupConfig, botUsername?: string | null) {
+  const rows: unknown[][] = cfg.rewardEnabled ? groupMenuKeyboard().inline_keyboard : [];
+  if (botUsername) rows.push([{ text: '📚 Darslarni boshlash', url: `https://t.me/${botUsername}?start=groupverify` }]);
+  return rows.length ? { inline_keyboard: rows } : undefined;
+}
+function firstGroup(db: DatabaseSync): TelegramGroupConfig | null {
+  const r = db.prepare('SELECT * FROM telegram_groups WHERE enabled=1 ORDER BY chat_ref LIMIT 1').get() as any;
+  return r ? rowConfig(r) : null;
+}
+/** «📊 Mening natijam» qisqa oyna (faqat bosgan odamga): Telegram 200 belgidan uzun oynani ko'rsatmaydi. */
+function statsAlert(cfg: TelegramGroupConfig, tgId: number, db: DatabaseSync): string {
+  const s = inviterStats(db, cfg.chatRef, tgId);
+  const next = cfg.rewardEnabled ? cfg.tiers.find((t) => t.members > s.qualified) : undefined;
+  const lines = [`Siz qo‘shgan do‘stlar: ${s.joined} ta`, `Shartni bajarganlar: ${s.qualified} ta`];
+  if (next) lines.push(`Keyingi sovg‘agacha yana ${next.members - s.qualified} ta (${next.members} ta do‘stda: ${tierRewardText(next)})`);
+  else if (cfg.rewardEnabled && cfg.tiers.length) lines.push('Barcha sovg‘alarni oldingiz!');
+  const text = lines.join('\n');
+  return text.length > 200 ? `${text.slice(0, 197)}…` : text;
+}
+async function answerMenuButton(db: DatabaseSync, api: TgApi, q: any, botUsername?: string | null): Promise<boolean> {
+  const cfg = configForChat(db, q.message?.chat) ?? firstGroup(db);
+  if (!cfg || !cfg.enabled || !q.from?.id) { await api('answerCallbackQuery', { callback_query_id: q.id, text: 'Guruh sozlanmagan.' }).catch(() => undefined); return true; }
+  if (String(q.data).startsWith(STATS_PREFIX)) {
+    await api('answerCallbackQuery', { callback_query_id: q.id, text: statsAlert(cfg, Number(q.from.id), db), show_alert: true }).catch(() => undefined);
+    return true;
+  }
+  const chatId = q.message?.chat?.id ?? cfg.chatRef;
+  const r = await sendInviteCard(db, api, cfg, chatId, q.from, botUsername);
+  const answer = r === 'ephemeral' ? { text: 'Havolangiz faqat sizga ko‘rinadigan xabarda.' }
+    : r === 'skipped' ? { text: 'Havolangiz yuqorida, faqat sizga ko‘rinadigan xabarda.', show_alert: true }
+    : r === 'temp' ? { text: 'Havola va natijangizni botda ko‘ring.' }
+    : botUsername ? { url: `https://t.me/${botUsername}?start=taklif` } : { text: 'Hozir havola yaratib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.', show_alert: true };
+  await api('answerCallbackQuery', { callback_query_id: q.id, ...answer }).catch(() => undefined);
+  return true;
+}
+
+/** Guruhga «Do'stni taklif qilish» tugmali e'lon (admin paneldan). Eskisi o'chiriladi, xohlansa tepaga qadaladi. */
+export function groupMenuText(cfg: TelegramGroupConfig): string {
+  const lines = ['🎁 Do‘stlaringizni guruhga taklif qiling va sovg‘a oling!'];
+  if (cfg.rewardEnabled && cfg.tiers.length) {
+    lines.push('', ...cfg.tiers.map((t) => `• ${t.members} ta do‘st — ${tierRewardText(t)}`), '', `Do‘stingiz guruhda ${cfg.holdDays} kun qolib, ${cfg.channelRef} kanaliga obuna bo‘lib, Sellzen’da dars bajarsa — sanaladi.`);
+  }
+  lines.push('', 'Pastdagi tugmani bosing: shaxsiy havolangiz va natijangiz faqat sizga ko‘rinadi. Guruhga o‘zingiz qo‘shgan do‘stlar ham sanaladi.');
+  return lines.join('\n');
+}
+export async function postGroupMenu(db: DatabaseSync, api: TgApi, chatRef: string, pin: boolean): Promise<{ messageId: number; pinned: boolean }> {
+  const raw = db.prepare('SELECT * FROM telegram_groups WHERE chat_ref=?').get(chatRef) as any;
+  if (!raw) throw new ApiError(404, 'Guruh sozlanmagan');
+  const cfg = rowConfig(raw);
+  const sent = await api('sendMessage', { chat_id: cfg.chatRef, text: groupMenuText(cfg), disable_notification: true, link_preview_options: { is_disabled: true }, reply_markup: groupMenuKeyboard() }) as { message_id?: number };
+  const messageId = Number(sent?.message_id ?? 0);
+  if (!messageId) throw new ApiError(502, 'Telegram xabarni qabul qilmadi');
+  const old = Number(raw.menu_message_id ?? 0);
+  if (old && old !== messageId) await api('deleteMessage', { chat_id: cfg.chatRef, message_id: old }).catch(() => undefined);
+  db.prepare('UPDATE telegram_groups SET menu_message_id=? WHERE chat_ref=?').run(messageId, cfg.chatRef);
+  let pinned = false;
+  if (pin) pinned = await api('pinChatMessage', { chat_id: cfg.chatRef, message_id: messageId, disable_notification: true }).then(() => true).catch((e) => { console.warn('[telegram-group] e’lon qadalmadi:', (e as Error).message); return false; });
+  return { messageId, pinned };
 }
 
 const adminCache = new Map<string, { ids: Set<number>; at: number }>();
@@ -594,7 +670,7 @@ export async function publishWinners(db: DatabaseSync, api: TgApi, chatRef: stri
   if (db.prepare('SELECT 1 FROM telegram_group_announcements WHERE chat_ref=? AND period_key=?').get(chatRef, periodKey)) return { posted: false, winners: 0 };
   const post = buildWinnersPost(db, chatRef, now);
   let messageId: number | null = null;
-  if (post.winners) messageId = Number((await api('sendMessage', { chat_id: chatRef, text: post.text, disable_notification: true, link_preview_options: { is_disabled: true } }) as { message_id?: number })?.message_id ?? 0) || null;
+  if (post.winners) messageId = Number((await api('sendMessage', { chat_id: chatRef, text: post.text, disable_notification: true, link_preview_options: { is_disabled: true }, reply_markup: groupMenuKeyboard() }) as { message_id?: number })?.message_id ?? 0) || null;
   db.prepare('INSERT OR IGNORE INTO telegram_group_announcements(chat_ref,period_key,message_id,winners,at) VALUES(?,?,?,?,?)').run(chatRef, periodKey, messageId, post.winners, now);
   return { posted: post.winners > 0, winners: post.winners };
 }
