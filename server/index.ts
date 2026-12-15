@@ -69,7 +69,8 @@ import { assessmentUsage, hasLangAccess, refundAssessment, requirePaidAi, useAss
 import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, syncTelegramGroupCommands, tgApi, tgUpload, verifyInitData, verifyWidget, webhookSecret } from './telegram';
 import { checkMember, CHANNEL, handleBot, type BotDeps } from './botFlow';
 import { closeDuePolls, closePoll, createPoll, deletePoll, duplicatePoll, ensureTelegramPollTables, handlePollUpdate, listPolls, pollVoters, postPoll, updatePoll } from './telegramPolls';
-import { activeInviterStats, activeTelegramReferralTerms, announceWinnersTick, buildWinnersPost, publishWinners, postGroupMenu, startGroupQuiz, createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
+import { raceTick } from './groupRace';
+import { activeInviterStats, activeTelegramReferralTerms, announceWinnersTick, buildWinnersPost, publishWinners, postGroupMenu, startGroupQuiz, startGroupRace, createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
 import { publicPacks } from './packs';
 import { ensureTasteTable, tasteView, tasteVoiceLeft } from './taste';
 import { ensurePayNotifyTable, notifyPayment, type PayEvent } from './payNotify';
@@ -242,6 +243,9 @@ if (bot) {
   setInterval(() => void tickGroupRewards(), 6 * 3_600_000).unref();
   // Haftalik taklif g'oliblari e'loni (admin yoqqan bo'lsa, belgilangan kun va soatda)
   setInterval(() => { void closeDuePolls(db, (m, b) => tgApi(bot.token, m, b)).then((n) => { if (n) console.log('[telegram-poll] vaqti o‘tgan so‘rovnoma yopildi: %d', n); }).catch(() => undefined); }, 5 * 60_000).unref();
+  // «Tez tarjima» o'yini: 20 soniyasi tugagan so'zni yopib, keyingisiga o'tkazadi
+  let raceBusy = false;
+  setInterval(() => { if (raceBusy) return; raceBusy = true; void raceTick(db, (m, b) => tgApi(bot.token, m, b)).catch(() => undefined).finally(() => { raceBusy = false; }); }, 5_000).unref();
   setInterval(() => { void announceWinnersTick(db, (m, b) => tgApi(bot.token, m, b)).then((n) => { if (n) console.log('[telegram-group] g‘oliblar e’lon qilindi: %d guruh', n); }).catch(() => undefined); }, 15 * 60_000).unref();
   // Qayta ishga tushganda qolib ketgan vaqtinchalik guruh xabarlari va eski versiya qo'ygan «yozish taqiqi» (bir marta)
   setTimeout(() => {
@@ -637,6 +641,14 @@ const httpServer = createServer(async (req, res) => {
       if (!bot) throw new ApiError(503, 'Telegram bot sozlanmagan');
       const r = await startGroupQuiz(db, (m, b) => tgApi(bot.token, m, b));
       audit(db, me.id, 'telegram.group.quiz', r.id, { number: r.number });
+      return send(res, 200, r);
+    }
+    // Guruhda «Tez tarjima» o'yinini boshlash (admin paneldagi tugma)
+    if (req.method === 'POST' && url.pathname === '/api/admin/telegram-groups/race') {
+      const me = requireRole(db, String(req.headers['x-token'] ?? ''), []);
+      if (!bot) throw new ApiError(503, 'Telegram bot sozlanmagan');
+      const r = await startGroupRace(db, (m, b) => tgApi(bot.token, m, b));
+      audit(db, me.id, 'telegram.group.race', r.id, { words: r.words });
       return send(res, 200, r);
     }
     // Guruhga «Do'stni taklif qilish» tugmali e'lon (buyruq yozmasdan ishlatish uchun), xohlansa tepaga qadaladi
