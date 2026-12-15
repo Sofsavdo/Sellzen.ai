@@ -5,6 +5,7 @@ import { L } from '../i18n';
 interface GroupConfig {
   chatRef: string; channelRef: string; enabled: boolean; deleteService: boolean; requireSubscription: boolean;
   blockLinks: boolean; blockedWords: string[]; rewardEnabled: boolean; holdDays: number; discountDays: number;
+  winnersEnabled: boolean; winnersWeekday: number; winnersHour: number;
   tiers: Tier[]; quizQuestions: { prompt: string; options: string[]; answerIndex: number; explanation: string }[]; members?: number; qualified?: number;
   topInviters?: { tgId: number; name: string; joined: number; qualified: number; rewardedAt: number | null }[];
   botGroupAdmin?: boolean; canDeleteMessages?: boolean; canRestrictMembers?: boolean; canInviteUsers?: boolean; botChannelAdmin?: boolean;
@@ -28,6 +29,7 @@ export function AdminTelegramGroups() {
   const [quizText, setQuizText] = useState('[]');
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<{ text: string; winners: number } | null>(null);
 
   const load = async () => {
     try {
@@ -70,7 +72,20 @@ export function AdminTelegramGroups() {
     finally { setBusy(false); }
   };
 
-  const toggle = (key: 'enabled' | 'deleteService' | 'requireSubscription' | 'blockLinks' | 'rewardEnabled', label: string) => group && (
+  const winners = async (publish: boolean) => {
+    if (publish && !window.confirm(L('G‘oliblar ro‘yxati hozir guruhga yuboriladi. Davom etasizmi?'))) return;
+    setBusy(true); setMessage(null);
+    try {
+      if (publish) {
+        const r = await call<{ posted: boolean; winners: number }>({ method: 'POST' }, '/api/admin/telegram-groups/winners');
+        setMessage({ ok: true, text: r.posted ? L('E’lon guruhga yuborildi: {0} ta g‘olib.', [r.winners]) : L('Oxirgi e’londan beri yangi g‘olib yo‘q — guruhga hech narsa yozilmadi.') });
+        setPreview(null);
+      } else setPreview(await call<{ text: string; winners: number }>(undefined, '/api/admin/telegram-groups/winners'));
+    } catch (e) { setMessage({ ok: false, text: (e as Error).message }); }
+    finally { setBusy(false); }
+  };
+
+  const toggle = (key: 'enabled' | 'deleteService' | 'requireSubscription' | 'blockLinks' | 'rewardEnabled' | 'winnersEnabled', label: string) => group && (
     <label className="limit-row" key={key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
       <span><b>{L(label)}</b></span>
       <input type="checkbox" role="switch" checked={group[key]} onChange={(e) => setGroup({ ...group, [key]: e.target.checked })} />
@@ -131,6 +146,21 @@ export function AdminTelegramGroups() {
         <div className="row"><button className="btn sm" disabled={tiers.length >= 12} onClick={() => { const last = tiers.at(-1); setTiers([...tiers, { members: (last?.members ?? 0) + 5, days: last?.days ?? 0, voiceMin: 0, discountPct: 0 }]); }}>{L('+ Pog‘ona qo‘shish')}</button></div>
       </div>
       <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}><button className="btn primary" disabled={busy} onClick={() => void save()}>{busy ? L('Saqlanmoqda…') : L('Saqlash')}</button></div>
+    </section>
+    <section className="card">
+      <h3 style={{ marginTop: 0 }}>{L('G‘oliblar e’loni')}</h3>
+      <p className="muted">{L('Oxirgi e’londan beri yangi pog‘onaga yetganlar ro‘yxati guruhga ovozsiz yuboriladi: faqat ism va yutgan sovg‘asi. Boshqalarning natijasi ko‘rsatilmaydi. Yangi g‘olib bo‘lmasa, hech narsa yozilmaydi.')}</p>
+      {toggle('winnersEnabled', L('Har hafta avtomatik e’lon qilish'))}
+      <label className="limit-row"><b>{L('Hafta kuni')}</b><select value={group.winnersWeekday} onChange={(e) => setGroup({ ...group, winnersWeekday: Number(e.target.value) })}>
+        {[L('Yakshanba'), L('Dushanba'), L('Seshanba'), L('Chorshanba'), L('Payshanba'), L('Juma'), L('Shanba')].map((d, i) => <option key={i} value={i}>{d}</option>)}
+      </select></label>
+      <label className="limit-row"><b>{L('Soat (Toshkent vaqti)')}</b><input type="number" min={0} max={23} value={group.winnersHour} onChange={(e) => setGroup({ ...group, winnersHour: Number(e.target.value) })} /></label>
+      <div className="row" style={{ justifyContent: 'flex-end', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+        <button className="btn sm" disabled={busy} onClick={() => void winners(false)}>{L('Ko‘rib chiqish')}</button>
+        <button className="btn sm" disabled={busy} onClick={() => void winners(true)}>{L('Hozir e’lon qilish')}</button>
+        <button className="btn primary" disabled={busy} onClick={() => void save()}>{busy ? L('Saqlanmoqda…') : L('Saqlash')}</button>
+      </div>
+      {preview && (preview.winners ? <pre style={{ whiteSpace: 'pre-wrap', marginTop: 12 }}>{preview.text}</pre> : <p className="muted" style={{ marginTop: 12 }}>{L('Hozircha yangi g‘olib yo‘q.')}</p>)}
     </section>
     <section className="card">
       <h3 style={{ marginTop: 0 }}>{L('Eng ko‘p taklif qilganlar')}</h3>

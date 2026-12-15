@@ -68,7 +68,7 @@ import { createGameDuel, getGameDuel, roundChallengeInfo, roundRating, setPlayNa
 import { assessmentUsage, hasLangAccess, refundAssessment, requirePaidAi, useAssessment } from './entitle';
 import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, syncTelegramGroupCommands, tgApi, tgUpload, verifyInitData, verifyWidget, webhookSecret } from './telegram';
 import { checkMember, CHANNEL, handleBot, type BotDeps } from './botFlow';
-import { activeInviterStats, activeTelegramReferralTerms, createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
+import { activeInviterStats, activeTelegramReferralTerms, announceWinnersTick, buildWinnersPost, publishWinners, createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
 import { publicPacks } from './packs';
 import { ensureTasteTable, tasteView, tasteVoiceLeft } from './taste';
 import { ensurePayNotifyTable, notifyPayment, type PayEvent } from './payNotify';
@@ -238,6 +238,8 @@ if (bot) {
   };
   setTimeout(() => void tickGroupRewards(), 60_000).unref();
   setInterval(() => void tickGroupRewards(), 6 * 3_600_000).unref();
+  // Haftalik taklif g'oliblari e'loni (admin yoqqan bo'lsa, belgilangan kun va soatda)
+  setInterval(() => { void announceWinnersTick(db, (m, b) => tgApi(bot.token, m, b)).then((n) => { if (n) console.log('[telegram-group] g‘oliblar e’lon qilindi: %d guruh', n); }).catch(() => undefined); }, 15 * 60_000).unref();
   // Qayta ishga tushganda qolib ketgan vaqtinchalik guruh xabarlari va eski versiya qo'ygan «yozish taqiqi» (bir marta)
   setTimeout(() => {
     void sweepTempMessages(db, (m, b) => tgApi(bot.token, m, b)).catch(() => undefined);
@@ -589,6 +591,17 @@ const httpServer = createServer(async (req, res) => {
         audit(db, me.id, 'telegram.group.update', group.chatRef, { enabled: group.enabled, requireSubscription: group.requireSubscription, rewardEnabled: group.rewardEnabled });
         return send(res, 200, { groups: listTelegramGroups(db) });
       }
+    }
+    // Taklif g'oliblari: GET — ko'rib chiqish (guruhga hech narsa yozilmaydi), POST — hozir e'lon qilish
+    if (url.pathname === '/api/admin/telegram-groups/winners' && (req.method === 'GET' || req.method === 'POST')) {
+      const me = requireRole(db, String(req.headers['x-token'] ?? ''), []);
+      const chatRef = listTelegramGroups(db)[0]?.chatRef;
+      if (!chatRef) throw new ApiError(404, 'Guruh sozlanmagan');
+      if (req.method === 'GET') return send(res, 200, buildWinnersPost(db, chatRef));
+      if (!bot) throw new ApiError(503, 'Telegram bot sozlanmagan');
+      const r = await publishWinners(db, (m, b) => tgApi(bot.token, m, b), chatRef, `manual:${Date.now()}`);
+      audit(db, me.id, 'telegram.group.winners', chatRef, r);
+      return send(res, 200, r);
     }
     if (req.method === 'POST' && url.pathname === '/api/admin/telegram-groups/webhook') {
       const me = requireRole(db, String(req.headers['x-token'] ?? ''), []);

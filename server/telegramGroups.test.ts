@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createDb } from './db';
-import { ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, reconcileTelegramGroupRewards, sweepTempMessages, topInviters, updateTelegramGroup } from './telegramGroups';
+import { announceWinnersTick, buildWinnersPost, ensureTelegramGroupTables, handleTelegramGroupUpdate, publishWinners, liftLegacyMutes, reconcileTelegramGroupRewards, sweepTempMessages, topInviters, updateTelegramGroup } from './telegramGroups';
 import { ensurePassTable, ensurePromoDiscount } from './passes';
 import { ensureXpTables } from './xp';
 import { packLeft } from './packs';
@@ -149,6 +149,22 @@ assert.equal(await liftLegacyMutes(db, api2, Date.now(), 0), 0, 'faqat bir marta
   assert.match(String(card?.body.text), /3 ta, shartni bajarganlar: 3 ta/);
   assert.match(String(card?.body.text), /Keyingi sovg‘a 5 ta do‘stda/);
   assert.match(JSON.stringify(card?.body.reply_markup), /t\.me\/share\/url/);
+  // G'oliblar e'loni: faqat ism va sovg'a, ovozsiz; yangi g'olib bo'lmasa hech narsa yozilmaydi
+  const later = now + 60_000;
+  const post = buildWinnersPost(db, '@sellzenai', later);
+  assert.equal(post.winners, 1);
+  assert.match(post.text, /1\. Host — 3 ta do‘st: 7 kun Starter \+ Premium’ga 20% chegirma/);
+  assert.doesNotMatch(post.text, /F0|F1|F2/, 'taklif qilinganlar nomi chiqmaydi');
+  const c4: { method: string; body: Record<string, unknown> }[] = [];
+  const api4 = async (method: string, body: Record<string, unknown>) => { c4.push({ method, body }); return { message_id: 501 }; };
+  assert.deepEqual(await publishWinners(db, api4, '@sellzenai', 'manual:1', later), { posted: true, winners: 1 });
+  assert.equal(c4[0]?.body.disable_notification, true);
+  assert.deepEqual(await publishWinners(db, api4, '@sellzenai', 'manual:2', later + 1000), { posted: false, winners: 0 }, 'yangi g‘olib yo‘q — yozilmaydi');
+  assert.equal(c4.length, 1);
+  const local = new Date(later + 5 * 3_600_000);
+  updateTelegramGroup(db, { chatRef: '@SellzenAi', channelRef: '@Sellzen_AI', winnersEnabled: true, winnersWeekday: local.getUTCDay(), winnersHour: (local.getUTCHours() + 1) % 24 });
+  assert.equal(await announceWinnersTick(db, api4, later), 0, 'boshqa soatda yubormaydi');
+  assert.equal(c4.length, 1);
 }
 
 console.log('telegramGroups.test: OK');
