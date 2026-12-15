@@ -38,7 +38,7 @@ export function createCode(db: DatabaseSync, b: Record<string, unknown>, now = D
   if (hoursLeft !== null && (!Number.isFinite(hoursLeft) || hoursLeft <= 0 || hoursLeft > 24 * 365)) throw new ApiError(400, 'Kod muddati 1 soatdan 1 yilgacha');
   const expiresAt = hoursLeft !== null ? now + Math.round(hoursLeft * HOUR) : b.expiresAt === undefined || b.expiresAt === null || b.expiresAt === '' ? null : Number(b.expiresAt);
   if (expiresAt !== null && (!Number.isFinite(expiresAt) || expiresAt <= now)) throw new ApiError(400, 'Muddat kelajakda bo‘lsin');
-  // Tarif kodi (Davra hamkorligi): kod ishlatilganda shu tarif (Starter=general, Premium=all, VIP=premium) `days` kunga to'liq ochiladi.
+  // Tarif kodi (Davra hamkorligi): kod ishlatilganda shu tarif (Starter=general, Premium=all) `days` kunga to'liq ochiladi.
   const plan = b.plan === undefined || b.plan === null || b.plan === '' ? null : String(b.plan);
   if (plan !== null && !SALE_PLANS.some((x) => x.id === plan && !x.legacy)) throw new ApiError(400, 'Noma’lum tarif');
   if (plan !== null && percent > 0) throw new ApiError(400, 'Tarif kodi chegirma bo‘la olmaydi');

@@ -14,12 +14,12 @@ Kodni **Sellzen yaratadi va tan oladi**; Davra faqat saqlaydi va g'olibga ko'rsa
 ## API
 `POST /api/partner/davra/codes`
 ```json
-{ "batchId": "uuid-yoki-8-64-belgi", "prize": "starter|premium|vip", "count": 50, "days": 30,
+{ "batchId": "uuid-yoki-8-64-belgi", "prize": "starter|premium", "count": 50, "days": 30,
   "claimDays": 30, "callbackUrl": "https://…/api/v1/webhooks/prizes/<prizeId>/redeemed", "webhookSecret": "16–128 belgi" }
 ```
 → `{ batchId, prize, plan, days, expiresAt, codes: [...], replay }`
 - **Idempotent:** bir xil `batchId` va parametrlar — bir xil kodlar (`replay: true`); parametr boshqacha bo'lsa 409.
-- `prize` → ichki tarif: starter=`general`, premium=`all`, vip=`premium`. `days` — kod ishlatilgach tarif necha kun ochiladi (Starter 30, Premium 7, VIP 7). `claimDays` — kodni kiritish muddati.
+- `prize` → ichki tarif: starter=`general`, premium=`all`. VIP sovg‘asi 2026-12-15 dan olib tashlangan (`vip` — 400). `days` — kod ishlatilgach tarif necha kun ochiladi (Starter 30, Premium 7). `claimDays` — kodni kiritish muddati.
 - Har kod `max_uses = 1`, bir hisob bir kodni bir marta ishlatadi.
 - Chegaralar: partiya ≤ 500, **kunlik jami ≤ `DAVRA_DAILY_CODE_CAP`** (standart 100, 24 soatlik oyna) → 429. Noto'g'ri kalit: IP bo'yicha 5 urinish/15 daqiqa.
 

@@ -13,7 +13,8 @@ import { createCode, onPlanCodeRedeemed } from './promo';
 // Xarajat nazorati: bir partiya ≤ BATCH_MAX, kunlik jami ≤ DAVRA_DAILY_CODE_CAP (standart 100), har kod max_uses=1.
 export const PARTNER = 'davra';
 export const BATCH_MAX = 500;
-const PRIZE_PLAN = { starter: 'general', premium: 'all', vip: 'premium' } as const;
+// VIP sotuvi yopilgan (egasi qarori, 2026-12-15): Davra faqat Starter va Premium kodlarini beradi.
+const PRIZE_PLAN = { starter: 'general', premium: 'all' } as const;
 export type DavraPrize = keyof typeof PRIZE_PLAN;
 const DAY = 86_400_000;
 const sha = (x: string): Buffer => createHash('sha256').update(x).digest();
@@ -95,7 +96,7 @@ export function issueBatch(db: DatabaseSync, b: BatchRequest, now = Date.now(), 
   const batchId = String(b.batchId ?? '');
   if (!/^[\w-]{8,64}$/.test(batchId)) throw new ApiError(400, 'batchId 8–64 belgi');
   const prize = String(b.prize ?? '') as DavraPrize;
-  if (!(prize in PRIZE_PLAN)) throw new ApiError(400, 'prize: starter | premium | vip');
+  if (!(prize in PRIZE_PLAN)) throw new ApiError(400, 'prize: starter | premium');
   const count = Number(b.count);
   if (!Number.isInteger(count) || count < 1 || count > BATCH_MAX) throw new ApiError(400, `count 1–${BATCH_MAX}`);
   const days = Number(b.days);
