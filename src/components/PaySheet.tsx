@@ -135,7 +135,7 @@ export function PaySheet() {
     try {
       const r = await payClaim(pay.id, await shrink(receipt));
       if (!r.ok) { setStage('success'); rememberOpen(null); void refreshEntitlements(); return; }
-      if (!r.sent) { setNote(L('Chekni yuborib bo‘lmadi. Chek rasmini adminga Telegramda yuboring: @{0}', [admin])); return; }
+      if (!r.sent) { setNote(L('Chekni yuborib bo‘lmadi. Chek rasmini adminga Telegramda yuboring: @{0}', [admin ?? 'Medik005'])); return; }
       setStage('sent');
     } catch (e) { setNote((e as Error).message); }
     finally { setSending(false); }
