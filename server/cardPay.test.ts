@@ -58,10 +58,10 @@ const notice = (over: Partial<RawNotice> = {}): RawNotice => ({ source: 'CardXab
   assert.equal(p.expire_at, Math.floor((T0 + 15 * MIN) / 1000));
   const u2 = join(db, 'Vali', T0);
   const p2 = await createPayment(db, api, u2.token, 'general', 30, T0 + MIN, {});
-  assert.equal(p2.pay_amount, 69_001, 'band summa → +1 so‘m');
+  assert.equal(p2.pay_amount, 69_000, 'hammaga bir xil summa');
   const u3 = join(db, 'Gulnora', T0);
   const p3 = await createPayment(db, api, u3.token, 'general', 30, T0 + 2 * MIN, {});
-  assert.equal(p3.pay_amount, 69_002);
+  assert.equal(p3.pay_amount, 69_000);
   const row = db.prepare('SELECT hamyon_payment_id FROM payments WHERE id = ?').get(p.id) as { hamyon_payment_id: string };
   assert.ok(row.hamyon_payment_id.startsWith(OWN_PREFIX));
   // karta berilmagan bo'lsa to'lov ochilmaydi
@@ -142,13 +142,30 @@ const notice = (over: Partial<RawNotice> = {}): RawNotice => ({ source: 'CardXab
   clock = T0 + 20 * MIN;
   await reconcile(db, api, '', T0 + 20 * MIN);
   const b = await createPayment(db, ownCardApi(db, cfg(), () => T0 + 21 * MIN), u2.token, 'general', 30, T0 + 21 * MIN, {});
-  assert.notEqual(b.pay_amount, a.pay_amount, 'yopilgan, lekin grace ichidagi summa qayta berilmaydi');
+  assert.equal(b.pay_amount, a.pay_amount, 'hammaga bir xil summa');
+  // ikki kishi bir xil summani kutmoqda — kech o'tkazma boshqa kishini yoqmasin: noaniq, chek orqali
+  assert.equal(handleNotice(db, cfg(), notice({ msgId: 21, at: T0 + 22 * MIN }), T0 + 22 * MIN).outcome, 'ambiguous');
+  assert.equal(entitlements(db, token, T0 + 22 * MIN).plan, null);
+  assert.equal(entitlements(db, u2.token, T0 + 22 * MIN).plan, null);
+}
+{
+  // bitta kishi ikki marta to'lov ochgan (birinchisi yopilgan) — baribir o'sha kishi: avtomatik yoqiladi
+  const { db, token } = mk();
+  let clock = T0;
+  const api = ownCardApi(db, cfg(), () => clock);
+  await createPayment(db, api, token, 'general', 30, T0, {});
+  clock = T0 + 20 * MIN;
+  await reconcile(db, api, '', T0 + 20 * MIN);
+  await createPayment(db, ownCardApi(db, cfg(), () => T0 + 21 * MIN), token, 'general', 30, T0 + 21 * MIN, {});
+  assert.equal(handleNotice(db, cfg(), notice({ msgId: 22, at: T0 + 22 * MIN }), T0 + 22 * MIN).outcome, 'delivered');
+  assert.equal(entitlements(db, token, T0 + 22 * MIN).plan, 'general');
 }
 {
   const { db } = mk();
-  const u = byToken(db, join(db, 'Vali', T0).token).id;
-  // sun'iy holat: bir xil summali ikki yopiq to'lov → noaniq
-  for (const id of ['x1', 'x2']) db.prepare("INSERT INTO payments (id, player_id, track, days, amount, hamyon_payment_id, hamyon_amount, card, status, expire_at, created_at) VALUES (?, ?, 'general', 30, 69000, ?, 69000, 'c', 'cancelled', ?, ?)").run(id, u, OWN_PREFIX + id, Math.floor(T0 / 1000), T0);
+  const ua = byToken(db, join(db, 'Vali', T0).token).id;
+  const ub = byToken(db, join(db, 'Sardor', T0).token).id;
+  // sun'iy holat: ikki kishining bir xil summali yopiq to'lovi → noaniq
+  for (const [id, u] of [['x1', ua], ['x2', ub]] as const) db.prepare("INSERT INTO payments (id, player_id, track, days, amount, hamyon_payment_id, hamyon_amount, card, status, expire_at, created_at) VALUES (?, ?, 'general', 30, 69000, ?, 69000, 'c', 'cancelled', ?, ?)").run(id, u, OWN_PREFIX + id, Math.floor(T0 / 1000), T0);
   assert.equal(handleNotice(db, cfg(), notice({ msgId: 20, at: T0 + 5 * MIN }), T0 + 6 * MIN).outcome, 'ambiguous');
 }
 
