@@ -10,7 +10,7 @@ import { discountedPrice } from '../src/lib/discount';
 // Ikki xil kod: (1) bepul kunlar (percent = 0), (2) chegirma (percent 1–99): kodni kiritgan o'quvchi claimHours soat ichida ISTALGAN tarifni
 // arzonroq to'laydi (bitta to'lovga, server hisoblaydi). Kodning o'zi expiresAt gacha kiritilishi mumkin.
 export interface PromoCode { code: string; days: number; voiceMin: number; maxUses: number | null; used: number; expiresAt: number | null; active: boolean; note: string; createdAt: number; percent: number; claimHours: number; plan: PlanId | null; source: string | null; batchId: string | null }
-export interface Discount { code: string; percent: number; until: number }
+export interface Discount { code: string; percent: number; until: number; plan?: string | null }
 const HOUR = 3_600_000;
 const DAY = 86_400_000;
 
@@ -99,11 +99,23 @@ const redeemHooks: ((e: RedeemEvent) => void)[] = [];
 export const onPlanCodeRedeemed = (h: (e: RedeemEvent) => void): void => { redeemHooks.push(h); };
 
 /** O'quvchining amaldagi chegirmasi (eng kattasi): ishlatilmagan, muddati o'tmagan, ochiq to'lovga band qilinmagan. */
-export function activeDiscount(db: DatabaseSync, playerId: number, now = Date.now()): Discount | null {
-  const r = db.prepare(`SELECT code, percent, until FROM promo_claims WHERE player_id = ? AND used_at IS NULL AND until > ?
+export function activeDiscount(db: DatabaseSync, playerId: number, now = Date.now(), plan?: string): Discount | null {
+  // plan berilsa — faqat shu tarifga yaraydigan chegirma (plan IS NULL — istalgan tarif); berilmasa — eng kattasi (narx sahifasi uchun)
+  const r = db.prepare(`SELECT code, percent, until, plan FROM promo_claims WHERE player_id = ? AND used_at IS NULL AND until > ?
     AND (payment_id IS NULL OR payment_id IN (SELECT id FROM payments WHERE status IN ('failed', 'cancelled', 'expired')))
-    ORDER BY percent DESC, until DESC LIMIT 1`).get(playerId, now) as { code: string; percent: number; until: number } | undefined;
-  return r ? { code: r.code, percent: r.percent, until: r.until } : null;
+    AND (? IS NULL OR plan IS NULL OR plan = ?)
+    ORDER BY percent DESC, until DESC LIMIT 1`).get(playerId, now, plan ?? null, plan ?? null) as { code: string; percent: number; until: number; plan: string | null } | undefined;
+  return r ? { code: r.code, percent: r.percent, until: r.until, plan: r.plan ?? null } : null;
+}
+
+/** Mukofot sifatida bir martalik shaxsiy chegirma (kod kiritmasdan): faqat `plan` tarifiga, `hours` soat ichida. Chaqiruvchi tranzaksiyani boshqaradi. */
+export function grantPlanDiscount(db: DatabaseSync, playerId: number, o: { percent: number; hours: number; plan: string; note: string; source: string }, now = Date.now()): Discount {
+  const c = createCode(db, { percent: o.percent, claimHours: o.hours, maxUses: 1, note: o.note, source: o.source }, now);
+  const until = now + o.hours * HOUR;
+  db.prepare('INSERT INTO promo_redeems (code, player_id, at) VALUES (?, ?, ?)').run(c.code, playerId, now);
+  db.prepare('UPDATE promo_codes SET used = used + 1 WHERE code = ?').run(c.code);
+  db.prepare('INSERT INTO promo_claims (code, player_id, percent, until, created_at, plan) VALUES (?, ?, ?, ?, ?, ?)').run(c.code, playerId, o.percent, until, now, o.plan);
+  return { code: c.code, percent: o.percent, until, plan: o.plan };
 }
 
 /** Chegirmani ochiq to'lovga band qiladi (boshqa to'lov bir xil chegirmani ishlata olmasin). */

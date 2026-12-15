@@ -79,7 +79,7 @@ export async function createPayment(db: DatabaseSync, api: HamyonApi, token: str
   if (hour >= MAX_PER_HOUR) throw new ApiError(429, 'Juda ko‘p urinish. Bir ozdan keyin qayta urinib ko‘ring.');
   const listAmount = unlock ? unlockPrice(unlock.level, env) : isPackTrack(track) ? packPrice(track, env) : passKind ? passInfo(passKind, env).price : priceFor(track as Parameters<typeof priceFor>[0], days, env);
   // Promo-chegirma (admin bergan kod): faqat tarif obunalariga (Starter/Premium/VIP, istalgan muddat); narxni SERVER hisoblaydi
-  const disc = !unlock && !passKind && !isPackTrack(track) ? activeDiscount(db, p.id, now) : null;
+  const disc = !unlock && !passKind && !isPackTrack(track) ? activeDiscount(db, p.id, now, track) : null;
   const amount = disc ? discountedPrice(listAmount, disc.percent) : listAmount;
   const id = randomBytes(12).toString('hex');
   // Avval yozib olamiz: Hamyonning prepare chaqiruvi create javobidan oldin kelib qolishi mumkin

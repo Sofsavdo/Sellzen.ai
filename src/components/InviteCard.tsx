@@ -8,7 +8,7 @@ import { L } from '../i18n';
 
 interface Ref {
   code: string; invited: number; activated: number; xpEach: number; qualified?: number; bot: string | null;
-  campaign?: { qualified: number; holdDays: number; tiers: { members: number; days: number }[]; chatRef: string; channelRef: string } | null;
+  campaign?: { qualified: number; holdDays: number; tiers: { members: number; days: number; voiceMin?: number; discountPct?: number }[]; chatRef: string; channelRef: string } | null;
   groupInviteUrl?: string | null;
 }
 
@@ -40,7 +40,7 @@ export function InviteCard() {
       </div>
       {r.campaign && next && (
         <div className="invite-goal">
-          <p><b>{L('Guruhdagi {0} faol do‘st — {1} kun Starter', [next.members, next.days])}</b></p>
+          <p><b>{L('Guruhdagi {0} faol do‘st — {1}', [next.members, [next.days ? L('{0} kun Starter', [next.days]) : '', next.voiceMin ? L('{0} daqiqa AI ustoz', [next.voiceMin]) : '', next.discountPct ? L('Premium’ga {0}% chegirma', [next.discountPct]) : ''].filter(Boolean).join(' + ')])}</b></p>
           <div className="invite-bar" role="progressbar" aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(qualified, target)} aria-label={L('Guruhdagi taklif mukofoti')}><i style={{ width: `${goalPct}%` }} /></div>
           <small className="muted">{L('{0} ta taklif tasdiqlandi. Do‘st guruhda {1} kun qolib, {2} kanaliga obuna bo‘lib, Sellzen’da dars bajarishi kerak.', [qualified, r.campaign.holdDays, r.campaign.channelRef])}</small>
           {r.groupInviteUrl

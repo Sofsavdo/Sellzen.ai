@@ -68,7 +68,7 @@ import { createGameDuel, getGameDuel, roundChallengeInfo, roundRating, setPlayNa
 import { assessmentUsage, hasLangAccess, refundAssessment, requirePaidAi, useAssessment } from './entitle';
 import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, syncTelegramGroupCommands, tgApi, tgUpload, verifyInitData, verifyWidget, webhookSecret } from './telegram';
 import { checkMember, CHANNEL, handleBot, type BotDeps } from './botFlow';
-import { activeTelegramReferralTerms, createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
+import { activeInviterStats, activeTelegramReferralTerms, createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
 import { publicPacks } from './packs';
 import { ensureTasteTable, tasteView, tasteVoiceLeft } from './taste';
 import { ensurePayNotifyTable, notifyPayment, type PayEvent } from './payNotify';
@@ -539,6 +539,7 @@ const httpServer = createServer(async (req, res) => {
         supportTopic: async (m) => (await handleGroupSetup(db, supportDeps(), m as never, isAdminTg(db, Number((m as { from?: { id?: number } }).from?.id ?? 0)))) || handleTopicMessage(db, supportDeps(), m as never),
         groupInvite: (id) => createGroupInvite(db, api, id),
         groupCampaign: () => activeTelegramReferralTerms(db),
+        groupStats: (id) => activeInviterStats(db, id),
         groupVerify: (id) => verifyGroupSubscription(db, api, id),
         statText: async () => {
           let members: number | null = null;
