@@ -122,7 +122,7 @@ export async function setupBot(cfg: BotConfig, f: Fetch = fetch, opts: { onUsern
     const retries = opts.retries ?? 5, delay = opts.delayMs ?? 60_000;
     for (let i = 0; ; i++) {
       try {
-        await tgApi(cfg.token, 'setWebhook', { url: `${cfg.publicUrl}/api/telegram/webhook`, secret_token: webhookSecret(cfg.token), allowed_updates: ['message', 'edited_message', 'callback_query', 'chat_member', 'my_chat_member'], drop_pending_updates: false }, f);
+        await tgApi(cfg.token, 'setWebhook', { url: `${cfg.publicUrl}/api/telegram/webhook`, secret_token: webhookSecret(cfg.token), allowed_updates: ['message', 'edited_message', 'callback_query', 'chat_member', 'my_chat_member', 'poll', 'poll_answer'], drop_pending_updates: false }, f);
         break;
       } catch (e) {
         if (i >= retries) { console.error('Telegram webhook o‘rnatilmadi (oldingi webhook amal qilishda davom etishi mumkin):', (e as Error).message); break; }
