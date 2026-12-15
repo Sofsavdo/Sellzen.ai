@@ -15,6 +15,8 @@ const HEAD: Record<PayEvent, string> = {
 };
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const sum = (n: number): string => `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} so‘m`;
+const PRIVACY_ERR = /BUTTON_USER_PRIVACY_RESTRICTED|USER_PRIVACY_RESTRICTED|BUTTON_USER_INVALID/i;
+const TOPIC_ERR = /thread not found|TOPIC_(?:DELETED|CLOSED|ID_INVALID)|message thread/i;
 const LANG_NAME: Record<string, string> = { de: 'Nemis tili', ko: 'Koreys tili', ru: 'Rus tili', tr: 'Turk tili' };
 
 export function ensurePayNotifyTable(db: DatabaseSync): void {
@@ -82,26 +84,37 @@ export async function notifyPayment(db: DatabaseSync, api: Api, event: PayEvent,
   let tgPhone: string | null = null;
   try { if (r.tg_id) tgPhone = (db.prepare('SELECT phone FROM tg_phones WHERE tg_id = ?').get(r.tg_id) as { phone: string } | undefined)?.phone ?? null; } catch { /* jadval yo'q */ }
   const m = buildMessage(r, event, tgPhone);
-  const body = (chat: number, thread?: number): Record<string, unknown> => ({
+  const body = (chat: number, thread?: number, button = true): Record<string, unknown> => ({
     chat_id: chat, text: m.text, parse_mode: 'HTML', disable_web_page_preview: true,
     ...(thread ? { message_thread_id: thread } : {}),
-    ...(m.url ? { reply_markup: { inline_keyboard: [[{ text: '✉️ Telegramda yozish', url: m.url }]] } } : {}),
+    ...(m.url && button ? { reply_markup: { inline_keyboard: [[{ text: '✉️ Telegramda yozish', url: m.url }]] } } : {}),
   });
+  // O'quvchining Telegram maxfiylik sozlamasi profil tugmasini taqiqlasa (BUTTON_USER_PRIVACY_RESTRICTED) — xabar tugmasiz ketadi.
+  const sendOne = async (chat: number, thread?: number): Promise<void> => {
+    try { await api('sendMessage', body(chat, thread)); }
+    catch (e) {
+      if (!m.url || !PRIVACY_ERR.test((e as Error).message)) throw e;
+      await api('sendMessage', body(chat, thread, false));
+    }
+  };
   const group = supportGroup(env, db);
   let delivered = false;
   if (group) {
     let thread = await payTopic(db, api, group);
     for (let attempt = 0; attempt < 2 && !delivered; attempt++) {
-      try { await api('sendMessage', body(group, thread ?? undefined)); delivered = true; }
+      try { await sendOne(group, thread ?? undefined); delivered = true; }
       catch (e) {
-        console.error('[payNotify] guruhga yuborilmadi:', (e as Error).message);
-        if (attempt === 0 && thread) thread = await payTopic(db, api, group, true); // mavzu o'chirilgan bo'lishi mumkin — yangisini ochamiz
-        else if (attempt === 0) thread = null;
+        const msg = (e as Error).message;
+        console.error('[payNotify] guruhga yuborilmadi:', msg);
+        if (attempt > 0) break;
+        if (thread && TOPIC_ERR.test(msg)) thread = await payTopic(db, api, group, true); // mavzu o'chirilgan — yangisini ochamiz (boshqa xatoda yangi mavzu ochmaymiz)
+        else if (!thread) thread = null;
+        else break;
       }
     }
   }
   if (!delivered) { // guruh yo'q yoki ishlamadi — adminlarning shaxsiy chatlari
-    for (const chat of adminChats(db, env)) { try { await api('sendMessage', body(chat)); delivered = true; } catch (e) { console.error(`[payNotify] admin ${chat} ga yuborilmadi:`, (e as Error).message); } }
+    for (const chat of adminChats(db, env)) { try { await sendOne(chat); delivered = true; } catch (e) { console.error(`[payNotify] admin ${chat} ga yuborilmadi:`, (e as Error).message); } }
   }
   if (!delivered) db.prepare('DELETE FROM pay_notify WHERE payment_id = ? AND event = ?').run(paymentId, event); // keyingi urinishda qayta yuboriladi
   return delivered;

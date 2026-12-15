@@ -16,8 +16,8 @@ pay('aaaaaaaa01', ali, 'premium', 30, 199000, { h: 199123, pc: 'YANGI', pp: 10, 
 pay('aaaaaaaa02', noUser, 'pass_day', 1, 9000);
 pay('aaaaaaaa03', web, 'vip', 30, 500000, { status: 'failed' });
 
-const calls: { m: string; b: Record<string, unknown> }[] = []; let fail: (m: string, b: Record<string, unknown>) => boolean = () => false;
-const api = async (m: string, b: Record<string, unknown>) => { calls.push({ m, b }); if (fail(m, b)) throw new Error('boom'); return m === 'createForumTopic' ? { message_thread_id: 77 } : { message_id: 1 }; };
+const calls: { m: string; b: Record<string, unknown> }[] = []; let fail: (m: string, b: Record<string, unknown>) => boolean = () => false; let failMsg = 'boom';
+const api = async (m: string, b: Record<string, unknown>) => { calls.push({ m, b }); if (fail(m, b)) throw new Error(failMsg); return m === 'createForumTopic' ? { message_thread_id: 77 } : { message_id: 1 }; };
 const send = calls.filter.bind(calls);
 
 // 1) guruh yo'q → adminlarning DM'i
@@ -35,11 +35,22 @@ assert.deepEqual(calls.map((c) => c.m), ['createForumTopic', 'sendMessage']); as
 calls.length = 0; assert.equal(await notifyPayment(db, api, 'paid', 'aaaaaaaa01', env), true);
 assert.deepEqual(calls.map((c) => c.m), ['sendMessage']);
 // 4) o'chirilgan mavzu → yangisi ochiladi, qayta urinadi
-calls.length = 0; let n = 0; fail = (m) => m === 'sendMessage' && n++ === 0;
+calls.length = 0; let n = 0; failMsg = 'Bad Request: message thread not found'; fail = (m) => m === 'sendMessage' && n++ === 0;
 assert.equal(await notifyPayment(db, api, 'started', 'aaaaaaaa02', env), true);
 assert.deepEqual(calls.map((c) => c.m), ['sendMessage', 'createForumTopic', 'sendMessage']);
 // 5) username yo'q → tg://user?id
 const noU = calls.at(-1)!; assert.ok(JSON.stringify(noU.b.reply_markup).includes('tg://user?id=333'));
+// 5b) maxfiylik tugmani taqiqlasa — tugmasiz qayta yuboriladi, yangi mavzu ochilmaydi
+db.prepare('DELETE FROM pay_notify WHERE payment_id = ?').run('aaaaaaaa02');
+calls.length = 0; failMsg = 'Bad Request: BUTTON_USER_PRIVACY_RESTRICTED'; fail = (m, b) => m === 'sendMessage' && JSON.stringify(b.reply_markup ?? '').includes('tg://user');
+assert.equal(await notifyPayment(db, api, 'claimed', 'aaaaaaaa02', env), true);
+assert.deepEqual(calls.map((c) => c.m), ['sendMessage', 'sendMessage']); assert.ok(!calls[1]!.b.reply_markup && String(calls[1]!.b.text).includes('Telegram ID 333'));
+// 5c) boshqa xato — har safar yangi mavzu ochilmaydi
+db.prepare('DELETE FROM pay_notify WHERE payment_id = ? AND event = ?').run('aaaaaaaa01', 'paid');
+calls.length = 0; failMsg = 'boom'; fail = (m) => m === 'sendMessage';
+assert.equal(await notifyPayment(db, api, 'paid', 'aaaaaaaa01', { ...env, ADMIN_TG_IDS: '' }), false);
+assert.ok(calls.length >= 1 && !calls.some((c) => c.m === 'createForumTopic'), 'noma’lum xatoda yangi mavzu ochilmaydi');
+failMsg = 'boom'; fail = () => false;
 // 6) Telegram ulanmagan → tugma yo'q; failed to'lov e'tiborsiz
 fail = () => false; calls.length = 0;
 db.prepare('UPDATE payments SET status = ? WHERE id = ?').run('pending', 'aaaaaaaa03');

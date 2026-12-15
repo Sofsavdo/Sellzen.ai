@@ -68,7 +68,7 @@ import { createGameDuel, getGameDuel, roundChallengeInfo, roundRating, setPlayNa
 import { assessmentUsage, hasLangAccess, refundAssessment, requirePaidAi, useAssessment } from './entitle';
 import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, syncTelegramGroupCommands, tgApi, tgUpload, verifyInitData, verifyWidget, webhookSecret } from './telegram';
 import { checkMember, CHANNEL, handleBot, type BotDeps } from './botFlow';
-import { activeTelegramReferralTerms, createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, listTelegramGroups, reconcileTelegramGroupRewards, telegramReferralCampaign, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
+import { activeTelegramReferralTerms, createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
 import { publicPacks } from './packs';
 import { ensureTasteTable, tasteView, tasteVoiceLeft } from './taste';
 import { ensurePayNotifyTable, notifyPayment, type PayEvent } from './payNotify';
@@ -238,6 +238,13 @@ if (bot) {
   };
   setTimeout(() => void tickGroupRewards(), 60_000).unref();
   setInterval(() => void tickGroupRewards(), 6 * 3_600_000).unref();
+  // Qayta ishga tushganda qolib ketgan vaqtinchalik guruh xabarlari va eski versiya qo'ygan «yozish taqiqi» (bir marta)
+  setTimeout(() => {
+    void sweepTempMessages(db, (m, b) => tgApi(bot.token, m, b)).catch(() => undefined);
+    void liftLegacyMutes(db, (m, b) => tgApi(bot.token, m, b))
+      .then((n) => { if (n) console.log('[telegram-group] eski yozish cheklovi olindi: %d a’zo', n); })
+      .catch((e) => console.error('[telegram-group] legacy unmute:', (e as Error).message));
+  }, 90_000).unref();
 }
 const tts = ttsConfigFromEnv(process.env.TTS_CACHE_DIR ?? `${dirname(DB_FILE)}/tts-cache`);
 
