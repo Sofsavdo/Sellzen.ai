@@ -1,5 +1,5 @@
 // Profil: do'stlarni taklif qilish — shaxsiy havola (sayt va Telegram), ulashish, statistika.
-import { Copy, Gift, Share2 } from 'lucide-react';
+import { ChevronDown, Copy, Gift, Send, Share2 } from 'lucide-react';
 import { trackUser } from '../lib/track';
 import { useState } from 'react';
 import { useCached } from '../lib/cached';
@@ -12,12 +12,13 @@ interface Ref {
   groupInviteUrl?: string | null;
 }
 
-export function InviteCard() {
+/** collapsible — profil boshida yig'iladigan ko'rinish (egasi, 2026-12-15: «qidirib topishlari qiyin»). */
+export function InviteCard({ collapsible = false }: { collapsible?: boolean } = {}) {
   const acc = getAccount();
   const [r] = useCached<Ref>('referral', acc?.token ?? '', acc ? () => fetch('/api/referral', { headers: { 'x-token': acc.token } }).then((x) => (x.ok ? (x.json() as Promise<Ref>) : null)) : null);
   const [msg, setMsg] = useState('');
   if (!acc) return null;
-  if (!r) return <section className="card invite-skel" aria-hidden="true" />; // birinchi ochilish: joy oldindan band
+  if (!r) return <section className={`card ${collapsible ? 'invite-fold-skel' : 'invite-skel'}`} aria-hidden="true" />; // birinchi ochilish: joy oldindan band
   const link = r.bot ? `https://t.me/${r.bot}?start=ref_${r.code}` : `${location.origin}/?ref=${r.code}`;
   const text = L('Men Sellzen’da ingliz tilini o‘rganyapman — sen ham qo‘shil:');
   const qualified = r.campaign?.qualified ?? 0;
@@ -29,15 +30,8 @@ export function InviteCard() {
     try { if (navigator.share) { await navigator.share({ title: 'Sellzen', text, url: link }); return; } } catch { /* bekor qilindi */ }
     await navigator.clipboard?.writeText(`${text} ${link}`).catch(() => undefined); setMsg(L('Havola nusxalandi'));
   };
-  return (
-    <section className="card invite">
-      <div className="row" style={{ gap: 12, alignItems: 'flex-start' }}>
-        <span className="blob orange"><Gift /></span>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <h3 style={{ margin: 0 }}>{L('Taklif havolangiz')}</h3>
-          <p className="muted" style={{ margin: '2px 0 10px' }}>{L('Do‘stingiz ro‘yxatdan o‘tib, birinchi darsni bajarsa — ikkalangizga +{0} XP.', [r.xpEach])}</p>
-        </div>
-      </div>
+  const intro = <p className="muted" style={{ margin: '2px 0 10px' }}>{L('Do‘stingiz ro‘yxatdan o‘tib, birinchi darsni bajarsa — ikkalangizga +{0} XP.', [r.xpEach])}</p>;
+  const body = (<>
       {r.campaign && next && (
         <div className="invite-goal">
           <p><b>{L('Guruhdagi {0} faol do‘st — {1}', [next.members, [next.days ? L('{0} kun Starter', [next.days]) : '', next.voiceMin ? L('{0} daqiqa AI ustoz', [next.voiceMin]) : '', next.discountPct ? L('Premium’ga {0}% chegirma', [next.discountPct]) : ''].filter(Boolean).join(' + ')])}</b></p>
@@ -45,7 +39,9 @@ export function InviteCard() {
           <small className="muted">{L('{0} ta taklif tasdiqlandi. Do‘st guruhda {1} kun qolib, {2} kanaliga obuna bo‘lib, Sellzen’da dars bajarishi kerak.', [qualified, r.campaign.holdDays, r.campaign.channelRef])}</small>
           {r.groupInviteUrl
             ? <div className="invite-link"><code>{r.groupInviteUrl.replace(/^https?:\/\//, '')}</code><button className="icon-btn sm" aria-label={L('Guruh havolasini nusxalash')} onClick={() => { void navigator.clipboard?.writeText(r.groupInviteUrl!).then(() => setMsg(L('Havola nusxalandi'))); }}><Copy size={16} /></button></div>
-            : <small className="muted">{L('Guruh shaxsiy havolasini olish uchun Sellzenbot’da /taklif buyrug‘ini yuboring.')}</small>}
+            : r.bot
+              ? <a className="btn sm" href={`https://t.me/${r.bot}?start=taklif`} target="_blank" rel="noreferrer"><Send size={14} /> {L('Guruh havolasini botdan olish')}</a>
+              : null}
         </div>
       )}
       <div className="invite-link"><code>{link.replace(/^https?:\/\//, '')}</code><button className="icon-btn sm" aria-label={L('Nusxalash')} onClick={() => { void navigator.clipboard?.writeText(link).then(() => setMsg(L('Havola nusxalandi'))); }}><Copy size={16} /></button></div>
@@ -54,6 +50,32 @@ export function InviteCard() {
         <button className="btn primary sm" onClick={() => void share()}><Share2 size={15} /> {L('Ulashish')}</button>
       </div>
       {msg && <p className="evidence">{msg}</p>}
+  </>);
+  if (collapsible) {
+    const summary = r.campaign && target
+      ? L('{0} / {1} do‘st · keyingi sovg‘agacha {2} ta', [qualified, target, Math.max(0, target - qualified)])
+      : L('Ro‘yxatdan o‘tgan: {0} · dars boshlagan: {1}', [r.invited, r.activated]);
+    return (
+      <details className="card invite invite-fold">
+        <summary>
+          <span className="blob orange"><Gift /></span>
+          <span className="invite-sum"><b>{L('Do‘stlarni taklif qilish')}</b><small className="muted">{summary}</small></span>
+          <ChevronDown className="invite-chev" size={18} aria-hidden="true" />
+        </summary>
+        <div className="invite-fold-body">{intro}{body}</div>
+      </details>
+    );
+  }
+  return (
+    <section className="card invite">
+      <div className="row" style={{ gap: 12, alignItems: 'flex-start' }}>
+        <span className="blob orange"><Gift /></span>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <h3 style={{ margin: 0 }}>{L('Taklif havolangiz')}</h3>
+          {intro}
+        </div>
+      </div>
+      {body}
     </section>
   );
 }

@@ -79,6 +79,9 @@ export default function Profile() {
         {bye && <SignOutDialog onClose={() => setBye(false)} />}
       </section>
 
+      {/* Do'stlarni taklif qilish — ismdan keyin, yig'iladigan (egasi, 2026-12-15: «qidirib topishlari qiyin») */}
+      {acc && <InviteCard collapsible />}
+
       {/* Hisob hech narsaga bog'lanmagan — bitta ixcham ogohlantirish (forma faqat bosilganda ochiladi) */}
       {acc && !acc.tg && (
         <section className="card save-acc" id="link-account">
@@ -146,11 +149,6 @@ export default function Profile() {
         <summary><h3 style={{ display: 'inline', margin: 0 }}>{L('Natijalar tarixi')}</h3></summary>
         <ResultList results={results} limit={10} moreHref="#/results" />
       </details>}
-
-      {acc && <>
-        <div className="section-title"><h2>{L('Do‘stlarim')}</h2></div>
-        <InviteCard />
-      </>}
 
       {/* 4. Ko'proq imkoniyatlar — ixcham qatorlar */}
       <div className="section-title"><h2>{L('Ko‘proq imkoniyatlar')}</h2></div>

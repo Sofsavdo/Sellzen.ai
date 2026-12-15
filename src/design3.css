@@ -2464,3 +2464,15 @@ select.lead-st.tone-mute { background-color: var(--surface-2); color: var(--ink-
 /* Bosh sahifa o'yinlar bloki bilan tugaydi: pastda ortiqcha bo'sh joy qolmasin (egasi, 2026-12-14) */
 main.container:has(> .home) { min-height: 0; padding-bottom: 12px; }
 body.has-planrun main.container:has(> .home) { padding-bottom: 96px; }
+
+/* Profil: yig'iladigan «Do'stlarni taklif qilish» (ism ostida) */
+.invite-fold > summary { display: flex; align-items: center; gap: 12px; cursor: pointer; list-style: none; min-height: 48px; }
+.invite-fold > summary::-webkit-details-marker { display: none; }
+.invite-fold .blob { width: 44px; height: 44px; flex: none; display: grid; place-items: center; }
+.invite-fold .blob svg { width: 20px; height: 20px; }
+.invite-sum { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.invite-sum small { font-size: 13px; }
+.invite-chev { flex: none; transition: transform .2s ease; color: var(--ink-2); }
+.invite-fold[open] .invite-chev { transform: rotate(180deg); }
+.invite-fold-body { margin-top: 12px; }
+.invite-fold-skel { min-height: 76px; }
