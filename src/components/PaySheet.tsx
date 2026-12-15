@@ -6,6 +6,7 @@ import { getAccount, type Account } from '../lib/account';
 import { confetti, sfx } from '../lib/fx';
 import { PAY_EVENT, type PayTrack, createPayment, fmtSum, openPaymentId, payCancel, payClaim, payConfig, payStatus, refreshEntitlements, rememberOpen, type PayView } from '../lib/pay';
 import { JoinForm } from './JoinForm';
+import { AdminContact } from './AdminContact';
 import { L } from '../i18n';
 
 type Stage = 'account' | 'creating' | 'pending' | 'success' | 'ended' | 'error' | 'receipt' | 'sent';
@@ -135,12 +136,12 @@ export function PaySheet() {
     try {
       const r = await payClaim(pay.id, await shrink(receipt));
       if (!r.ok) { setStage('success'); rememberOpen(null); void refreshEntitlements(); return; }
-      if (!r.sent) { setNote(L('Chekni yuborib bo‘lmadi. Chek rasmini adminga Telegramda yuboring: @{0}', [admin ?? 'Medik005'])); return; }
+      if (!r.sent) { setNote(L('Chekni yuborib bo‘lmadi. «Admin bilan bog‘lanish» tugmasini bosib, chek rasmini adminga Telegramda yuboring.')); return; }
       setStage('sent');
     } catch (e) { setNote((e as Error).message); }
     finally { setSending(false); }
   };
-  const adminLink = admin ? <a href={`https://t.me/${admin}`} target="_blank" rel="noreferrer">@{admin}</a> : <a href="#/support" onClick={() => setOpen(false)}>{L('Adminga yozish')}</a>;
+  const adminLink = <p className="center" style={{ margin: '8px 0 0' }}><AdminContact admin={admin} /></p>;
   const mm = Math.floor(left / 60), ss = String(left % 60).padStart(2, '0');
 
   return (
@@ -198,7 +199,7 @@ export function PaySheet() {
               </div>
             )}
             <div className="row"><button className="btn" onClick={cancel}>{L('Bekor qilish')}</button><button className="btn" onClick={() => void claim()}>{L('To‘ladim, lekin yoqilmadi')}</button></div>
-            <p className="muted center" style={{ fontSize: 13 }}>{L('Tushunmagan joyingiz bo‘lsa, adminga yozing:')} {adminLink}</p>
+            {adminLink}
           </div>
         )}
 
@@ -211,7 +212,7 @@ export function PaySheet() {
             </label>
             <button className="btn primary" style={{ width: '100%' }} disabled={!receipt || sending} onClick={() => void sendReceipt()}>{sending ? <Loader2 className="spin" size={16} /> : <Send size={16} />}  {L('Chekni yuborish')}</button>
             <div className="row"><button className="btn" onClick={() => setStage(left > 0 ? 'pending' : 'ended')}>{L('Orqaga')}</button></div>
-            <p className="muted center" style={{ fontSize: 13 }}>{L('Tushunmagan joyingiz bo‘lsa, adminga yozing:')} {adminLink}</p>
+            {adminLink}
           </div>
         )}
 
@@ -219,7 +220,7 @@ export function PaySheet() {
           <div className="center">
             <span className="paid-ico"><Check size={34} /></span>
             <p>{L('Chek adminga yuborildi. Admin tekshirgach, obunangiz yoqiladi.')}</p>
-            <p className="muted" style={{ fontSize: 13 }}>{L('Tushunmagan joyingiz bo‘lsa, adminga yozing:')} {adminLink}</p>
+            {adminLink}
             <button className="btn primary" onClick={() => setOpen(false)}>{L('Yopish')}</button>
           </div>
         )}
@@ -236,7 +237,7 @@ export function PaySheet() {
           <div className="center">
             <p>{L('To‘lov vaqti tugadi. Pulni o‘tkazgan bo‘lsangiz, chekni yuboring. O‘tkazmagan bo‘lsangiz, qaytadan boshlang.')}</p>
             <div className="row" style={{ justifyContent: 'center' }}>{pay && <button className="btn" onClick={() => void claim()}>{L('Chekni yuborish')}</button>}{want && <button className="btn primary" onClick={() => void begin(want)}>{L('Qayta to‘lash')}</button>}</div>
-            <p className="muted" style={{ fontSize: 13 }}>{L('Tushunmagan joyingiz bo‘lsa, adminga yozing:')} {adminLink}</p>
+            {adminLink}
           </div>
         )}
         {note && <p className="evidence center">{note}</p>}

@@ -17381,5 +17381,7 @@
  "Paket: ovozli suhbat (kichik)": "Pack: voice conversation (small)",
  "Tarif olsangiz, ustoz darhol ochiladi. Yoki pastdan daqiqa sotib olib, tarifsiz gaplashing.": "Get a plan and the tutor opens right away. Or buy minutes below and talk without a plan.",
  "Tarifsiz ham ishlaydi. Daqiqalar muddatsiz.": "Works without a plan too. Minutes never expire.",
- "Ustoz bilan gaplashish uchun daqiqa": "Minutes to talk with the tutor"
+ "Ustoz bilan gaplashish uchun daqiqa": "Minutes to talk with the tutor",
+ "Admin bilan bog‘lanish": "Contact the admin",
+ "Chekni yuborib bo‘lmadi. «Admin bilan bog‘lanish» tugmasini bosib, chek rasmini adminga Telegramda yuboring.": "Couldn't send the receipt. Tap «Contact the admin» and send the receipt photo to the admin on Telegram."
 }

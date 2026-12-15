@@ -17381,5 +17381,7 @@
  "Paket: ovozli suhbat (kichik)": "Баста: суҳбати овозӣ (хурд)",
  "Tarif olsangiz, ustoz darhol ochiladi. Yoki pastdan daqiqa sotib olib, tarifsiz gaplashing.": "Агар тариф гиред, устод дарҳол кушода мешавад. Ё аз поён дақиқа харида, бе тариф гап занед.",
  "Tarifsiz ham ishlaydi. Daqiqalar muddatsiz.": "Бе тариф ҳам кор мекунад. Дақиқаҳо мӯҳлат надоранд.",
- "Ustoz bilan gaplashish uchun daqiqa": "Дақиқаҳо барои суҳбат бо устод"
+ "Ustoz bilan gaplashish uchun daqiqa": "Дақиқаҳо барои суҳбат бо устод",
+ "Admin bilan bog‘lanish": "Тамос бо админ",
+ "Chekni yuborib bo‘lmadi. «Admin bilan bog‘lanish» tugmasini bosib, chek rasmini adminga Telegramda yuboring.": "Чекро фиристодан нашуд. Тугмаи «Тамос бо админ»-ро пахш карда, акси чекро ба админ дар Telegram фиристед."
 }

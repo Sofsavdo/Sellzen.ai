@@ -17381,5 +17381,7 @@
  "Paket: ovozli suhbat (kichik)": "Пакет: үн менен сүйлөшүү (кичине)",
  "Tarif olsangiz, ustoz darhol ochiladi. Yoki pastdan daqiqa sotib olib, tarifsiz gaplashing.": "Тариф алсаңыз, устат дароо ачылат. Же төмөндөн мүнөт сатып алып, тарифсиз сүйлөшүңүз.",
  "Tarifsiz ham ishlaydi. Daqiqalar muddatsiz.": "Тарифсиз да иштейт. Мүнөттөрдүн мөөнөтү жок.",
- "Ustoz bilan gaplashish uchun daqiqa": "Устат менен сүйлөшүү үчүн мүнөттөр"
+ "Ustoz bilan gaplashish uchun daqiqa": "Устат менен сүйлөшүү үчүн мүнөттөр",
+ "Admin bilan bog‘lanish": "Админ менен байланышуу",
+ "Chekni yuborib bo‘lmadi. «Admin bilan bog‘lanish» tugmasini bosib, chek rasmini adminga Telegramda yuboring.": "Чекти жөнөтүү мүмкүн болбоду. «Админ менен байланышуу» баскычын басып, чектин сүрөтүн админге Telegram аркылуу жөнөтүңүз."
 }
