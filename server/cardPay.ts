@@ -178,9 +178,13 @@ export function matchNotice(db: DatabaseSync, noticeId: number, opts: { apply: b
   const own = opts.scope === 'own' ? "AND hamyon_payment_id LIKE 'own\\_%' ESCAPE '\\'" : '';
   const rows = db.prepare(`SELECT * FROM payments WHERE hamyon_amount = ? AND status IN ('pending', 'prepared', 'cancelled', 'expired') AND created_at <= ? AND created_at >= ? ${own} ORDER BY created_at DESC`).all(n.amount, n.at + 60_000, now - opts.graceMs) as unknown as PaymentRow[];
   if (!rows.length) return done('no-payment');
+  // Hammaga bir xil summa (egasi, 2026-12-15): shu summadagi to'lovlar faqat BITTA odamniki bo'lsagina avtomatik yoqiladi.
+  // Ikki va undan ko'p odam (ochiq yoki yaqinda vaqti tugagan to'lov bilan) — taxmin qilmaymiz: chek orqali admin tasdiqlaydi.
+  // Shu sabab kech o'tkazilgan pul boshqa odamning ochiq to'loviga yozilib ketmaydi.
+  const players = new Set(rows.map((p) => p.player_id));
   const open = rows.filter((p) => isOpen(p.status));
-  const pick = open.length === 1 ? open[0]! : open.length === 0 && rows.length === 1 ? rows[0]! : null;
-  if (!pick) return done('ambiguous'); // bir nechta nomzod: odam hal qiladi (admin → qo'lda obuna berish)
+  const pick = players.size === 1 ? (open[0] ?? rows[0]!) : null;
+  if (!pick) return done('ambiguous'); // bir nechta nomzod: odam hal qiladi (chek → admin tasdig'i)
   if (!opts.apply) return done('would-deliver', pick.id);
   const r = applyResult(db, pick.id, 'paid', { paidAmount: n.amount }, now);
   return done(r === 'delivered' ? 'delivered' : r === 'already' ? 'already' : 'mismatch', pick.id);
@@ -239,24 +243,17 @@ export const releaseLease = (db: DatabaseSync, owner: string): void => { db.prep
 export const OWN_PREFIX = 'own_';
 export const MAX_OWN_BUMPS = 99;
 
-/** Bizning kartamizga to'lov: summa narx + 1, 2, … so'm (band summalar o'tkazib yuboriladi). */
+/** Bizning kartamizga to'lov. Egasi, 2026-12-15: hammaga bir xil summa (narxning o'zi, +1 so'msiz). */
 export function ownCardApi(db: DatabaseSync, cfgOrGetter: CardPayConfig | (() => CardPayConfig), nowFn: () => number = Date.now): HamyonApi {
   const getCfg = typeof cfgOrGetter === 'function' ? cfgOrGetter : () => cfgOrGetter;
   return {
     async create(orderId, amount, busy = new Set<number>()): Promise<Created> {
       const cfg = getCfg();
       const now = nowFn();
-      // band: oyna ichidagi ochiq to'lovlar + oyna tugagan, lekin hali yetkazilishi mumkin bo'lgan (grace) to'lovlar
-      const rows = db.prepare("SELECT hamyon_amount AS a FROM payments WHERE hamyon_amount IS NOT NULL AND status IN ('pending', 'prepared', 'cancelled', 'expired') AND created_at >= ? AND id <> ?").all(now - cfg.graceMs, orderId) as { a: number }[];
-      const taken = new Set<number>([...busy, ...rows.map((r) => r.a)]);
-      for (let k = 0; k <= MAX_OWN_BUMPS; k++) {
-        const cand = amount + k;
-        if (taken.has(cand)) continue;
-        const card = pickCard(db, cand, poolOf(cfg), now); // limit: sig'maydigan karta mijozga ko'rsatilmaydi
-        if (!card) throw new HamyonError('no card with free limit');
-        return { payment_id: `${OWN_PREFIX}${orderId}`, card: fmtCardNumber(card.number), amount: cand, expire_at: Math.floor((now + cfg.windowMs) / 1000) };
-      }
-      throw new HamyonError('no free amount');
+      const card = pickCard(db, amount, poolOf(cfg), now); // limit: sig'maydigan karta mijozga ko'rsatilmaydi
+      if (!card) throw new HamyonError('no card with free limit');
+      void busy;
+      return { payment_id: `${OWN_PREFIX}${orderId}`, card: fmtCardNumber(card.number), amount, expire_at: Math.floor((now + cfg.windowMs) / 1000) };
     },
     async status(paymentId): Promise<HamyonStatus> {
       const p = db.prepare('SELECT status, hamyon_amount, expire_at FROM payments WHERE hamyon_payment_id = ?').get(paymentId) as { status: string; hamyon_amount: number | null; expire_at: number | null } | undefined;
