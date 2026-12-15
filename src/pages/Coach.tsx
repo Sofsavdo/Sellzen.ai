@@ -170,7 +170,8 @@ export default function Coach() {
   const useLive = !!status?.live && liveSupported() && !liveFailed;
   const canListen = server || (typeof window !== 'undefined' && sttSupported());
 
-  const loadMinutes = () => { const a = getAccount(); if (a) void fetch('/api/coach/minutes', { headers: { 'x-token': a.token } }).then((r) => (r.ok ? r.json() : null)).then(setMinutes).catch(() => undefined); };
+  const [minutesErr, setMinutesErr] = useState(false); // daqiqalarni olib bo'lmadi — «Boshlash» bloklanmaydi, server o'zi tekshiradi
+  const loadMinutes = () => { const a = getAccount(); if (a) void fetch('/api/coach/minutes', { headers: { 'x-token': a.token } }).then((r) => (r.ok ? r.json() : null)).then((m) => { if (m) setMinutes(m); else setMinutesErr(true); }).catch(() => setMinutesErr(true)); };
   useEffect(() => { loadMinutes(); }, [acc]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { void coachStatus().then(setStatus); return () => { liveRefCall.current?.end(); liveRef.current = false; sig.current.cancelled = true; listenSig.current.cancelled = true; endRef.current?.(); stopSpeaking(); parkMic(); }; }, []);
   useEffect(() => { if (!live) return; const t = setInterval(() => setSecs((s) => { secsRef.current = s + 1; return s + 1; }), 1000); return () => clearInterval(t); }, [live]);
@@ -422,7 +423,7 @@ export default function Coach() {
         </div>
         {limitMsg && <LimitNote msg={limitMsg} kind={limitKind} subscribed={!!minutes?.subscribed} />}
                 {status && !status.coach && <p className="notice">{L('Sellzen tez orada ochiladi.')}</p>}
-        {acc ? <TutorSetup onStart={start} disabled={!status?.coach || minutes === null} /> : <JoinForm onJoined={setAcc} text={L('Suhbat uchun hisobingizga kiring.')} />}
+        {acc ? <TutorSetup onStart={start} disabled={!status?.coach || (minutes === null && !minutesErr)} /> : <JoinForm onJoined={setAcc} text={L('Suhbat uchun hisobingizga kiring.')} />}
       </section>
     </div>
   );
