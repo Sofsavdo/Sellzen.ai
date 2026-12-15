@@ -73,7 +73,7 @@ import { raceTick } from './groupRace';
 import { activeInviterStats, activeTelegramReferralTerms, announceWinnersTick, buildWinnersPost, publishWinners, postGroupMenu, startGroupQuiz, startGroupRace, createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
 import { publicPacks } from './packs';
 import { ensureTasteTable, tasteView, tasteVoiceLeft } from './taste';
-import { ensurePayNotifyTable, notifyPayment, type PayEvent } from './payNotify';
+import { ensurePayNotifyTable, notifyPayment, trackLabel, type PayEvent } from './payNotify';
 import { botProfile } from './botProfile';
 import { isAdminTg, statNumbers, statText } from './botStats';
 import { adminChats, adminFileOf, adminReply, adminThread, resendUndelivered, askAssistant, ensureSupportTables, fileOf, handleAdminReply, handleGroupSetup, handleTopicMessage, listThreads, setDone, supportGroup, waitingCount, listMessages, sendToAdmins, supportUsername, unreadCount, type SupportDeps } from './support';
@@ -1383,7 +1383,7 @@ const httpServer = createServer(async (req, res) => {
     }
     // ---------------- To'lov (Hamyon) ----------------
     if (req.method === 'GET' && url.pathname === '/api/pay/config') {
-      return send(res, 200, { enabled: payReady(), demo: DEMO, limits: publicLimits(), packs: publicPacks(), promo: { ...publicPromo(db), now: Date.now() }, periods: PERIODS.map((p) => ({ days: p.days, label: p.label, note: p.note ?? null, prices: Object.fromEntries(PLAN_IDS.map((t) => [t, priceFor(t, p.days)])) })) });
+      return send(res, 200, { enabled: payReady(), demo: DEMO, admin: supportUsername(), limits: publicLimits(), packs: publicPacks(), promo: { ...publicPromo(db), now: Date.now() }, periods: PERIODS.map((p) => ({ days: p.days, label: p.label, note: p.note ?? null, prices: Object.fromEntries(PLAN_IDS.map((t) => [t, priceFor(t, p.days)])) })) });
     }
     if (req.method === 'GET' && url.pathname === '/api/me') { const tk = String(req.headers['x-token'] ?? ''); const e = entitlements(db, tk); const pid = byToken(db, tk).id; const xl = reqLang(req); if (/^(uz|en|ru|kk|ky|tg)$/.test(xl)) db.prepare('UPDATE players SET lang = ? WHERE id = ?').run(xl, pid); return send(res, 200, { ...e, ai: assessmentUsage(db, pid), taste: tasteView(db, pid), role: roleOf(db, pid), photo: (db.prepare('SELECT photo_url FROM players WHERE id = ?').get(pid) as { photo_url: string | null } | undefined)?.photo_url ?? null }); }
     if (req.method === 'POST' && url.pathname === '/api/pay/create') {
@@ -1397,7 +1397,33 @@ const httpServer = createServer(async (req, res) => {
     }
     // «Men o'tkazdim» belgisi (diagnostika: to'ladim degan, lekin tushmagan to'lovlar admin tekshiruvida)
     const pc = url.pathname.match(/^\/api\/pay\/claim\/([a-f0-9]{8,40})$/);
-    if (pc && req.method === 'POST') { const ok = markClaimed(db, String(req.headers['x-token'] ?? ''), pc[1]!); if (ok) payNotice('claimed', pc[1]!); return send(res, 200, { ok }); }
+    // Egasi, 2026-12-15: «To'ladim» faqat chek rasmi bilan — chek o'quvchining admin chatiga (Telegram) boradi, admin tekshirib qo'lda ochadi.
+    if (pc && req.method === 'POST') {
+      const tk = String(req.headers['x-token'] ?? '');
+      const me = byToken(db, tk);
+      if (!isPrivateIp(ip)) { supportByIp.check(ip); supportByIp.fail(ip); }
+      const b = await readJson(req, 4_500_000);
+      const f = (b.file && typeof b.file === 'object' ? b.file : null) as Record<string, unknown> | null;
+      const type = String(f?.type ?? '');
+      if (!f || !/^image\/(jpeg|png|webp|heic|heif)$/i.test(type)) throw new ApiError(400, 'Chek rasmini (skrinshot) yuklang');
+      const bytes = Buffer.from(String(f.data ?? ''), 'base64');
+      if (!bytes.length) throw new ApiError(400, 'Chek rasmini (skrinshot) yuklang');
+      if (bytes.length > 3 * 1024 * 1024) throw new ApiError(413, 'Rasm 3 MB dan kichik bo‘lsin');
+      const ok = markClaimed(db, tk, pc[1]!);
+      if (!ok) return send(res, 200, { ok, sent: false });
+      const pay = db.prepare('SELECT track, days, amount, hamyon_amount FROM payments WHERE id = ?').get(pc[1]!) as { track: string; days: number; amount: number; hamyon_amount: number | null };
+      const name = String(f.name ?? 'chek.jpg').replace(/[^\w.\- ()]/g, '_').slice(0, 80) || 'chek.jpg';
+      let sent = false;
+      if (bot) {
+        try {
+          const sum = String(Math.round(pay.hamyon_amount ?? pay.amount)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+          await sendToAdmins(db, supportDeps(), me.id, { text: `🧾 To‘lov cheki: ${trackLabel(pay.track, pay.days)} · ${sum} so‘m · ID ${pc[1]!.slice(0, 8)}`, file: { name, type, bytes } });
+          sent = true;
+        } catch (e) { console.error('[pay] chek adminga yuborilmadi:', (e as Error).message); }
+      }
+      payNotice('claimed', pc[1]!);
+      return send(res, 200, { ok, sent });
+    }
     const ps = url.pathname.match(/^\/api\/pay\/(status|cancel)\/([a-f0-9]{8,40})$/);
     if (ps && req.method === (ps[1] === 'status' ? 'GET' : 'POST')) {
       const tok = String(req.headers['x-token'] ?? '');

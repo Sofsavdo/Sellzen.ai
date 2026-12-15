@@ -6,7 +6,7 @@ import { applyServerLimits, type PayPlanId } from '../config';
 import { L } from '../i18n';
 
 export interface PackInfo { track: 'pack_voice' | 'pack_writing' | 'pack_speaking'; kind: 'voice' | 'writing' | 'speaking'; price: number; qty: number }
-export interface PayConfig { enabled: boolean; demo: boolean; packs?: PackInfo[]; promo?: { startsAt: number | null; endsAt: number | null; now: number }; limits?: import('../config').ServerLimits; periods: { days: number; label: string; note?: string | null; prices: Record<PayPlanId, number> }[] }
+export interface PayConfig { enabled: boolean; demo: boolean; admin?: string | null; packs?: PackInfo[]; promo?: { startsAt: number | null; endsAt: number | null; now: number }; limits?: import('../config').ServerLimits; periods: { days: number; label: string; note?: string | null; prices: Record<PayPlanId, number> }[] }
 export interface PayView { id: string; status: 'pending' | 'prepared' | 'success' | 'cancelled' | 'failed' | 'expired'; track: string; days: number; amount: number; list_amount?: number | null; promo_pct?: number | null; pay_amount: number | null; card: string | null; expire_at: number; expires_in: number }
 
 /** lang_a1_ru — bitta tilning A1 qismi (bir martalik), lang_a2_ru — A2+ (30 kun). */
@@ -59,7 +59,11 @@ export const createPayment = (track: PayTrack, days: number): Promise<PayView> =
   api<PayView>('/api/pay/create', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: getAccount()?.token ?? '', track, days }) });
 export const payStatus = (id: string): Promise<PayView> => api<PayView>(`/api/pay/status/${id}`, { headers: hdr() });
 /** «Men o'tkazdim»: serverda belgilanadi (diagnostika va qo'lda tekshirish uchun); xato bo'lsa ham to'lov oqimi davom etadi. */
-export const payClaim = (id: string): Promise<unknown> => api(`/api/pay/claim/${id}`, { method: 'POST', headers: hdr() }).catch(() => undefined);
+/** «To'ladim»: chek rasmi bilan (egasi, 2026-12-15) — chek adminga boradi, admin tekshirib obunani ochadi. */
+export async function payClaim(id: string, file: File): Promise<{ ok: boolean; sent: boolean }> {
+  const data = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] ?? ''); r.onerror = () => rej(new Error('Rasmni o‘qib bo‘lmadi')); r.readAsDataURL(file); });
+  return api(`/api/pay/claim/${id}`, { method: 'POST', headers: { ...hdr(), 'content-type': 'application/json' }, body: JSON.stringify({ file: { name: file.name, type: file.type, data } }) });
+}
 export const payCancel = (id: string, why?: string): Promise<PayView> => api<PayView>(`/api/pay/cancel/${id}`, { method: 'POST', headers: { ...hdr(), 'content-type': 'application/json' }, body: JSON.stringify({ why }) });
 
 export const rememberOpen = (id: string | null): void => { try { if (id) localStorage.setItem(OPEN_KEY, id); else localStorage.removeItem(OPEN_KEY); } catch { /* */ } };
