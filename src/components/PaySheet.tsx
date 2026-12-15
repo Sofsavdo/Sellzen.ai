@@ -181,8 +181,7 @@ export function PaySheet() {
             </button>
             <div className={`pay-timer ${left < 60 ? 'low' : ''}`}><Clock size={16} />  {L('Qolgan vaqt:')} <b>{mm}:{ss}</b></div>
             <ol className="pay-steps">
-              <li>{L('Bank ilovangizda kartaga o‘tkazmani oching.')}</li>
-              <li>{L('Shu karta raqamiga aynan shu summani o‘tkazing.')}</li>
+              <li>{L('Bank ilovangizda shu karta raqamiga shu summani o‘tkazing.')}</li>
               <li>{L('Obuna o‘zi yoqiladi. Hech narsa bosish shart emas.')}</li>
             </ol>
             <p className="evidence"><Loader2 className="spin" size={14} />  {L('To‘lovingizni kutyapmiz…')}</p>
@@ -211,7 +210,7 @@ export function PaySheet() {
             </label>
             <button className="btn primary" style={{ width: '100%' }} disabled={!receipt || sending} onClick={() => void sendReceipt()}>{sending ? <Loader2 className="spin" size={16} /> : <Send size={16} />}  {L('Chekni yuborish')}</button>
             <div className="row"><button className="btn" onClick={() => setStage(left > 0 ? 'pending' : 'ended')}>{L('Orqaga')}</button></div>
-            <p className="muted center" style={{ fontSize: 13 }}>{L('Savol bo‘lsa, adminga yozing:')} {adminLink}</p>
+            <p className="muted center" style={{ fontSize: 13 }}>{L('Tushunmagan joyingiz bo‘lsa, adminga yozing:')} {adminLink}</p>
           </div>
         )}
 
@@ -219,7 +218,7 @@ export function PaySheet() {
           <div className="center">
             <span className="paid-ico"><Check size={34} /></span>
             <p>{L('Chek adminga yuborildi. Admin tekshirgach, obunangiz yoqiladi.')}</p>
-            <p className="muted" style={{ fontSize: 13 }}>{L('Savol bo‘lsa:')} {adminLink}</p>
+            <p className="muted" style={{ fontSize: 13 }}>{L('Tushunmagan joyingiz bo‘lsa, adminga yozing:')} {adminLink}</p>
             <button className="btn primary" onClick={() => setOpen(false)}>{L('Yopish')}</button>
           </div>
         )}
@@ -236,7 +235,7 @@ export function PaySheet() {
           <div className="center">
             <p>{L('To‘lov vaqti tugadi. Pulni o‘tkazgan bo‘lsangiz, chekni yuboring. O‘tkazmagan bo‘lsangiz, qaytadan boshlang.')}</p>
             <div className="row" style={{ justifyContent: 'center' }}>{pay && <button className="btn" onClick={() => void claim()}>{L('Chekni yuborish')}</button>}{want && <button className="btn primary" onClick={() => void begin(want)}>{L('Qayta to‘lash')}</button>}</div>
-            <p className="muted" style={{ fontSize: 13 }}>{L('Savol bo‘lsa, adminga yozing:')} {adminLink}</p>
+            <p className="muted" style={{ fontSize: 13 }}>{L('Tushunmagan joyingiz bo‘lsa, adminga yozing:')} {adminLink}</p>
           </div>
         )}
         {note && <p className="evidence center">{note}</p>}

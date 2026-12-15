@@ -875,6 +875,10 @@ const httpServer = createServer(async (req, res) => {
       if (r === 'missing') throw new ApiError(404, 'To‘lov topilmadi');
       if (r === 'not-allowed') throw new ApiError(409, 'Bu holatdagi to‘lovni tasdiqlab bo‘lmaydi');
       audit(db, me.id, 'pay.approve', apr[1]!, { result: r });
+      if (r === 'delivered' && bot) { // o'quvchi chek yuborgan bo'lsa, natijani kutib o'tirmasin: botdan xabar
+        const u = db.prepare('SELECT pl.tg_id AS tg, pl.lang AS lang FROM payments p JOIN players pl ON pl.id = p.player_id WHERE p.id = ?').get(apr[1]!) as { tg: number | null; lang: string | null } | undefined;
+        if (u?.tg) void tgApi(bot.token, 'sendMessage', { chat_id: u.tg, text: trServer(db, u.lang ?? undefined, '✅ To‘lovingiz tasdiqlandi. Obunangiz yoqildi.'), ...(bot.publicUrl ? { reply_markup: { inline_keyboard: [[{ text: trServer(db, u.lang ?? undefined, '📚 Darslarni boshlash'), web_app: { url: appUrl(bot.publicUrl, '/') } }]] } } : {}) }).catch(() => undefined);
+      }
       return send(res, 200, { result: r });
     }
     if (url.pathname === '/api/admin/pass-promo' && (req.method === 'GET' || req.method === 'PUT')) {

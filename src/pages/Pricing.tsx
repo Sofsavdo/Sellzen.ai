@@ -102,7 +102,9 @@ export default function Pricing() {
       <div className="card">
         <details className="fold"><summary>{L('To‘lov qanday ishlaydi')}</summary>
         <ul className="plain">
-          <li>{L('To‘lov bank kartasiga o‘tkazma orqali: ilova aniq summa va karta raqamini ko‘rsatadi, o‘tkazma qilingach obuna bir necha soniyada o‘zi yoqiladi.')}</li>
+          <li>{L('Ilova ko‘rsatgan karta raqamiga aynan ko‘rsatilgan summani o‘tkazing. Obuna o‘zi yoqiladi, hech narsa bosish shart emas.')}</li>
+          <li>{L('Obuna yoqilmasa, «To‘ladim, lekin yoqilmadi» tugmasini bosib, chek rasmini yuboring.')}</li>
+          <li>{L('Tushunmagan joyingiz bo‘lsa, adminga yozing:')} <a href={`https://t.me/${cfg?.admin ?? 'Medik005'}`} target="_blank" rel="noopener noreferrer">@{cfg?.admin ?? 'Medik005'}</a></li>
           <li>{L('Obuna avtomatik yangilanmaydi — muddat tugagach, xohlasangiz qayta to‘laysiz.')}</li>
           <li>{L('Obuna hisobingizga yoziladi: boshqa qurilmada ham shu hisob bilan kirasiz.')}</li>
         </ul>

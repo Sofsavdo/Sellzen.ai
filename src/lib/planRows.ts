@@ -12,16 +12,17 @@ const plan = (id: PlanId) => SALE_PLANS.find((p) => p.id === id)!;
 function values(t: Tier): Record<string, { v: string; weak?: boolean }> {
   const f = FREE_INFO;
   // Limit 0 bo'lsa "haftasiga 0 Writing + 0 Speaking" emas, oddiy "yo‘q" — kartada nol imkoniyat sifatida ko'rinmasin.
-  const none = { v: L('yo‘q'), weak: true };
+  const none = { v: L('faqat tarifda'), weak: true }; // «yo‘q» — «ishlamayapti» deb o'qilardi
   const freeAi = f.writingPerWeek > 0 || f.speakingPerWeek > 0 ? { v: L('haftasiga {0} Writing + {1} Speaking', [f.writingPerWeek, f.speakingPerWeek]), weak: true } : none;
   const ai = (id: PlanId) => { const p = plan(id); return p.writing > 0 || p.speaking > 0 ? { v: L('oyiga {0} Writing + {1} Speaking', [p.writing, p.speaking]) } : freeAi; };
   const voice = (id: PlanId) => { const p = plan(id); return { v: p.voiceDaily ? L('kuniga {0} daqiqa', [p.voiceDaily]) : L('oyiga {0} daqiqa', [p.voiceMin]) }; };
-  const dailyOne = { v: L('har 5 soatda {0} ta dars', [f.lessonsPerDay]), weak: true };
+  const per = f.windowHours >= 24 ? L('kuniga {0} ta yangi dars', [f.lessonsPerDay]) : L('har {0} soatda {1} ta yangi dars', [f.windowHours, f.lessonsPerDay]); // admin paneldagi oyna (ilgari «5 soat» qattiq yozilgan edi)
+  const dailyOne = { v: per, weak: true };
   if (t === 'free') return {
-    en: dailyOne, lang: { v: L('boshlanish bepul'), weak: true }, exam: { v: L('mock testlar + har 5 soatda {0} dars', [f.lessonsPerDay]), weak: true },
+    en: dailyOne, lang: { v: L('boshlanish bepul'), weak: true }, exam: { v: L('mock testlar + {0}', [per]), weak: true },
     ai: freeAi, voice: f.liveMinutesPerWeek > 0 ? { v: L('haftasiga {0} daqiqa', [f.liveMinutesPerWeek]), weak: true } : none,
   };
-  if (t === 'general') return { en: { v: L('cheksiz') }, lang: { v: L('hammasi ochiq') }, exam: { v: L('mock testlar + har 5 soatda {0} dars', [f.lessonsPerDay]), weak: true }, ai: ai('general'), voice: voice('general') };
+  if (t === 'general') return { en: { v: L('cheksiz') }, lang: { v: L('hammasi ochiq') }, exam: { v: L('mock testlar + {0}', [per]), weak: true }, ai: ai('general'), voice: voice('general') };
   return { en: { v: L('cheksiz') }, lang: { v: L('hammasi ochiq') }, exam: { v: L('to‘liq tayyorgarlik') }, ai: ai(t), voice: voice(t) };
 }
 

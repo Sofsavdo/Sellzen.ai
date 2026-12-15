@@ -58,10 +58,9 @@ export async function refreshEntitlements(): Promise<void> {
 export const createPayment = (track: PayTrack, days: number): Promise<PayView> =>
   api<PayView>('/api/pay/create', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: getAccount()?.token ?? '', track, days }) });
 export const payStatus = (id: string): Promise<PayView> => api<PayView>(`/api/pay/status/${id}`, { headers: hdr() });
-/** «Men o'tkazdim»: serverda belgilanadi (diagnostika va qo'lda tekshirish uchun); xato bo'lsa ham to'lov oqimi davom etadi. */
 /** «To'ladim»: chek rasmi bilan (egasi, 2026-12-15) — chek adminga boradi, admin tekshirib obunani ochadi. */
 export async function payClaim(id: string, file: File): Promise<{ ok: boolean; sent: boolean }> {
-  const data = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] ?? ''); r.onerror = () => rej(new Error('Rasmni o‘qib bo‘lmadi')); r.readAsDataURL(file); });
+  const data = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] ?? ''); r.onerror = () => rej(new Error(L('Rasmni o‘qib bo‘lmadi'))); r.readAsDataURL(file); });
   return api(`/api/pay/claim/${id}`, { method: 'POST', headers: { ...hdr(), 'content-type': 'application/json' }, body: JSON.stringify({ file: { name: file.name, type: file.type, data } }) });
 }
 export const payCancel = (id: string, why?: string): Promise<PayView> => api<PayView>(`/api/pay/cancel/${id}`, { method: 'POST', headers: { ...hdr(), 'content-type': 'application/json' }, body: JSON.stringify({ why }) });
