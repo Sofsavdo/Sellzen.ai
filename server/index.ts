@@ -68,6 +68,7 @@ import { createGameDuel, getGameDuel, roundChallengeInfo, roundRating, setPlayNa
 import { assessmentUsage, hasLangAccess, refundAssessment, requirePaidAi, useAssessment } from './entitle';
 import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, syncTelegramGroupCommands, tgApi, tgUpload, verifyInitData, verifyWidget, webhookSecret } from './telegram';
 import { checkMember, CHANNEL, handleBot, type BotDeps } from './botFlow';
+import { closeDuePolls, closePoll, createPoll, deletePoll, duplicatePoll, ensureTelegramPollTables, handlePollUpdate, listPolls, pollVoters, postPoll, updatePoll } from './telegramPolls';
 import { activeInviterStats, activeTelegramReferralTerms, announceWinnersTick, buildWinnersPost, publishWinners, createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
 import { publicPacks } from './packs';
 import { ensureTasteTable, tasteView, tasteVoiceLeft } from './taste';
@@ -151,6 +152,7 @@ function botLangOf(tgId: number): string | undefined {
 }
 ensureSettings(db); // admin paneldagi limitlar va narxlar (Railway qiymatidan ustun)
 ensureTelegramGroupTables(db); // Sellzen Telegram guruh moderatsiyasi va taklif kampaniyasi
+ensureTelegramPollTables(db); // guruh so'rovnomalari (admin panel)
 startAutoBackup(DB_FILE); // kunlik zaxira nusxa: <DB papkasi>/backups, 14 kun
 expireIdleSessions(db); setInterval(() => expireIdleSessions(db), 86_400_000).unref(); purgeCreatorData(db); setInterval(() => purgeCreatorData(db), 86_400_000).unref(); // creator click/barmoq izi saqlash muddati
 // Mukofotni avtomatik hisoblash: yoqilgan qoida bo'lsagina; yozuvlar faqat "kutilmoqda" (admin tasdiqlamaguncha hech narsa o'tmaydi). Har 6 soatda; kutish davri (hold) o'tgan hodisalar olinadi.
@@ -239,6 +241,7 @@ if (bot) {
   setTimeout(() => void tickGroupRewards(), 60_000).unref();
   setInterval(() => void tickGroupRewards(), 6 * 3_600_000).unref();
   // Haftalik taklif g'oliblari e'loni (admin yoqqan bo'lsa, belgilangan kun va soatda)
+  setInterval(() => { void closeDuePolls(db, (m, b) => tgApi(bot.token, m, b)).then((n) => { if (n) console.log('[telegram-poll] vaqti o‘tgan so‘rovnoma yopildi: %d', n); }).catch(() => undefined); }, 5 * 60_000).unref();
   setInterval(() => { void announceWinnersTick(db, (m, b) => tgApi(bot.token, m, b)).then((n) => { if (n) console.log('[telegram-group] g‘oliblar e’lon qilindi: %d guruh', n); }).catch(() => undefined); }, 15 * 60_000).unref();
   // Qayta ishga tushganda qolib ketgan vaqtinchalik guruh xabarlari va eski versiya qo'ygan «yozish taqiqi» (bir marta)
   setTimeout(() => {
@@ -550,6 +553,7 @@ const httpServer = createServer(async (req, res) => {
         },
       };
       void (async () => {
+        if (handlePollUpdate(db, upd)) return; // guruh so'rovnomasi natijalari
         const groupHandled = await handleTelegramGroupUpdate(db, api, upd, botUsername);
         if (!groupHandled) await handleBot(upd, botDeps);
       })().catch((e) => console.error('[bot]', (e as Error).message));
@@ -592,6 +596,30 @@ const httpServer = createServer(async (req, res) => {
         return send(res, 200, { groups: listTelegramGroups(db) });
       }
     }
+    // Guruh so'rovnomalari: ro'yxat/yaratish, tahrirlash/o'chirish, yuborish, yopish, nusxa, ovoz berganlar (anonim bo'lmasa)
+    if (url.pathname === '/api/admin/telegram-polls' || url.pathname.startsWith('/api/admin/telegram-polls/')) {
+      const me = requireRole(db, String(req.headers['x-token'] ?? ''), []);
+      const chatRef = listTelegramGroups(db)[0]?.chatRef;
+      if (!chatRef) throw new ApiError(404, 'Guruh sozlanmagan');
+      const tgCall = (m: string, b: Record<string, unknown>) => { if (!bot) throw new ApiError(503, 'Telegram bot sozlanmagan'); return tgApi(bot.token, m, b); };
+      if (url.pathname === '/api/admin/telegram-polls') {
+        if (req.method === 'GET') return send(res, 200, { polls: listPolls(db, chatRef) });
+        if (req.method === 'POST') { const p = createPoll(db, chatRef, await readJson(req, 8192)); audit(db, me.id, 'telegram.poll.create', p.id, { question: p.question }); return send(res, 200, { poll: p, polls: listPolls(db, chatRef) }); }
+      }
+      const pm = url.pathname.match(/^\/api\/admin\/telegram-polls\/([a-f0-9]{16})(?:\/(post|close|duplicate|voters))?$/);
+      if (pm) {
+        const [, id, act] = pm;
+        if (!act && req.method === 'PUT') { const p = updatePoll(db, id!, await readJson(req, 8192)); audit(db, me.id, 'telegram.poll.update', id!, {}); return send(res, 200, { poll: p, polls: listPolls(db, chatRef) }); }
+        if (!act && req.method === 'DELETE') { deletePoll(db, id!); audit(db, me.id, 'telegram.poll.delete', id!, {}); return send(res, 200, { polls: listPolls(db, chatRef) }); }
+        if (act === 'voters' && req.method === 'GET') return send(res, 200, { voters: pollVoters(db, id!) });
+        if (act && req.method === 'POST') {
+          const p = act === 'post' ? await postPoll(db, tgCall, id!) : act === 'close' ? await closePoll(db, tgCall, id!) : duplicatePoll(db, id!);
+          audit(db, me.id, `telegram.poll.${act}`, id!, {});
+          return send(res, 200, { poll: p, polls: listPolls(db, chatRef) });
+        }
+      }
+      throw new ApiError(404, 'Topilmadi');
+    }
     // Taklif g'oliblari: GET — ko'rib chiqish (guruhga hech narsa yozilmaydi), POST — hozir e'lon qilish
     if (url.pathname === '/api/admin/telegram-groups/winners' && (req.method === 'GET' || req.method === 'POST')) {
       const me = requireRole(db, String(req.headers['x-token'] ?? ''), []);
@@ -609,7 +637,7 @@ const httpServer = createServer(async (req, res) => {
       await tgApi(bot.token, 'setWebhook', {
         url: `${bot.publicUrl}/api/telegram/webhook`,
         secret_token: webhookSecret(bot.token),
-        allowed_updates: ['message', 'edited_message', 'callback_query', 'chat_member', 'my_chat_member'],
+        allowed_updates: ['message', 'edited_message', 'callback_query', 'chat_member', 'my_chat_member', 'poll', 'poll_answer'],
         drop_pending_updates: false,
       });
       const info = await tgApi<{ url: string; pending_update_count?: number; last_error_message?: string; allowed_updates?: string[] }>(bot.token, 'getWebhookInfo', {});
