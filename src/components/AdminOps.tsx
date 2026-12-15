@@ -12,7 +12,10 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return j as T;
 }
 const ROLE_UZ: Record<string, string> = { admin: 'admin', methodologist: L('metodist'), creator: L('hamkor (bloger)'), teacher: L('o‘qituvchi'), sales: L('operator (sotuv)') };
-const TRACK_UZ: Record<string, string> = { exam: L('Imtihon'), grammar: 'General English', mocks: L('Mock'), general: 'Starter', all: 'Premium', premium: 'VIP', voice: L('Ovozli ustoz'), lang: L('Tillar') };
+const TRACK_UZ: Record<string, string> = { exam: L('Imtihon (eski)'), grammar: 'General English', mocks: L('Mock'), general: 'Starter', all: 'Premium', premium: L('VIP (eski)'), voice: L('Ovozli ustoz'), lang: L('Tillar'),
+  pack_voice5: L('Paket: ovoz 5 daqiqa'), pack_voice: L('Paket: ovoz 15 daqiqa'), pack_writing: L('Paket: Writing'), pack_speaking: L('Paket: Speaking'), pass_day: L('Kunlik ruxsat'), pass_week: L('Haftalik ruxsat') };
+/** Noma'lum (masalan lang_a1_ru) tariflar uchun ham o'qiladigan nom */
+const trackName = (t: string): string => TRACK_UZ[t] ?? (/^lang_(a\d)_(\w+)$/.test(t) ? L('Til ochish: {0} {1}', [t.split('_')[2]!.toUpperCase(), t.split('_')[1]!.toUpperCase()]) : t);
 const STATUS_UZ: Record<string, string> = { success: L('to‘langan'), pending: L('kutilmoqda'), prepared: L('kutilmoqda'), cancel: L('bekor'), cancelled: L('bekor'), expired: L('muddati o‘tgan'), error: L('xato') };
 /** All Access = barcha yo'llar bir xil muddatgacha: bitta qator bo'lib ko'rinadi. */
 function groupSubs(subs: { track: string; until: number }[]): { track: string; until: number }[] {
@@ -55,7 +58,7 @@ export function UsersPanel() {
   const now = Date.now();
   const cols: Col<User>[] = [
     { key: 'nick', label: L('O‘quvchi'), primary: true, value: (u) => u.nickname, render: (u) => <><b>{u.nickname}</b>{u.role && <> <Tone tone="info">{ROLE_UZ[u.role] ?? u.role}</Tone></>}<span className="a-sub">{L('Qo‘shilgan: {0}', [fmtDateTime(u.createdAt)])}</span></> },
-    { key: 'sub', label: L('Obuna'), value: (u) => Math.max(0, ...u.subs.map((s) => s.until)), render: (u) => { const a = groupSubs(u.subs.filter((s) => s.until > now)); return a.length ? <div className="a-actions" style={{ gap: 4 }}>{a.map((s) => <Tone key={s.track} tone="ok">{TRACK_UZ[s.track] ?? s.track} · {fmtDate(s.until)}</Tone>)}</div> : <Tone tone="mute">{L('Bepul')}</Tone>; } },
+    { key: 'sub', label: L('Obuna'), value: (u) => Math.max(0, ...u.subs.map((s) => s.until)), render: (u) => { const a = groupSubs(u.subs.filter((s) => s.until > now)); return a.length ? <div className="a-actions" style={{ gap: 4 }}>{a.map((s) => <Tone key={s.track} tone="ok">{trackName(s.track)} · {fmtDate(s.until)}</Tone>)}</div> : <Tone tone="mute">{L('Bepul')}</Tone>; } },
     { key: 'paid', label: L('To‘lagan'), align: 'right', value: (u) => u.paidSum, render: (u) => (u.paidCount ? <span className="a-num"><b>{fmtSum(u.paidSum)}</b><span className="a-sub">{L('{0} ta to‘lov', [u.paidCount])}</span></span> : '—') },
     { key: 'xp', label: L('XP'), align: 'right', value: (u) => u.xp, render: (u) => <span className="a-num">{u.xp.toLocaleString('ru-RU')}<span className="a-sub">🔥 {u.streak}</span></span> },
     { key: 'seen', label: L('Oxirgi faollik'), value: (u) => u.updatedAt, render: (u) => <span>{ago(u.updatedAt)}<span className="a-sub">{fmtDateTime(u.updatedAt)}</span></span> },
@@ -73,7 +76,7 @@ export function UsersPanel() {
         ]}
         expand={(u) => open?.id !== u.id ? null : open.what === 'history' ? <UserTimeline id={u.id} /> : (
           <form className="a-form" onSubmit={(e) => { e.preventDefault(); void give(u.nickname); }}>
-            <label>{L('Tarif')}<select value={plan} onChange={(e) => setPlan(e.target.value)}>{['all', 'premium', 'general', 'exam', 'lang'].map((t) => <option key={t} value={t}>{TRACK_UZ[t]}</option>)}</select></label>
+            <label>{L('Tarif')}<select value={plan} onChange={(e) => setPlan(e.target.value)}>{['all', 'general'].map((t) => <option key={t} value={t}>{TRACK_UZ[t]}</option>)}</select></label>
             <label>{L('Muddat')}<select value={days} onChange={(e) => setDays(Number(e.target.value))}>{[7, 30, 90, 365].map((d) => <option key={d} value={d}>{L('{0} kun', [d])}</option>)}</select></label>
             <label style={{ flex: '1 1 200px' }}>{L('Sabab (majburiy)')}<input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder={L('masalan: to‘lov kvitansiyasi')} /></label>
             <button className="btn sm primary" type="submit" disabled={busy}>{L('{0} ga obuna berish', [u.nickname])}</button>
@@ -108,7 +111,7 @@ export function PaymentsPanel() {
   const cols: Col<Payment>[] = [
     { key: 'time', label: L('Vaqt'), primary: true, value: (p) => p.created_at, render: (p) => <><b>{fmtDateTime(p.created_at)}</b>{p.claimed_at ? <span className="a-sub">{L('«O‘tkazdim» bosildi: {0}', [fmtDateTime(p.claimed_at)])}</span> : null}{p.paid_at ? <span className="a-sub ok">{L('To‘langan: {0}', [fmtDateTime(p.paid_at)])}</span> : null}</> },
     { key: 'nick', label: L('O‘quvchi'), value: (p) => p.nickname, render: (p) => <b>{p.nickname}</b> },
-    { key: 'track', label: L('Tarif'), value: (p) => `${TRACK_UZ[p.track] ?? p.track} · ${p.days}`, render: (p) => <>{TRACK_UZ[p.track] ?? p.track}<span className="a-sub">{p.days} {L('kun')}{p.promo_code ? ` · ${p.promo_code}` : ''}</span></> },
+    { key: 'track', label: L('Tarif'), value: (p) => `${trackName(p.track)} · ${p.days}`, render: (p) => <>{trackName(p.track)}<span className="a-sub">{p.days} {L('kun')}{p.promo_code ? ` · ${p.promo_code}` : ''}</span></> },
     { key: 'sum', label: L('Summa'), align: 'right', value: (p) => p.hamyon_amount ?? p.amount, render: (p) => <b className="a-num">{fmtSum(p.hamyon_amount ?? p.amount)}</b> },
     { key: 'st', label: L('Holat'), value: (p) => STATUS_UZ[p.status] ?? p.status, render: (p) => <><Tone tone={PAY_TONE[p.status] ?? 'mute'}>{STATUS_UZ[p.status] ?? p.status}</Tone>{p.claimed_at && p.status !== 'success' && <> <Tone tone="warn">{L('To‘ladim dedi')}</Tone></>}{p.error && <span className="a-sub">{p.error}</span>}</> },
     { key: 'act', label: '', noCsv: true, render: (p) => (['pending', 'prepared', 'cancelled', 'expired'].includes(p.status) ? <button className={`btn sm${p.claimed_at ? ' primary' : ''}`} onClick={() => void approve(p.id)}>{L('Qo‘lda tasdiqlash')}</button> : null) },
@@ -123,7 +126,7 @@ export function PaymentsPanel() {
         rowClass={(p) => (p.claimed_at && p.status !== 'success' ? 'row-warn' : undefined)}
         search={{ placeholder: L('Ism bo‘yicha qidirish'), value: q, onChange: setQ }}
         filters={[
-          { id: 'track', label: L('Tarif'), value: track, onChange: setTrack, options: [{ value: '', label: L('Hamma tariflar') }, ...['all', 'premium', 'general', 'exam', 'grammar', 'mocks', 'voice', 'lang'].map((k) => ({ value: k, label: TRACK_UZ[k]! }))] },
+          { id: 'track', label: L('Tarif'), value: track, onChange: setTrack, options: [{ value: '', label: L('Hamma tariflar') }, ...['all', 'general', 'pack_voice5', 'pack_voice', 'pack_writing', 'pack_speaking', 'pass_day', 'pass_week', 'premium', 'exam', 'grammar', 'mocks', 'voice', 'lang'].map((k) => ({ value: k, label: TRACK_UZ[k]! }))] },
           { id: 'days', label: L('Davr'), value: days, onChange: setDays, options: [{ value: '30', label: L('30 kun') }, { value: '1', label: L('Bugun') }, { value: '7', label: L('7 kun') }, { value: '90', label: L('90 kun') }, { value: '0', label: L('Hamma vaqt') }] },
         ]} />
     </section>
@@ -206,7 +209,7 @@ export function LeadsPanel() {
   );
 }
 
-interface AuditRow { id: number; ts: number; action: string; target: string | null; actor: string | null }
+interface AuditRow { id: number; ts: number; action: string; target: string | null; actor: string | null; detail?: string | null }
 const ACTION_UZ: Record<string, string> = {
   'settings.update': L('Limit yoki narx o‘zgartirildi'), 'subscription.grant': L('Qo‘lda obuna berildi'), 'role.set': L('Rol o‘zgartirildi'),
   'cert.revoke': L('Sertifikat bekor qilindi'), 'cert.rule.update': L('Sertifikat mezoni o‘zgartirildi'), 'cert.settings.update': L('Sertifikat dizayni o‘zgartirildi'),
@@ -214,7 +217,25 @@ const ACTION_UZ: Record<string, string> = {
   'creator.flag.resolve': L('Gumonli holat yopildi'), 'creator.ledger.manual': L('Mukofot daftariga qo‘lda yozuv'), 'creator.ledger.paid': L('Hamkorga to‘lov belgilandi'),
   'creator.refund': L('Qaytarish qayd etildi'), 'creator.profile': L('Hamkor profili o‘zgartirildi'), 'creator.export': L('Hamkorlar CSV yuklab olindi'),
   'reward.rule.create': L('Mukofot qoidasi yaratildi'), 'reward.rule.update': L('Mukofot qoidasi o‘zgartirildi'), 'reward.rule.enable': L('Mukofot qoidasi yoqildi'), 'reward.rule.disable': L('Mukofot qoidasi o‘chirildi'),
+  'account.erase': L('Hisob o‘chirildi (o‘quvchi so‘rovi)'), 'creator.elchi.active': L('Elchi holati o‘zgartirildi'), 'creator.video.return': L('Video mukofoti qaytarildi'),
+  'creator.video.settle': L('Video mukofoti hisoblandi'), 'creator.video.terms': L('Video shartlari o‘zgartirildi'), 'partner.davra.batch': L('Davra hamkor to‘lovlari'),
+  'partner.join': L('Hamkorlik arizasi ko‘rildi'), 'pass.promo': L('Kun/Hafta aksiyasi o‘zgartirildi'), 'pay.approve': L('To‘lov qo‘lda tasdiqlandi'),
+  'pay.card.add': L('To‘lov kartasi qo‘shildi'), 'pay.card.edit': L('To‘lov kartasi o‘zgartirildi'), 'pay.card.remove': L('To‘lov kartasi o‘chirildi'), 'pay.config': L('To‘lov sozlamalari o‘zgartirildi'),
+  'promo.active': L('Promokod yoqildi/o‘chirildi'), 'promo.create': L('Promokod yaratildi'),
+  'telegram.group.daily': L('Guruh: kunlik post sozlandi'), 'telegram.group.menu': L('Guruh: menyu sozlandi'), 'telegram.group.quiz': L('Guruh: viktorina sozlandi'),
+  'telegram.group.race': L('Guruh: musobaqa sozlandi'), 'telegram.group.update': L('Guruh sozlamalari o‘zgartirildi'), 'telegram.group.winners': L('Guruh: g‘oliblar e’lon qilindi'),
+  'telegram.poll.create': L('So‘rovnoma yaratildi'), 'telegram.poll.update': L('So‘rovnoma o‘zgartirildi'), 'telegram.poll.delete': L('So‘rovnoma o‘chirildi'), 'telegram.poll.post': L('So‘rovnoma guruhga yuborildi'), 'telegram.poll.close': L('So‘rovnoma yopildi'), 'telegram.poll.duplicate': L('So‘rovnoma nusxalandi'),
+  'telegram.webhook.refresh': L('Telegram bot ulanishi yangilandi'),
 };
+/** Jurnal tafsiloti (JSON) — qisqa «kalit: qiymat» ko'rinishida; uzun bo'lsa qirqiladi */
+function auditDetail(d: string | null | undefined): string {
+  if (!d) return '';
+  try {
+    const o = JSON.parse(d) as unknown;
+    if (o && typeof o === 'object' && !Array.isArray(o)) { const t = Object.entries(o as Record<string, unknown>).map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`).join(' · '); return t.length > 160 ? `${t.slice(0, 160)}…` : t; }
+    const t = JSON.stringify(o); return t.length > 160 ? `${t.slice(0, 160)}…` : t;
+  } catch { return d.slice(0, 160); }
+}
 
 /** Kim, qachon, nimani o'zgartirdi — barcha admin amallari; amal turi va xodim bo'yicha filtr, qidiruv. */
 export function AuditPanel() {
@@ -236,7 +257,7 @@ export function AuditPanel() {
       <PanelHead title={L('Amallar jurnali')} sub={L('Kim, qachon, nimani o‘zgartirdi (so‘nggi 500 ta).')} />
       {msg && <p className="notice">{msg}</p>}
       <AdminTable rows={rows === null ? null : list} rowKey={(a) => a.id} csv="sellzen-audit" empty={L('Hali yozuv yo‘q.')} initialSort={{ key: 't', dir: 'desc' }}
-        search={{ placeholder: L('Qidirish'), text: (a) => `${a.actor ?? ''} ${ACTION_UZ[a.action] ?? a.action} ${target(a) ?? ''}` }}
+        search={{ placeholder: L('Qidirish'), text: (a) => `${a.actor ?? ''} ${ACTION_UZ[a.action] ?? a.action} ${target(a) ?? ''} ${a.detail ?? ''}` }}
         filters={[
           { id: 'act', label: L('Amal'), value: action, onChange: setAction, options: [{ value: '', label: L('Hamma amallar') }, ...actions.map((k) => ({ value: k, label: ACTION_UZ[k] ?? k }))] },
           { id: 'who', label: L('Kim'), value: actor, onChange: setActor, options: [{ value: '', label: L('Hamma xodimlar') }, ...actors.map((k) => ({ value: k, label: k }))] },
@@ -245,6 +266,7 @@ export function AuditPanel() {
           { key: 't', label: L('Vaqt'), primary: true, value: (a) => a.ts, render: (a) => <b>{fmtDateTime(a.ts)}</b> },
           { key: 'who', label: L('Kim'), value: (a) => a.actor ?? L('tizim'), render: (a) => a.actor ?? <Tone tone="mute">{L('tizim')}</Tone> },
           { key: 'a', label: L('Amal'), value: (a) => ACTION_UZ[a.action] ?? a.action, render: (a) => <>{ACTION_UZ[a.action] ?? a.action}{a.target && <span className="a-sub">{target(a)}</span>}</> },
+          { key: 'd', label: L('Tafsilot'), value: (a) => auditDetail(a.detail), render: (a) => <span className="a-sub" style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{auditDetail(a.detail)}</span> },
         ]} />
     </section>
   );
@@ -258,8 +280,8 @@ function tlText(e: TlEvent): string {
     case 'joined': return L('Ro‘yxatdan o‘tdi');
     case 'login': return L('Hisobga kirdi (yangi qurilma/sessiya)');
     case 'seen': return e.text === 'lastActive' ? L('Oxirgi faollik (progress yangilandi)') : L('Sessiyada oxirgi ko‘rinish');
-    case 'payment': return `${L('To‘lovga urindi')}: ${TRACK_UZ[a ?? ''] ?? a} · ${b} ${L('kun')} · ${fmtSum(Number(c))} · ${PAY_ST[d ?? ''] ?? d}${f ? ` (${f})` : ''}`;
-    case 'paid': return `${L('To‘lov qabul qilindi')}: ${TRACK_UZ[a ?? ''] ?? a} · ${b} ${L('kun')} · ${fmtSum(Number(c))}`;
+    case 'payment': return `${L('To‘lovga urindi')}: ${trackName(a ?? '')} · ${b} ${L('kun')} · ${fmtSum(Number(c))} · ${PAY_ST[d ?? ''] ?? d}${f ? ` (${f})` : ''}`;
+    case 'paid': return `${L('To‘lov qabul qilindi')}: ${trackName(a ?? '')} · ${b} ${L('kun')} · ${fmtSum(Number(c))}`;
     case 'grant': return `${L('Qo‘lda obuna berildi')} ${(c ?? '') || ''}`.trim() + (b ? ` — ${b}` : '');
     case 'role': return L('Rol o‘zgardi');
     default: return e.text;

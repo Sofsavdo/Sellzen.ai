@@ -7,11 +7,12 @@ import { setPlan, useProfile } from '../lib/store';
 import { Lock } from 'lucide-react';
 import { L } from '../i18n';
 import { PassOffer } from './PassOffer';
+import { trackUser } from '../lib/track';
 
 export function LockCard({ track, reason, title }: { track: TrackId; reason?: string; title?: string }) {
   const plan = SALE_PLANS.find((p) => p.id === planForTrack(track))!;
   const [cfg, setCfg] = useState<PayConfig | null>(null);
-  useEffect(() => { void payConfig().then(setCfg); }, []);
+  useEffect(() => { void payConfig().then(setCfg); trackUser('paywall_view'); }, []);
   const live = !!cfg?.enabled;
   const demo = !live && !!cfg?.demo; // demo tugmasi faqat server aniq "demo" desa (tarmoq xatosida emas)
   const price = cfg?.periods[0]?.prices[plan.id] ?? plan.monthlyUzs;

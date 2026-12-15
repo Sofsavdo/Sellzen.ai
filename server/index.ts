@@ -88,6 +88,7 @@ import { expectOf, MAX_AUDIO, NATIVE_STT_CODE, recordStt, sttAllowed, sttConfigF
 import { analytics } from './analytics';
 import { ensureEventsTable, recordEvent } from './events';
 import { cohortReport, DEFINITIONS, ensureUserEventsTable, recordUserEvent } from './userEvents';
+import { flowReport, flowSummary } from './flowReport';
 import { maybeRewardReferral, refCodeOf, refStats } from './referral';
 import { creatorStats, creatorsOverview } from './creator';
 import { bridgeHtml, pickBridgeLang } from './creatorBridge';
@@ -546,7 +547,7 @@ const httpServer = createServer(async (req, res) => {
         try { useAi(db, String(req.headers['x-token'] ?? ''), now, 20, 'help', 'Bugungi yordamchi savollari tugadi. Adminga yozishingiz mumkin.'); } catch (e) { refundGlobalAi(db, now); throw e; }
         try {
           const hist = Array.isArray(b.history) ? b.history.slice(-6).map((t) => ({ role: (t as { role?: unknown }).role === 'ai' ? 'ai' as const : 'user' as const, text: String((t as { text?: unknown }).text ?? '') })) : [];
-          return send(res, 200, await withAiCtx({ playerId: me.id, feature: 'support' }, () => askAssistant(coachAi, question, hist, reqLang(req), `Free, Starter ${settingValue('PLAN_PRICE_GENERAL')}/month, Premium ${settingValue('PLAN_PRICE_ALL')}/month, day pass ${settingValue('PASS_DAY_PRICE') || 'off'}, week pass ${settingValue('PASS_WEEK_PRICE') || 'off'}`)));
+          return send(res, 200, await withAiCtx({ playerId: me.id, feature: 'support' }, () => askAssistant(coachAi, question, hist, reqLang(req), `Free, Starter ${settingValue('PLAN_PRICE_GENERAL')}/month, Premium ${settingValue('PLAN_PRICE_ALL')}/month, voice minute packs: 5 min ${settingValue('PACK_VOICE5_PRICE') ?? ''}, 15 min ${settingValue('PACK_VOICE_PRICE') ?? ''}${settingValue('PASS_SALES_ENABLED') === 1 ? `, day pass ${settingValue('PASS_DAY_PRICE') || 'off'}, week pass ${settingValue('PASS_WEEK_PRICE') || 'off'}` : ' (day/week passes are not sold)'}`)));
         } catch (e) { refundAi(db, me.id, 'help', now); refundGlobalAi(db, now); throw e; }
       }
       if (req.method === 'GET' && sub === 'file') {
@@ -872,6 +873,7 @@ const httpServer = createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/admin/activity') { requireRole(db, String(req.headers['x-token'] ?? ''), []); return send(res, 200, activityReport(db, Number(url.searchParams.get('days')))); }
     if (req.method === 'GET' && url.pathname === '/api/admin/costs') { requireRole(db, String(req.headers['x-token'] ?? ''), []); const p = url.searchParams; return send(res, 200, costReport(db, { days: Number(p.get('days')), feature: p.get('feature') ?? '', plan: (p.get('plan') as 'all' | 'free' | 'paid') ?? 'all', q: p.get('q') ?? '' })); }
     if (req.method === 'GET' && url.pathname === '/api/admin/finance') { requireRole(db, String(req.headers['x-token'] ?? ''), []); const p = url.searchParams; return send(res, 200, financeReport(db, { days: Number(p.get('days')), usdRate: Number(p.get('rate')), fixedMonthlyUzs: Number(p.get('fixed')) })); }
+    if (req.method === 'GET' && url.pathname === '/api/admin/flow') { requireRole(db, String(req.headers['x-token'] ?? ''), []); return send(res, 200, flowReport(db, { days: Number(url.searchParams.get('days')) || 30 })); }
     // ---- Admin analitikasi ----
     if (req.method === 'GET' && url.pathname === '/api/admin/analytics') {
       requireRole(db, String(req.headers['x-token'] ?? ''), []); // faqat admin
@@ -1689,6 +1691,8 @@ if (live) attachLive(httpServer, {
 }, liveAgent ? agentEngine(liveAgent) : undefined);
 // Til kurslari tarjimasi: yetishmagan matnlar server ishga tushgach o'zi tarjima qilinadi (admin bosishi shart emas)
 autoCourseJob(db, translateConfig(ai), (chars) => recordAiCost(db, { playerId: null, feature: 'i18n', provider: ai.provider, model: ai.model, units: Math.round(chars / 3), unitKind: 'tokens', costUsd: (chars / 3) * 6e-6, estimated: true }));
+// Oqim hisobotining yig'indi sonlari (shaxsiy ma'lumotsiz) — deploydan keyin loglardan tahlil qilish uchun; ishga tushishni sekinlashtirmaydi
+setTimeout(() => { try { for (const d of [7, 30]) console.log(`[flow] ${JSON.stringify(flowSummary(flowReport(db, { days: d })))}`); } catch (e) { console.warn('[flow] failed:', (e as Error).message); } }, 20_000).unref();
 httpServer.listen(PORT, HOST, () => console.log(`Sellzen: http://${HOST}:${PORT} (AI: ${ai.provider}${ai.backup ? ` + zaxira ${ai.backup.provider}` : ''}${aiOffReason() ? ` — ${aiOffReason()}` : ''}, TTS: ${tts.provider}, Telegram: ${bot ? 'bor' : 'yo‘q'}, To‘lov: ${hapi ? 'Hamyon' : 'yo‘q (demo)'}, Live: ${live ? `${liveAgent ? `ElevenLabs agent (zaxira ${live.model})` : `${live.model}/${live.voice}`}` : 'yo‘q'})`));
 
 // Yo'qolgan callbacklar uchun xavfsizlik to'ri: har 90 soniyada ochiq to'lovlar Hamyondan tekshiriladi

@@ -15,7 +15,7 @@ export interface Cohort2 {
 const STEP: Record<string, string> = {
   onboarding_done: L('Onboardingni tugatdi'), placement_done: L('Daraja testini tugatdi'), lesson_start: L('Dars boshladi'), lesson_done: L('Darsni tugatdi'),
   mock_start: L('Mock boshladi'), mock_done: L('Mockni tugatdi'), speaking_start: L('Speaking boshladi'), speaking_evaluated: L('Speaking baholandi'),
-  writing_evaluated: L('Writing baholandi'), plan_done: L('Kunlik rejani bajardi'), pricing_view: L('Tariflarni ko‘rdi'), checkout_start: L('To‘lovni boshladi'),
+  writing_evaluated: L('Writing baholandi'), plan_done: L('Kunlik rejani bajardi'), tutor_open: L('AI ustozni ochdi'), paywall_view: L('Pullik qulfga duch keldi'), pricing_view: L('Tariflarni ko‘rdi'), checkout_start: L('To‘lovni boshladi'),
   payment_done: L('To‘lov qildi'), referral_share: L('Taklif havolasini ulashdi'),
 };
 const FEATURE: Record<string, string> = {

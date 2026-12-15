@@ -8,6 +8,7 @@ import { COURSE_TRACK, type Course } from '../lib/freeRules';
 import { fmtSum, payConfig, startPurchase, type PayConfig } from '../lib/pay';
 import { L } from '../i18n';
 import { PassOffer, usePromo } from './PassOffer';
+import { trackUser } from '../lib/track';
 
 export const hms = (ms: number): string => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 
@@ -17,7 +18,7 @@ export function DailyLimit({ course, resetAt, back, friend = true, title }: { co
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
-  useEffect(() => { void payConfig().then(setCfg); void syncFree().then(() => setNow(Date.now())); }, []);
+  useEffect(() => { void payConfig().then(setCfg); void syncFree().then(() => setNow(Date.now())); trackUser('paywall_view'); }, []);
   const plan = SALE_PLANS.find((p) => p.id === planForTrack(COURSE_TRACK[course]))!;
   const price = cfg?.periods[0]?.prices[plan.id] ?? plan.monthlyUzs;
   const promo = usePromo(cfg);

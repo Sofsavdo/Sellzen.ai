@@ -29,7 +29,7 @@ export function track(name: TrackEvent): void {
 }
 
 // Kirgan o'quvchining hodisasi (Analytics 2.0, server/userEvents.ts): ichki hisob bo'yicha, bir kunda bir marta sanaladi.
-export type UserEvent = 'onboarding_done' | 'lesson_start' | 'mock_start' | 'speaking_start' | 'writing_start' | 'plan_done' | 'pricing_view' | 'checkout_start' | 'referral_share' | 'insight_follow' | 'plan_open';
+export type UserEvent = 'onboarding_done' | 'lesson_start' | 'mock_start' | 'speaking_start' | 'writing_start' | 'plan_done' | 'pricing_view' | 'checkout_start' | 'referral_share' | 'insight_follow' | 'plan_open' | 'paywall_view' | 'tutor_open';
 const sentToday = new Set<string>();
 export function trackUser(name: UserEvent): void {
   try {

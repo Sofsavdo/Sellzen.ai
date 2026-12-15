@@ -78,6 +78,13 @@ assert.equal(g.previous.signups, 0, 'oldingi davr bo‘sh');
 const old = byToken(db, join(db, 'Oldie', NOW - 45 * DAY).token);
 db.prepare("INSERT INTO payments (id, player_id, track, days, amount, status, created_at, paid_at) VALUES ('p9', ?, 'exam', 30, 99000, 'success', ?, ?)").run(old.id, NOW - DAY, NOW - DAY);
 assert.equal(analytics(db, NOW).growth.cohort.paid, 1); assert.equal(analytics(db, NOW).growth.previous.signups, 1);
-assert.equal(analytics(db, NOW).growth.previous.paid, 1);
+// Oldingi kohortaga ham joriy kohorta kabi faqat shu davr uzunligi beriladi: 44-kuni qilingan to'lov solishtirishga kirmaydi
+assert.equal(analytics(db, NOW).growth.previous.paid, 0);
+// Xodimlar va o'chirilgan hisoblar statistikaga kirmaydi
+const before = analytics(db, NOW).totals.players;
+const staff = byToken(db, join(db, 'Staffer', NOW - DAY).token); db.prepare("UPDATE players SET role = 'admin' WHERE id = ?").run(staff.id);
+db.prepare("INSERT INTO players (token, nickname, xp, streak, created_at, updated_at) VALUES ('gone-tk', 'deleted-999', 0, 0, ?, ?)").run(NOW - DAY, NOW - DAY);
+assert.equal(analytics(db, NOW).totals.players, before);
+assert.equal(analytics(db, NOW).growth.cohort.signups, 4);
 assert.equal(g.referredSignups, 0); assert.equal(g.referredSharePct, 0);
 console.log('analytics: OK');

@@ -1,6 +1,6 @@
 // Admin kabineti: analitika (Umumiy · O'sish · Natijalar · Tizim), lidlar, foydalanuvchilar, to'lovlar, xodimlar, sertifikatlar.
 // Analitika yuklanmasa ham boshqa tablar ishlaydi (avval xato butun kabinetni to'sardi).
-import { Activity, Award, BarChart3, Clock, CreditCard, Wallet, Megaphone, MessageCircle, Phone, RefreshCw, ShieldCheck, SlidersHorizontal, Users } from 'lucide-react';
+import { Activity, Award, BarChart3, Route, Clock, CreditCard, Wallet, Megaphone, MessageCircle, Phone, RefreshCw, ShieldCheck, SlidersHorizontal, Users } from 'lucide-react';
 import { CohortPanel, type Cohort2 } from '../components/AdminCohort';
 import { useEffect, useState } from 'react';
 import { getAccount } from '../lib/account';
@@ -11,6 +11,7 @@ import { CreatorAdmin } from '../components/CreatorAdmin';
 import { ActivityPanel, FinancePanel } from '../components/AdminInsights';
 import { AuditPanel, LeadsPanel, OnlinePanel, PaymentsPanel, StaffPanel, UsersPanel } from '../components/AdminOps';
 import { LimitsPanel } from '../components/AdminLimits';
+import { FlowPanel } from '../components/AdminFlow';
 import { OwnPayPanel } from '../components/AdminPayOwn';
 import { PromoCodesPanel } from '../components/AdminPromoCodes';
 import { BroadcastPanel } from '../components/AdminBroadcast';
@@ -23,7 +24,7 @@ import { ARTICLES_DIR } from '../lib/articles';
 interface Day { day: string; signups: number; active: number; paid: number; revenue: number; aiUsd: number }
 interface Data {
   generatedAt: number;
-  totals: { players: number; telegram: number; payingNow: number; subscribedNow?: number; dau: number; wau: number; mau: number };
+  totals: { players: number; telegram: number; payingNow: number; subscribedNow?: number; dau: number; wau: number; mau: number; spanActive?: number };
   days: Day[]; retention: { cohort: number; d1: number | null; d7: number | null; d30: number | null };
   funnel: { step: string; n: number }[]; bySource: { source: string; events: number; xp: number }[];
   aiByFeature: { feature: string; usd: number }[]; revenue30: number; paid30: number;
@@ -36,7 +37,7 @@ interface Data {
   bands?: { learners: number; withBaseline: number; measured: number; avgGain: number | null; medianGain: number | null; shareHalf: number | null; shareOne: number | null; avgDays: number | null; officials: number; officialVsBaseline: number | null };
 }
 
-type Tab = 'stats' | 'online' | 'activity' | 'finance' | 'limits' | 'leads' | 'users' | 'payments' | 'staff' | 'creators' | 'certs' | 'inbox' | 'telegram';
+type Tab = 'stats' | 'flow' | 'online' | 'activity' | 'finance' | 'limits' | 'leads' | 'users' | 'payments' | 'staff' | 'creators' | 'certs' | 'inbox' | 'telegram';
 type Sub = 'overview' | 'growth' | 'results' | 'system';
 
 const num = (n: number) => n.toLocaleString('ru-RU');
@@ -87,13 +88,13 @@ const FEATURE: Record<string, string> = { coach: L('Sellzen (matn)'), live: L('S
 
 /** Bo'limlar ko'p ishlatilishi bo'yicha tartiblangan; telefonda hammasi ko'rinadi (gorizontal aylantirish yo'q). */
 const TABS = [
-  ['stats', L('Analitika'), BarChart3], ['online', L('Onlayn'), Activity], ['activity', L('Faollik'), Clock], ['finance', L('Moliya'), Wallet], ['users', L('O‘quvchilar'), Users], ['payments', L('To‘lovlar'), CreditCard], ['leads', L('Lidlar'), Phone],
+  ['stats', L('Analitika'), BarChart3], ['flow', L('Oqim'), Route], ['online', L('Onlayn'), Activity], ['activity', L('Faollik'), Clock], ['finance', L('Moliya'), Wallet], ['users', L('O‘quvchilar'), Users], ['payments', L('To‘lovlar'), CreditCard], ['leads', L('Lidlar'), Phone],
   ['limits', L('Limitlar'), SlidersHorizontal], ['telegram', L('Telegram guruh'), MessageCircle], ['certs', L('Sertifikatlar'), Award], ['creators', L('Hamkorlar'), Megaphone], ['staff', L('Xodimlar'), ShieldCheck], ['inbox', L('Yozishmalar'), MessageCircle],
 ] as const;
 
 /** Har bo'lim sarlavhasi ostidagi qisqa izoh. */
 const TAB_SUB: Record<Tab, string> = {
-  stats: L('Asosiy ko‘rsatkichlar, o‘sish voronkasi, natijalar va xarajat.'), online: L('Hozir saytda kim bor va qaysi bo‘limda.'), activity: L('Qaysi soat va kunlarda faol, qancha qoladi, qayerdan chiqib ketadi.'),
+  stats: L('Asosiy ko‘rsatkichlar, o‘sish voronkasi, natijalar va xarajat.'), flow: L('O‘quvchilar qayerda to‘xtab qoladi va qayerdan chiqib ketadi.'), online: L('Hozir saytda kim bor va qaysi bo‘limda.'), activity: L('Qaysi soat va kunlarda faol, qancha qoladi, qayerdan chiqib ketadi.'),
   finance: L('Daromad, AI xarajati, foyda/zarar va prognoz.'), users: L('O‘quvchini topish, obuna holati, qo‘lda obuna berish va tarix.'), payments: L('Barcha to‘lovlar: holat, tarif va davr bo‘yicha filtr, qo‘lda tasdiqlash.'),
   leads: L('Telefon qoldirganlar: holat, izoh, qo‘ng‘iroq natijasi.'), limits: L('Bepul tarif limitlari, promokodlar va xabar yuborish.'), telegram: L('Guruh moderatsiyasi, majburiy obuna va do‘st taklif qilish kampaniyasi.'), certs: L('Berilgan sertifikatlar va mezonlar.'),
   creators: L('Hamkorlar (blogerlar), kampaniyalar va mukofotlar.'), staff: L('Rollar va barcha admin amallari jurnali.'), inbox: L('Foydalanuvchilar bilan yozishmalar.'),
@@ -157,7 +158,7 @@ export default function Admin() {
       {tab !== 'stats' && <div className="admin-title"><div><h2><CurIcon size={22} aria-hidden="true" /> {cur[1]}</h2><p>{TAB_SUB[tab]}</p></div></div>}
     </>
   );
-  if (tab !== 'stats') return <div className="admin-page">{tabs}{tab === 'limits' ? <><LimitsPanel /><PromoCodesPanel /><BroadcastPanel /></> : tab === 'telegram' ? <><AdminTelegramGroups /><AdminTelegramPolls /></> : tab === 'online' ? <OnlinePanel /> : tab === 'activity' ? <ActivityPanel /> : tab === 'finance' ? <FinancePanel /> : tab === 'leads' ? <LeadsPanel /> : tab === 'users' ? <UsersPanel /> : tab === 'payments' ? <><PaymentsPanel /><OwnPayPanel /></> : tab === 'staff' ? <><StaffPanel /><AuditPanel /></> : tab === 'inbox' ? <SupportInbox /> : tab === 'creators' ? <CreatorAdmin /> : <CertAdmin />}</div>;
+  if (tab !== 'stats') return <div className="admin-page">{tabs}{tab === 'limits' ? <><LimitsPanel /><PromoCodesPanel /><BroadcastPanel /></> : tab === 'telegram' ? <><AdminTelegramGroups /><AdminTelegramPolls /></> : tab === 'flow' ? <FlowPanel /> : tab === 'online' ? <OnlinePanel /> : tab === 'activity' ? <ActivityPanel /> : tab === 'finance' ? <FinancePanel /> : tab === 'leads' ? <LeadsPanel /> : tab === 'users' ? <UsersPanel /> : tab === 'payments' ? <><PaymentsPanel /><OwnPayPanel /></> : tab === 'staff' ? <><StaffPanel /><AuditPanel /></> : tab === 'inbox' ? <SupportInbox /> : tab === 'creators' ? <CreatorAdmin /> : <CertAdmin />}</div>;
 
   const head = (
     <section className="card page-head t-sky">
@@ -217,7 +218,7 @@ export default function Admin() {
       {sub === 'growth' && <>
         <section className="card admin-articles">
           <h3 style={{ marginTop: 0 }}>{L('SEO maqolalar')}</h3>
-          <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>{L('Qidiruvdan kirish uchun ochiq maqolalar (36 ta, 6 tilda). Ilova menyusida ko‘rsatilmaydi; kompyuterda sahifa pastidagi «Maqolalar» havolasi orqali ham ochiladi.')}</p>
+          <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>{L('Qidiruvdan kirish uchun ochiq maqolalar. Ilova menyusida ko‘rsatilmaydi; kompyuterda sahifa pastidagi «Maqolalar» havolasi orqali ham ochiladi.')}</p>
           <div className="chips">{LANGS.map((l) => <a key={l} className="chip" href={ARTICLES_DIR[l]} target="_blank" rel="noopener">{LANG_NAMES[l]}</a>)}</div>
         </section>
         {data.cohort2 && <CohortPanel c={data.cohort2} />}
@@ -326,7 +327,7 @@ export default function Admin() {
             <div className="kpis three">
               <div className="kpi2"><span>{L('Jami')}</span><b>${aiTotal.toFixed(2)}</b></div>
               <div className="kpi2"><span>{L('Kuniga o‘rtacha')}</span><b>${(aiTotal / Math.max(1, data.days.length)).toFixed(2)}</b></div>
-              <div className="kpi2"><span>{L('Faol o‘quvchiga')}</span><b>{t.mau ? `$${(aiTotal / t.mau).toFixed(3)}` : '—'}</b></div>
+              <div className="kpi2"><span>{L('Faol o‘quvchiga')}</span><b>{(t.spanActive ?? t.mau) ? `$${(aiTotal / (t.spanActive ?? t.mau)).toFixed(3)}` : '—'}</b></div>
             </div>
             <AdminTable rows={data.aiByFeature} rowKey={(s) => s.feature} empty={L('Hali ma’lumot yo‘q.')} initialSort={{ key: 'usd', dir: 'desc' }} cols={[
               { key: 'f', label: L('Funksiya'), primary: true, value: (s) => FEATURE[s.feature] ?? s.feature },

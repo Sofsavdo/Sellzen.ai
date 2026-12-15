@@ -3,6 +3,7 @@
 // Saqlash: Telegram ID bo'yicha (hisob hali ochilmagan bo'lishi mumkin) yoki hisob bo'yicha. Hisobot — birinchi teginish manbasi bo'yicha voronka.
 // Shaxsiy ma'lumot saqlanmaydi: faqat manba, vosita, kampaniya va vaqt.
 import type { DatabaseSync } from 'node:sqlite';
+import { realPlayer } from './realUsers';
 
 export interface Touch { source: string; medium?: string; campaign?: string; content?: string }
 const clean = (s: unknown, n = 40): string => String(s ?? '').toLowerCase().replace(/[^a-z0-9_.-]+/g, '').slice(0, n);
@@ -71,7 +72,7 @@ export function sourceFunnel(db: DatabaseSync, from: number, to: number, model: 
       FROM players p
       LEFT JOIN acquisition a ON a.key = 'p:' || p.id
       LEFT JOIN acquisition b ON p.tg_id IS NOT NULL AND b.key = 't:' || p.tg_id
-      WHERE p.created_at >= ? AND p.created_at < ?)
+      WHERE p.created_at >= ? AND p.created_at < ? AND ${realPlayer('p')})
     SELECT COALESCE(src, '(unknown)') AS source, camp AS campaign, COUNT(*) AS signups,
       SUM(EXISTS (SELECT 1 FROM xp_events x WHERE x.player_id = acq.pid AND x.source = 'placement' AND x.accepted > 0)) AS leveled,
       SUM(EXISTS (SELECT 1 FROM xp_events x WHERE x.player_id = acq.pid AND x.source = 'lesson' AND x.accepted > 0)) AS lessoned,

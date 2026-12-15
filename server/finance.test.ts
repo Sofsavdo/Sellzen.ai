@@ -39,6 +39,10 @@ const f = financeReport(db, { days: 30, usdRate: 12000, fixedMonthlyUzs: 0 }, no
 const today = f.series.at(-1)!;
 assert.equal(today.day, tzDay(now)); assert.equal(today.revenueUzs, 100000); assert.equal(today.aiUzs, 30000); assert.equal(today.profitUzs, 70000); assert.equal(today.dau, 2);
 assert.equal(f.totals.payers, 1);
+// Jami summa jadvaldagi 200 qatordan emas, barcha foydalanuvchilardan hisoblanadi
+for (let i = 0; i < 210; i++) recordAiCost(db, { playerId: add(`u${i}`), feature: 'coach', provider: 'gemini', model: 'x', units: 1, unitKind: 'tokens', costUsd: 0.01 }, now);
+const big = costReport(db, { days: 30 }, now);
+assert.equal(big.users.length, 200); assert.equal(big.totals.users, 212); assert.equal(big.totals.today, 4.6);
 
 // Prognoz: o'sish va kamayish
 assert.equal(weeklyGrowth([1, 2, 3]), 0, 'ma’lumot kam — o‘sish 0');

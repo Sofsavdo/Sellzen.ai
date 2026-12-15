@@ -9,10 +9,13 @@
 // Shaxsiy ma'lumot yo'q: faqat ichki player_id, hodisa nomi va kun. Hisobot faqat agregat sonlarni qaytaradi.
 import type { DatabaseSync } from 'node:sqlite';
 import { TZ_OFFSET_MS, tzDay } from './day';
+import { realPlayer, subPayment } from './realUsers';
 
 export const USER_EVENTS = [
   'onboarding_done', 'lesson_start', 'mock_start', 'speaking_start', 'writing_start',
   'plan_done', 'pricing_view', 'checkout_start', 'referral_share', 'insight_follow', 'plan_open',
+  'paywall_view', // tarif talab qiladigan qulf yoki bepul chegara oynasi ko'rindi
+  'tutor_open', // Sellzen AI ustoz sahifasi ochildi
 ] as const;
 export type UserEvent = (typeof USER_EVENTS)[number];
 export const isUserEvent = (x: unknown): x is UserEvent => (USER_EVENTS as readonly unknown[]).includes(x);
@@ -69,7 +72,7 @@ export interface CohortReport {
 /** Kohorta hisobotlari: [from, to) oralig'ida ro'yxatdan o'tganlar. Barcha foizlar — noyob o'quvchilar bo'yicha, hodisalar yig'indisi bo'yicha emas. */
 export function cohortReport(db: DatabaseSync, from: number, to: number, now = Date.now()): CohortReport {
   ensureUserEventsTable(db);
-  const cohort = db.prepare('SELECT id, created_at AS c FROM players WHERE created_at >= ? AND created_at < ?').all(from, to) as { id: number; c: number }[];
+  const cohort = db.prepare(`SELECT id, created_at AS c FROM players p WHERE created_at >= ? AND created_at < ? AND ${realPlayer('p')}`).all(from, to) as { id: number; c: number }[];
   const ids = new Set(cohort.map((u) => u.id));
   const created = new Map(cohort.map((u) => [u.id, u.c]));
   const count = (rows: { p: number; ts: number }[], within?: number): number => {
@@ -77,7 +80,7 @@ export function cohortReport(db: DatabaseSync, from: number, to: number, now = D
     for (const r of rows) { const c = created.get(r.p); if (c !== undefined && r.ts >= c && (within === undefined || r.ts < c + within)) seen.add(r.p); }
     return seen.size;
   };
-  const xp = (src: string) => db.prepare('SELECT x.player_id AS p, x.ts FROM xp_events x JOIN players p ON p.id = x.player_id WHERE p.created_at >= ? AND p.created_at < ? AND x.source = ? AND x.accepted > 0').all(from, to, src) as { p: number; ts: number }[];
+  const xp = (src: string) => db.prepare(`SELECT x.player_id AS p, x.ts FROM xp_events x JOIN players p ON p.id = x.player_id WHERE p.created_at >= ? AND p.created_at < ? AND x.source = ? AND x.accepted > 0 AND ${realPlayer('p')}`).all(from, to, src) as { p: number; ts: number }[];
   const ue = (name: UserEvent) => db.prepare('SELECT e.player_id AS p, e.first_ts AS ts FROM user_events e JOIN players p ON p.id = e.player_id WHERE p.created_at >= ? AND p.created_at < ? AND e.name = ?').all(from, to, name) as { p: number; ts: number }[];
   const ai = (kind: string) => db.prepare("SELECT r.player_id AS p, r.at AS ts FROM exam_results r JOIN players p ON p.id = r.player_id WHERE p.created_at >= ? AND p.created_at < ? AND r.module = 'ai' AND r.kind = ?").all(from, to, kind) as { p: number; ts: number }[];
   const pay = (status: string | null) => db.prepare(`SELECT y.player_id AS p, COALESCE(y.paid_at, y.created_at) AS ts FROM payments y JOIN players p ON p.id = y.player_id WHERE p.created_at >= ? AND p.created_at < ?${status ? ' AND y.status = ?' : ''}`).all(...(status ? [from, to, status] : [from, to])) as { p: number; ts: number }[];
@@ -94,6 +97,8 @@ export function cohortReport(db: DatabaseSync, from: number, to: number, now = D
     ['speaking_evaluated', count(ai('speaking'))],
     ['writing_evaluated', count(ai('writing'))],
     ['plan_done', count(ue('plan_done'))],
+    ['tutor_open', count(ue('tutor_open'))],
+    ['paywall_view', count(ue('paywall_view'))],
     ['pricing_view', count(ue('pricing_view'))],
     ['checkout_start', count([...ue('checkout_start'), ...pay(null)])],
     ['payment_done', count(paidRows)],
@@ -104,16 +109,18 @@ export function cohortReport(db: DatabaseSync, from: number, to: number, now = D
   const activatedIds = new Set<number>();
   for (const r of [...lessons, ...mocks, ...placement]) { const c = created.get(r.p); if (c !== undefined && r.ts >= c && r.ts < c + 7 * DAY) activatedIds.add(r.p); }
   const paidIds = new Set(paidRows.filter((r) => ids.has(r.p)).map((r) => r.p));
-  const paidCount = new Map<number, number>(); for (const r of paidRows) paidCount.set(r.p, (paidCount.get(r.p) ?? 0) + 1);
+  // Uzaytirish = obuna to'lovi kamida 2 marta (paket / til ochish uzaytirish emas)
+  const subRows = db.prepare(`SELECT y.player_id AS p FROM payments y JOIN players p ON p.id = y.player_id WHERE p.created_at >= ? AND p.created_at < ? AND y.status = 'success' AND ${subPayment('y')}`).all(from, to) as { p: number }[];
+  const paidCount = new Map<number, number>(); for (const r of subRows) if (ids.has(r.p)) paidCount.set(r.p, (paidCount.get(r.p) ?? 0) + 1);
   const renewed = [...paidCount.values()].filter((n) => n >= 2).length;
   // Saqlanib qolish (kohorta ichida, aynan N-kun)
   const today = dayIdx(now);
   const active = new Map<number, Set<number>>();
-  for (const r of db.prepare('SELECT x.player_id AS p, x.ts FROM xp_events x JOIN players p ON p.id = x.player_id WHERE p.created_at >= ? AND p.created_at < ? AND x.accepted > 0').all(from, to) as { p: number; ts: number }[]) { if (!active.has(r.p)) active.set(r.p, new Set()); active.get(r.p)!.add(dayIdx(r.ts)); }
-  const ret = (n: number) => { const el = cohort.filter((u) => dayIdx(u.c) + n <= today); return { el: el.length, rate: el.length ? pct(el.filter((u) => active.get(u.id)?.has(dayIdx(u.c) + n)).length, el.length) : null }; };
+  for (const r of db.prepare("SELECT x.player_id AS p, x.ts FROM xp_events x JOIN players p ON p.id = x.player_id WHERE p.created_at >= ? AND p.created_at < ? AND x.accepted > 0 AND x.source <> 'referral'").all(from, to) as { p: number; ts: number }[]) { if (!active.has(r.p)) active.set(r.p, new Set()); active.get(r.p)!.add(dayIdx(r.ts)); }
+  const ret = (n: number) => { const el = cohort.filter((u) => dayIdx(u.c) + n < today); return { el: el.length, rate: el.length ? pct(el.filter((u) => active.get(u.id)?.has(dayIdx(u.c) + n)).length, el.length) : null }; };
   const r1 = ret(1), r7 = ret(7), r30 = ret(30);
   // Davr ko'rsatkichlari (shu davrdagi BARCHA faol o'quvchilar, kohortadan qat'i nazar)
-  const activeUsers = (db.prepare('SELECT COUNT(DISTINCT player_id) AS n FROM xp_events WHERE accepted > 0 AND ts >= ? AND ts < ?').get(from, to) as { n: number }).n;
+  const activeUsers = (db.prepare(`SELECT COUNT(DISTINCT x.player_id) AS n FROM xp_events x JOIN players p ON p.id = x.player_id WHERE x.accepted > 0 AND x.source <> 'referral' AND x.ts >= ? AND x.ts < ? AND ${realPlayer('p')}`).get(from, to) as { n: number }).n;
   const revenue = (db.prepare("SELECT COALESCE(SUM(COALESCE(hamyon_amount, amount)), 0) AS s FROM payments WHERE status = 'success' AND paid_at >= ? AND paid_at < ?").get(from, to) as { s: number }).s;
   const aiUsd = (db.prepare('SELECT COALESCE(SUM(cost_usd), 0) AS s FROM ai_cost_events WHERE ts >= ? AND ts < ?').get(from, to) as { s: number }).s;
   const byPlan = db.prepare("SELECT track AS plan, COUNT(*) AS payments, COALESCE(SUM(COALESCE(hamyon_amount, amount)), 0) AS revenue FROM payments WHERE status = 'success' AND paid_at >= ? AND paid_at < ? GROUP BY track ORDER BY revenue DESC").all(from, to).map((r) => ({ plan: String(r.plan), payments: Number(r.payments), revenue: Number(r.revenue) }));

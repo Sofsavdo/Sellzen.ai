@@ -36,10 +36,15 @@ export function costReport(db: DatabaseSync, o: { days?: number; feature?: strin
       SUM(CASE WHEN ${PAID} THEN e.cost_usd ELSE 0 END) AS pc
     FROM ai_cost_events e LEFT JOIN players p ON p.id = e.player_id WHERE ${W} AND e.day >= ? GROUP BY e.feature ORDER BY c DESC`).all(...args, period) as { f: string; c: number; n: number; u: number; pc: number }[];
   const features: FeatureCost[] = fr.map((r) => ({ feature: r.f, cost: r6(r.c), events: r.n, users: r.u, costPerUser: r6(r.u ? r.c / r.u : 0), paidCost: r6(r.pc), freeCost: r6(r.c - r.pc) }));
-  const sum = (k: 'today' | 'week' | 'month' | 'period') => r6(users.reduce((a, u) => a + u[k], 0));
+  // Jami summalar jadvaldagi 200 qatordan emas, barcha xarajatlardan (aks holda ko'p foydalanuvchida jami past chiqadi)
+  const tot = db.prepare(`SELECT SUM(CASE WHEN e.day = ? THEN e.cost_usd ELSE 0 END) AS today, SUM(CASE WHEN e.day >= ? THEN e.cost_usd ELSE 0 END) AS week,
+      SUM(CASE WHEN e.day >= ? THEN e.cost_usd ELSE 0 END) AS month, SUM(CASE WHEN e.day >= ? THEN e.cost_usd ELSE 0 END) AS period,
+      COUNT(DISTINCT CASE WHEN e.day >= ? THEN COALESCE(e.player_id, -1) END) AS users
+    FROM ai_cost_events e LEFT JOIN players p ON p.id = e.player_id WHERE ${W}`).get(today, week, month, period, period, ...args) as { today: number | null; week: number | null; month: number | null; period: number | null; users: number };
+  const sum = (k: 'today' | 'week' | 'month' | 'period') => r6(tot[k] ?? 0);
   const paidCost = r6(features.reduce((a, f) => a + f.paidCost, 0)), freeCost = r6(features.reduce((a, f) => a + f.freeCost, 0));
   const all = db.prepare('SELECT DISTINCT feature FROM ai_cost_events ORDER BY feature').all() as { feature: string }[];
-  return { days, totals: { period: sum('period'), today: sum('today'), week: sum('week'), month: sum('month'), freeCost, paidCost, freeSharePct: freeCost + paidCost ? Math.round((1000 * freeCost) / (freeCost + paidCost)) / 10 : 0, users: users.length }, users, features, allFeatures: all.map((x) => x.feature) };
+  return { days, totals: { period: sum('period'), today: sum('today'), week: sum('week'), month: sum('month'), freeCost, paidCost, freeSharePct: freeCost + paidCost ? Math.round((1000 * freeCost) / (freeCost + paidCost)) / 10 : 0, users: tot.users }, users, features, allFeatures: all.map((x) => x.feature) };
 }
 
 export interface DayFin { day: string; revenueUzs: number; payments: number; aiUsd: number; aiUzs: number; fixedUzs: number; profitUzs: number; dau: number; costPerDauUzs: number; revenuePerDauUzs: number }
@@ -85,7 +90,7 @@ export function financeReport(db: DatabaseSync, o: { days?: number; usdRate: num
   const revQ = db.prepare("SELECT paid_at AS t, COALESCE(hamyon_amount, amount) AS a, player_id AS p FROM payments WHERE status = 'success' AND paid_at >= ?").all(start) as { t: number; a: number; p: number }[];
   const aiQ = db.prepare('SELECT day, SUM(cost_usd) AS c FROM ai_cost_events WHERE day >= ? GROUP BY day').all(from) as { day: string; c: number }[];
   let dauQ: { day: string; n: number }[] = [], since: string | null = null;
-  try { dauQ = db.prepare("SELECT day, COUNT(DISTINCT who) AS n FROM act_sec WHERE day >= ? AND who LIKE 'p%' GROUP BY day").all(from) as { day: string; n: number }[]; since = (db.prepare('SELECT MIN(day) AS d FROM act_sec').get() as { d: string | null }).d; } catch { /* faollik jadvali hali yo'q */ }
+  try { dauQ = db.prepare("SELECT day, COUNT(DISTINCT who) AS n FROM act_sec WHERE day >= ? AND who LIKE 'p%' AND who NOT IN (SELECT 'p' || id FROM players WHERE role IS NOT NULL) GROUP BY day").all(from) as { day: string; n: number }[]; since = (db.prepare('SELECT MIN(day) AS d FROM act_sec').get() as { d: string | null }).d; } catch { /* faollik jadvali hali yo'q */ }
   const revBy = new Map<string, { a: number; n: number }>(), payers = new Set<number>();
   for (const r of revQ) { const k = tzDay(r.t); const x = revBy.get(k) ?? { a: 0, n: 0 }; x.a += r.a; x.n++; revBy.set(k, x); payers.add(r.p); }
   const aiBy = new Map(aiQ.map((r) => [r.day, r.c])), dauBy = new Map(dauQ.map((r) => [r.day, r.n]));
@@ -98,7 +103,8 @@ export function financeReport(db: DatabaseSync, o: { days?: number; usdRate: num
   const rev = series.reduce((a, d) => a + d.revenueUzs, 0), aiUzs = series.reduce((a, d) => a + d.aiUzs, 0), aiUsd = r6(series.reduce((a, d) => a + d.aiUsd, 0));
   const dauDays = series.filter((d) => d.dau > 0), dauSum = dauDays.reduce((a, d) => a + d.dau, 0);
   const firstActive = series.findIndex((d) => d.revenueUzs > 0 || d.aiUsd > 0 || d.dau > 0);
-  const used = firstActive < 0 ? [] : series.slice(firstActive);
+  // Bugungi kun hali tugamagan: prognozga kiritilsa, oxirgi kun past chiqib, o'sish sun'iy pasayadi
+  const used = firstActive < 0 ? [] : series.slice(firstActive, -1);
   const fc = forecast(used.map((d) => d.revenueUzs), used.map((d) => d.aiUzs), fixedDay);
   return {
     days, usdRate: rate, fixedMonthlyUzs: fixedMonthly, series,

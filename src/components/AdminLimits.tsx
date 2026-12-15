@@ -101,7 +101,9 @@ export function LimitsPanel() {
       </div>
     );
   };
-  const list = inSec(cur);
+  // Kun/Hafta pass sotuvi yopiq bo'lsa, faqat yoqish tugmasi ko'rinadi: yopiq narxlar va aksiya paneli admin ko'zini chalg'itmaydi
+  const passesOn = byKey.get('PASS_SALES_ENABLED')?.value === 1 || draft.PASS_SALES_ENABLED === '1';
+  const list = inSec(cur).filter((x) => cur.id !== 'passes' || passesOn || x.key === 'PASS_SALES_ENABLED');
   const cell = (key: string) => { const it = byKey.get(key); if (!it) return <td key={key} />; const v = draft[it.key] ?? String(it.value); return <td key={key} className={!isBad(it, v) && Number(v) !== it.value ? 'dirty' : ''}><div className="limit-input">{field(it, true)}{reset(it)}</div></td>; };
 
   return (
@@ -134,7 +136,7 @@ export function LimitsPanel() {
             return [gi > 0 && rows.length ? <h4 key={`h-${g}`} className="limit-sub">{L('Creator (hamkor) dasturi')}</h4> : null, ...rows.map(row)];
           })}
         </div>
-        {cur.id === 'passes' && <PassPromoPanel />}
+        {cur.id === 'passes' && (passesOn ? <PassPromoPanel /> : <p className="muted" style={{ fontSize: 13 }}>{L('Kun/Hafta pass sotuvi hozir yopiq. Narxlar va aksiya sozlamalari yoqilgandan keyin ko‘rinadi.')}</p>)}
       </section>
       {(changed.length > 0 || invalid.length > 0) && (
         <div className="limit-savebar" role="region" aria-label={L('Saqlash')}>

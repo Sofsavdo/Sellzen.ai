@@ -3,6 +3,7 @@
 // Tugatish: yuqori burchakdagi kichik tugma. Shovqin ustozni bo'lmaydi, ustoz fikrini tugatadi; uni faqat ekranga ataylab tegish to'xtatadi.
 // Nutq serverda (ElevenLabs Scribe) aniq tanadi. Ustoz o'quvchi rejasini biladi, "darsga o't" desa o'tkazadi. Xatolar "Xatolarim"ga jimgina yoziladi.
 import { Clock, PhoneOff } from 'lucide-react';
+import { trackUser } from '../lib/track';
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { TutorSetup } from '../components/TutorSetup';
 import { JoinForm } from '../components/JoinForm';
@@ -173,6 +174,7 @@ export default function Coach() {
   const [minutesErr, setMinutesErr] = useState(false); // daqiqalarni olib bo'lmadi — «Boshlash» bloklanmaydi, server o'zi tekshiradi
   const loadMinutes = () => { const a = getAccount(); if (a) void fetch('/api/coach/minutes', { headers: { 'x-token': a.token } }).then((r) => (r.ok ? r.json() : null)).then((m) => { if (m) setMinutes(m); else setMinutesErr(true); }).catch(() => setMinutesErr(true)); };
   useEffect(() => { loadMinutes(); }, [acc]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { trackUser('tutor_open'); }, []);
   useEffect(() => { void coachStatus().then(setStatus); return () => { liveRefCall.current?.end(); liveRef.current = false; sig.current.cancelled = true; listenSig.current.cancelled = true; endRef.current?.(); stopSpeaking(); parkMic(); }; }, []);
   useEffect(() => { if (!live) return; const t = setInterval(() => setSecs((s) => { secsRef.current = s + 1; return s + 1; }), 1000); return () => clearInterval(t); }, [live]);
   // Qayta ulanish (10 daqiqalik sessiya chegarasi yoki aloqa uzilishi) uchun: suhbat vaqti, oxirgi gaplar, ulanish avlodi (eski ulanish hodisalari e'tiborsiz)
