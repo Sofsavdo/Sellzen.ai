@@ -1,5 +1,5 @@
 // Seriya eslatmasi (Telegram): seriyasi bor, lekin bugun (Toshkent vaqti) hali XP olmagan o'quvchiga kechqurun bitta xabar.
-// Yoqish: TG_REMINDERS=1 (sukut bo'yicha o'chiq). O'quvchi /stop bilan o'chiradi, /remind bilan qayta yoqadi.
+// Yoqish: TG_REMINDERS=1 (sukut bo'yicha o'chiq). O'quvchi /stop bilan o'chiradi, /remind bilan qayta yoqadi. Xabarda «/stop» qatori ko'rsatilmaydi (egasi, 2026-12-15).
 import type { DatabaseSync } from 'node:sqlite';
 import { TZ_OFFSET_MS, tzDay, tzDayStart } from './day';
 
@@ -41,7 +41,7 @@ export const setRemind = (db: DatabaseSync, tgId: number, on: boolean): boolean 
 export function reminderMessage(chatId: number, streak: number, appUrl: string, tr: (s: string) => string = (s) => s): Record<string, unknown> {
   return {
     chat_id: chatId,
-    text: `🔥 ${tr('{0} kunlik seriyangiz bugun uzilib qolmasin! 5 daqiqalik dars yoki bitta o‘yin yetarli.').replace('{0}', String(streak))}\n\n${tr('Eslatmalarni o‘chirish: /stop')}`,
+    text: `🔥 ${tr('{0} kunlik seriyangiz bugun uzilib qolmasin! 5 daqiqalik dars yoki bitta o‘yin yetarli.').replace('{0}', String(streak))}`,
     reply_markup: { inline_keyboard: [[{ text: `▶️ ${tr('Bugungi 5 daqiqa')}`, web_app: { url: appUrl } }]] },
   };
 }

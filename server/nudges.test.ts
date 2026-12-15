@@ -29,7 +29,7 @@ const url = (r: string) => `https://x/app${r}`;
 const n1 = await runNudges(db, async (m) => { sent.push(m); }, url, EVE);
 assert.equal(n1, 4, 'to‘rt nafar');
 assert.equal(sent.length, 4);
-assert.match(String(sent[0]!.text), /Eslatmalarni o‘chirish: \/stop/);
+assert.doesNotMatch(String(sent[0]!.text), /\/stop/, 'eslatmada «/stop» qatori ko‘rinmaydi');
 const btn = ((sent[0]!.reply_markup as { inline_keyboard: { web_app: { url: string } }[][] }).inline_keyboard[0]![0]!).web_app.url;
 assert.equal(btn, `https://x/app${NUDGES[0]!.route}`, 'tugma ilovaning tegishli sahifasini ochadi');
 assert.equal(await runNudges(db, async () => { throw new Error('yuborilmasligi kerak'); }, url, EVE + 10 * 60_000), 0, 'shu kechada ikkinchi marta yo‘q');
