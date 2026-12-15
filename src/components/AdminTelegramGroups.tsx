@@ -85,6 +85,17 @@ export function AdminTelegramGroups() {
     finally { setBusy(false); }
   };
 
+  const [pinMenu, setPinMenu] = useState(true);
+  const postMenu = async () => {
+    if (!window.confirm(L('Guruhga «Do‘stni taklif qilish» tugmali xabar yuboriladi. Davom etasizmi?'))) return;
+    setBusy(true); setMessage(null);
+    try {
+      const r = await call<{ messageId: number; pinned: boolean }>({ method: 'POST', body: JSON.stringify({ pin: pinMenu }) }, '/api/admin/telegram-groups/menu');
+      setMessage({ ok: true, text: pinMenu && !r.pinned ? L('Xabar yuborildi, lekin qadab bo‘lmadi: botga «Xabarlarni qadash» huquqini bering.') : L('Tugmali xabar guruhga yuborildi.') });
+    } catch (e) { setMessage({ ok: false, text: (e as Error).message }); }
+    finally { setBusy(false); }
+  };
+
   const toggle = (key: 'enabled' | 'deleteService' | 'requireSubscription' | 'blockLinks' | 'rewardEnabled' | 'winnersEnabled', label: string) => group && (
     <label className="limit-row" key={key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
       <span><b>{L(label)}</b></span>
@@ -146,6 +157,17 @@ export function AdminTelegramGroups() {
         <div className="row"><button className="btn sm" disabled={tiers.length >= 12} onClick={() => { const last = tiers.at(-1); setTiers([...tiers, { members: (last?.members ?? 0) + 5, days: last?.days ?? 0, voiceMin: 0, discountPct: 0 }]); }}>{L('+ Pog‘ona qo‘shish')}</button></div>
       </div>
       <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}><button className="btn primary" disabled={busy} onClick={() => void save()}>{busy ? L('Saqlanmoqda…') : L('Saqlash')}</button></div>
+    </section>
+    <section className="card">
+      <h3 style={{ marginTop: 0 }}>{L('Guruhdagi tugmalar')}</h3>
+      <p className="muted">{L('A’zolar buyruq yozmaydi: «🎁 Do‘stni taklif qilish» va «📊 Mening natijam» tugmalarini bosadi. Havola va natija faqat bosgan odamga ko‘rinadi. Yangi a’zoga ham shu tugmalar faqat o‘ziga ko‘rinadigan xabarda chiqadi.')}</p>
+      <label className="limit-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <span><b>{L('Tepaga qadash')}</b></span>
+        <input type="checkbox" role="switch" checked={pinMenu} onChange={(e) => setPinMenu(e.target.checked)} />
+      </label>
+      <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
+        <button className="btn sm" disabled={busy} onClick={() => void postMenu()}>{L('Guruhga tugmali xabar yuborish')}</button>
+      </div>
     </section>
     <section className="card">
       <h3 style={{ marginTop: 0 }}>{L('G‘oliblar e’loni')}</h3>

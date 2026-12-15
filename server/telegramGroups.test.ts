@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createDb } from './db';
-import { announceWinnersTick, buildWinnersPost, ensureTelegramGroupTables, handleTelegramGroupUpdate, publishWinners, liftLegacyMutes, reconcileTelegramGroupRewards, sweepTempMessages, topInviters, updateTelegramGroup } from './telegramGroups';
+import { announceWinnersTick, buildWinnersPost, postGroupMenu, ensureTelegramGroupTables, handleTelegramGroupUpdate, publishWinners, liftLegacyMutes, reconcileTelegramGroupRewards, sweepTempMessages, topInviters, updateTelegramGroup } from './telegramGroups';
 import { ensurePassTable, ensurePromoDiscount } from './passes';
 import { ensureXpTables } from './xp';
 import { packLeft } from './packs';
@@ -165,6 +165,63 @@ assert.equal(await liftLegacyMutes(db, api2, Date.now(), 0), 0, 'faqat bir marta
   updateTelegramGroup(db, { chatRef: '@SellzenAi', channelRef: '@Sellzen_AI', winnersEnabled: true, winnersWeekday: local.getUTCDay(), winnersHour: (local.getUTCHours() + 1) % 24 });
   assert.equal(await announceWinnersTick(db, api4, later), 0, 'boshqa soatda yubormaydi');
   assert.equal(c4.length, 1);
+}
+
+// --- Tugmalar: buyruqsiz ishlash, to'g'ridan-to'g'ri qo'shganlar ham sanaladi ---
+{
+  const dbm = createDb(':memory:');
+  ensureTelegramGroupTables(dbm);
+  updateTelegramGroup(dbm, { chatRef: '@SellzenAi', channelRef: '@Sellzen_AI', enabled: true, requireSubscription: true, rewardEnabled: true, holdDays: 7, tiers: [{ members: 3, days: 7 }, { members: 10, days: 30 }] });
+  const cm: { method: string; body: Record<string, unknown> }[] = [];
+  let mid = 900;
+  const apim = async (method: string, body: Record<string, unknown>) => {
+    cm.push({ method, body });
+    if (method === 'getChatAdministrators') return [];
+    if (method === 'createChatInviteLink') return { invite_link: 'https://t.me/+adder' };
+    if (method === 'sendMessage') return { message_id: mid++ };
+    return { status: 'member' };
+  };
+  const chatm = { id: -1009990001112, username: 'SellzenAi', type: 'supergroup' };
+  // A'zo 556 ni 555 guruhga o'zi qo'shdi → 555 ga sanaladi; obunali yangi a'zoga tugmali xush kelibsiz faqat o'ziga
+  await handleTelegramGroupUpdate(dbm, apim, { chat_member: { chat: chatm, from: { id: 555 }, old_chat_member: { status: 'left' }, new_chat_member: { status: 'member', user: { id: 556, is_bot: false } } } }, 'Sellzenbot');
+  assert.equal((dbm.prepare('SELECT inviter_tg_id FROM telegram_group_members WHERE user_tg_id=556').get() as any).inviter_tg_id, 555, 'qo‘shgan odamga sanaladi');
+  const welcome = cm.find((x) => x.method === 'sendMessage');
+  assert.ok(welcome?.body.ephemeral_message_parameters, 'xush kelibsiz faqat o‘ziga');
+  assert.match(JSON.stringify(welcome?.body.reply_markup), /ginv:/);
+  // O'zi kirdi (havolasiz) → hech kimga sanalmaydi
+  await handleTelegramGroupUpdate(dbm, apim, { chat_member: { chat: chatm, from: { id: 557 }, old_chat_member: { status: 'left' }, new_chat_member: { status: 'member', user: { id: 557, is_bot: false } } } });
+  assert.equal((dbm.prepare('SELECT inviter_tg_id FROM telegram_group_members WHERE user_tg_id=557').get() as any).inviter_tg_id, null);
+  // Havola orqali kirgan: havola egasi ustun
+  dbm.prepare('INSERT INTO telegram_group_invite_links(chat_ref,inviter_tg_id,invite_link,created_at) VALUES(?,?,?,?)').run('@sellzenai', 700, 'https://t.me/+own700', Date.now());
+  await handleTelegramGroupUpdate(dbm, apim, { chat_member: { chat: chatm, from: { id: 558 }, invite_link: { invite_link: 'https://t.me/+own700' }, old_chat_member: { status: 'left' }, new_chat_member: { status: 'member', user: { id: 558, is_bot: false } } } });
+  assert.equal((dbm.prepare('SELECT inviter_tg_id FROM telegram_group_members WHERE user_tg_id=558').get() as any).inviter_tg_id, 700);
+
+  // «📊 Mening natijam»: oyna faqat bosgan odamga, guruhga hech narsa yozilmaydi
+  cm.length = 0;
+  assert.equal(await handleTelegramGroupUpdate(dbm, apim, { callback_query: { id: 'cb1', from: { id: 555 }, data: 'gst:', message: { message_id: 1, chat: chatm } } }), true);
+  assert.equal(cm.length, 1); assert.equal(cm[0]!.method, 'answerCallbackQuery'); assert.equal(cm[0]!.body.show_alert, true);
+  assert.match(String(cm[0]!.body.text), /Siz qo‘shgan do‘stlar: 1 ta/);
+  assert.match(String(cm[0]!.body.text), /yana 3 ta \(3 ta do‘stda: 7 kun Starter\)/);
+  assert.ok(String(cm[0]!.body.text).length <= 200);
+  // «🎁 Do'stni taklif qilish»: havola faqat o'ziga ko'rinadigan xabarda
+  cm.length = 0;
+  assert.equal(await handleTelegramGroupUpdate(dbm, apim, { callback_query: { id: 'cb2', from: { id: 555, first_name: 'Ali' }, data: 'ginv:', message: { message_id: 1, chat: chatm } } }, 'Sellzenbot'), true);
+  const inv = cm.find((x) => x.method === 'sendMessage');
+  assert.ok(inv?.body.ephemeral_message_parameters); assert.match(String(inv?.body.text), /https:\/\/t\.me\/\+adder/);
+  assert.equal(cm.at(-1)?.method, 'answerCallbackQuery');
+  // Tugmali e'lon: yuboriladi, qadaladi; qayta yuborilsa eskisi o'chadi
+  cm.length = 0;
+  const r1 = await postGroupMenu(dbm, apim, '@sellzenai', true);
+  assert.equal(r1.pinned, true);
+  const menuMsg = cm.find((x) => x.method === 'sendMessage');
+  assert.match(String(menuMsg?.body.text), /3 ta do‘st — 7 kun Starter/);
+  assert.match(JSON.stringify(menuMsg?.body.reply_markup), /gst:/);
+  assert.equal(menuMsg?.body.disable_notification, true);
+  cm.length = 0;
+  const r2 = await postGroupMenu(dbm, apim, '@sellzenai', false);
+  assert.ok(cm.some((x) => x.method === 'deleteMessage' && x.body.message_id === r1.messageId), 'eski e’lon o‘chadi');
+  assert.ok(!cm.some((x) => x.method === 'pinChatMessage'));
+  assert.notEqual(r2.messageId, r1.messageId);
 }
 
 console.log('telegramGroups.test: OK');
