@@ -126,7 +126,24 @@ export function gameButtons(except?: RaceKind): { text: string; callback_data: s
   for (let i = 0; i < btns.length; i += 2) rows.push(btns.slice(i, i + 2));
   return rows;
 }
-export const raceAgainKeyboard = (kind: RaceKind = 'tr') => ({ inline_keyboard: [[{ text: '🔁 Yana o‘ynash', callback_data: startData(kind) }], ...gameButtons(kind)] });
+/** O'yin oxiridagi tugmalar: «Yana o'ynash» va «Boshqa o'yin» (bosilsa shu xabarning o'zida barcha o'yinlar ro'yxati chiqadi). */
+export const RACE_MENU = 'wrm:';
+export const raceAgainKeyboard = (kind: RaceKind = 'tr') => ({ inline_keyboard: [[{ text: '🔁 Yana o‘ynash', callback_data: startData(kind) }, { text: '🎮 Boshqa o‘yin', callback_data: RACE_MENU }]] });
+/** «Boshqa o'yin» bosilganda: yangi xabar yozilmaydi, shu xabarning tugmalari barcha o'yinlar ro'yxatiga almashadi. */
+export const allGamesKeyboard = () => ({ inline_keyboard: gameButtons() });
+export async function showGameList(api: TgApi, chatId: number | string, messageId: number): Promise<void> {
+  await api('editMessageReplyMarkup', { chat_id: chatId, message_id: messageId, reply_markup: allGamesKeyboard() }).catch(() => undefined);
+}
+/** Eski o'yin xabarlari (tugagan o'yinlar natijasi) yangi o'yin boshlanganda o'chiriladi — guruhda bot xabarlari to'planib qolmasin. */
+const CLEAN_WINDOW_MS = 47 * 3_600_000; // Telegram 48 soatdan eski xabarni o'chirmaydi
+async function cleanOldRaces(db: DatabaseSync, api: TgApi, chatRef: string, keepId: string, now: number): Promise<void> {
+  const old = db.prepare('SELECT id, chat_id, message_id, created_at FROM telegram_group_races WHERE chat_ref=? AND id<>? AND message_id IS NOT NULL ORDER BY created_at DESC LIMIT 20')
+    .all(chatRef, keepId) as { id: string; chat_id: string | null; message_id: number; created_at: number }[];
+  for (const r of old) {
+    db.prepare('UPDATE telegram_group_races SET message_id=NULL WHERE id=?').run(r.id);
+    if (r.chat_id && now - Number(r.created_at) < CLEAN_WINDOW_MS) await api('deleteMessage', { chat_id: r.chat_id, message_id: r.message_id }).catch((e) => { if (/rights|not enough|can't be deleted/i.test(String((e as Error)?.message))) console.warn('[telegram-group] eski o‘yin xabari o‘chirilmadi:', (e as Error).message); });
+  }
+}
 
 function load(db: DatabaseSync, id: string): RaceRow | undefined {
   return db.prepare('SELECT * FROM telegram_group_races WHERE id=?').get(id) as RaceRow | undefined;
@@ -188,6 +205,7 @@ export async function startRace(db: DatabaseSync, api: TgApi, chatRef: string, t
     if (!sent?.message_id) throw new ApiError(502, 'Telegram xabarni qabul qilmadi');
     db.prepare('UPDATE telegram_group_races SET chat_id=?, message_id=? WHERE id=?').run(String(sent.chat?.id ?? target), sent.message_id, id);
   } catch (e) { db.prepare('DELETE FROM telegram_group_races WHERE id=?').run(id); throw e; }
+  await cleanOldRaces(db, api, chatRef, id, now);
   return { id, words: Number(row.words) };
 }
 

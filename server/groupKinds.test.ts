@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createDb } from './db';
 import { BLANKS, EMOJIS } from './games/groupBanks';
 import { KIND_INFO, RACE_KINDS, buildKind, type RaceKind } from './groupKinds';
-import { RACE_WORDS, ROUND_MS, activeRace, answerRace, gameButtons, kindOfStart, raceAgainKeyboard, raceTick, startData, startRace } from './groupRace';
+import { RACE_MENU, RACE_WORDS, ROUND_MS, activeRace, answerRace, gameButtons, kindOfStart, raceAgainKeyboard, raceTick, startData, startRace } from './groupRace';
 import { ensureTelegramGroupTables, groupMenuKeyboard, handleTelegramGroupUpdate, updateTelegramGroup } from './telegramGroups';
 
 const NEW: Exclude<RaceKind, 'tr'>[] = ['scr', 'chain', 'blank', 'emoji'];
@@ -44,8 +44,9 @@ const menu = groupMenuKeyboard().inline_keyboard.flat().map((b) => b.callback_da
 for (const k of RACE_KINDS) assert.ok(menu.includes(startData(k)), `menyuda ${k}`);
 assert.equal(gameButtons('scr').flat().some((b) => b.callback_data === startData('scr')), false);
 const again = raceAgainKeyboard('emoji').inline_keyboard;
+assert.equal(again.flat().length, 2, 'oxirida ikki tugma');
 assert.equal(again[0]![0]!.callback_data, startData('emoji'), '«Yana o‘ynash» o‘sha o‘yin');
-assert.equal(again.flat().length, RACE_KINDS.length, 'qolgan o‘yinlar ham bor');
+assert.equal(again[0]![1]!.callback_data, RACE_MENU, '«Boshqa o‘yin»');
 
 // ---- Har bir yangi o'yin: boshlanadi, ball beradi, tugaydi ----
 for (const kind of NEW) {
@@ -76,5 +77,36 @@ for (const kind of NEW) {
   assert.match(String(fin.body.text), /tugadi/);
   assert.match(String(fin.body.text), /U2 — 3 ball/);
   assert.equal(fin.body.reply_markup.inline_keyboard[0][0].callback_data, startData(kind));
+}
+
+// ---- «Boshqa o'yin» shu xabarda ro'yxat ochadi; yangi o'yin eski o'yin xabarini o'chiradi ----
+{
+  const db = createDb(':memory:');
+  ensureTelegramGroupTables(db);
+  updateTelegramGroup(db, { chatRef: '@SellzenAi', channelRef: '@Sellzen_AI', enabled: true, requireSubscription: false });
+  const calls: { method: string; body: Record<string, any> }[] = [];
+  let mid = 200;
+  const api = async (method: string, body: Record<string, any>) => { calls.push({ method, body }); if (method === 'getChatAdministrators') return []; return method === 'sendMessage' ? { message_id: ++mid, chat: { id: -1001 } } : true; };
+  const chat = { id: -1001, username: 'SellzenAi', type: 'supergroup' };
+  const t = Date.now();
+  await startRace(db, api, '@sellzenai', -1001, true, t, 'scr');
+  const first = activeRace(db, '@sellzenai')!;
+  let now = t;
+  for (let i = 0; i < Number(first.words); i++) { now += ROUND_MS + 1; await raceTick(db, api, now); }
+  calls.length = 0;
+  await handleTelegramGroupUpdate(db, api, { callback_query: { id: 'm1', data: RACE_MENU, from: { id: 7, first_name: 'Ali' }, message: { message_id: first.message_id, chat } } });
+  assert.equal(calls.filter((c) => c.method === 'sendMessage').length, 0, 'yangi xabar yozilmaydi');
+  const edit = calls.find((c) => c.method === 'editMessageReplyMarkup')!;
+  assert.equal(edit.body.message_id, first.message_id, 'o‘sha xabar tahrirlanadi');
+  const listed = edit.body.reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data);
+  for (const k of RACE_KINDS) assert.ok(listed.includes(startData(k)), `ro‘yxatda ${k}`);
+  // ro'yxatdan boshqa o'yin tanlanadi: yangi o'yin xabari chiqadi, eski natija xabari o'chadi
+  calls.length = 0;
+  await startRace(db, api, '@sellzenai', -1001, true, now + 1000, 'emoji');
+  const del = calls.filter((c) => c.method === 'deleteMessage').map((c) => c.body.message_id);
+  assert.deepEqual(del, [first.message_id], 'eski o‘yin xabari o‘chirildi');
+  calls.length = 0;
+  await startRace(db, api, '@sellzenai', -1001, true, now + 4 * ROUND_MS, 'chain');
+  assert.equal(calls.filter((c) => c.method === 'deleteMessage').length, 1, 'faqat oldingi o‘yin o‘chadi, bir marta');
 }
 console.log('groupKinds.test: OK');

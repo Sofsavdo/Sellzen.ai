@@ -245,8 +245,10 @@ assert.equal(await liftLegacyMutes(db, api2, Date.now(), 0), 0, 'faqat bir marta
   assert.match(String(cq[0]!.body.text), /Question one\?/);
   assert.match(JSON.stringify(cq[0]!.body.reply_markup), /qzn:/);
   await assert.rejects(startGroupQuiz(dbq, apiq, undefined, t0 + 30_000), /2 daqiqadan/);
+  cq.length = 0;
   const second = await startGroupQuiz(dbq, apiq, undefined, t0 + 3 * 60_000);
   assert.equal(second.number, 2);
+  assert.deepEqual(cq.filter((x) => x.method === 'deleteMessage').map((x) => x.body.message_id), [300], 'oldingi quiz xabari o‘chirildi');
   // javob: oxirgi quiz xabariga
   const chatq = { id: -1003330001112, username: 'SellzenAi', type: 'supergroup' };
   cq.length = 0;
