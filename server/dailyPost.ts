@@ -1,0 +1,253 @@
+// Kanal va guruhga kunlik chorlov xabari (egasi, 2026-12-15: «bir kunda bir marta soat 20:00 da… zeriktirmaydigan, botga chorlaydigan»).
+// Har kuni bitta xabar: navbat bilan do'st taklifi, mock test, dars, guruhdagi o'yin, IQ test, Blits yoki bitta mini savol
+// (Bo'sh joyni to'ldir / Tez tarjima). Savolga tugma bilan javob beriladi, to'g'ri-noto'g'ri faqat bosgan odamga (alert) ko'rinadi.
+// Kecha yuborilgan xabar yangisi chiqqach o'chiriladi (guruh va kanal to'lib ketmasin). Admin paneldan yoqiladi/o'chiriladi.
+import type { DatabaseSync } from 'node:sqlite';
+import { randomBytes } from 'node:crypto';
+import { ApiError } from './db';
+import { TZ_OFFSET_MS, tzDay } from './day';
+import { buildChoice, norm } from './games/pools';
+import { KIND_INFO, buildKind, type RaceKind, type RaceQ } from './groupKinds';
+import { startData } from './groupRace';
+
+type TgApi = (method: string, body: Record<string, unknown>) => Promise<any>;
+const DAY = 86_400_000;
+export const DAILY_PREFIX = 'dq:';
+/** Javob qabul qilinadigan muddat (xabar o'chirilgach ham eski tugma bosilsa — «yopilgan»). */
+const ANSWER_DAYS = 3;
+/** Shu sondagi oxirgi savollar qaytmaydi. */
+const FRESH_QUESTIONS = 30;
+
+export type DailyKind = 'invite' | 'mock' | 'lesson' | 'game' | 'iq' | 'blitz' | 'q_blank' | 'q_tr';
+export const DAILY_KINDS: readonly DailyKind[] = ['invite', 'mock', 'lesson', 'game', 'iq', 'blitz', 'q_blank', 'q_tr'];
+/** Kunlar navbati: 10 kunda 4 ta mini savol, qolgani chorlovlar. Ketma-ket ikki kun bir xil tur bo'lmaydi. */
+export const ROTATION: readonly DailyKind[] = ['q_blank', 'invite', 'game', 'q_tr', 'mock', 'iq', 'q_blank', 'lesson', 'q_tr', 'blitz'];
+export type DailyTarget = 'group' | 'channel';
+
+export interface DailySettings { enabled: boolean; hour: number; group: boolean; channel: boolean }
+const DEFAULTS: DailySettings = { enabled: true, hour: 20, group: true, channel: true };
+
+export function ensureDailyTables(db: DatabaseSync): void {
+  db.exec(`CREATE TABLE IF NOT EXISTS telegram_daily_settings (chat_ref TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 1, hour INTEGER NOT NULL DEFAULT 20,
+    to_group INTEGER NOT NULL DEFAULT 1, to_channel INTEGER NOT NULL DEFAULT 1, updated_at INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS telegram_daily_posts (id TEXT PRIMARY KEY, chat_ref TEXT NOT NULL, target TEXT NOT NULL, target_chat TEXT NOT NULL,
+    day TEXT NOT NULL, kind TEXT NOT NULL, message_id INTEGER, q TEXT, at INTEGER NOT NULL, UNIQUE(chat_ref, target, day));
+  CREATE TABLE IF NOT EXISTS telegram_daily_answers (post_id TEXT NOT NULL, user_tg_id INTEGER NOT NULL, choice INTEGER NOT NULL, correct INTEGER NOT NULL,
+    at INTEGER NOT NULL, PRIMARY KEY(post_id, user_tg_id));`);
+}
+
+export function dailySettings(db: DatabaseSync, chatRef: string): DailySettings {
+  const r = db.prepare('SELECT * FROM telegram_daily_settings WHERE chat_ref=?').get(chatRef) as any;
+  if (!r) return { ...DEFAULTS };
+  return { enabled: !!r.enabled, hour: Number(r.hour), group: !!r.to_group, channel: !!r.to_channel };
+}
+
+export function updateDailySettings(db: DatabaseSync, chatRef: string, patch: Record<string, unknown>, now = Date.now()): DailySettings {
+  const old = dailySettings(db, chatRef);
+  const bool = (k: keyof DailySettings) => patch[k] === undefined ? old[k] as boolean : patch[k] === true;
+  const hour = patch.hour === undefined ? old.hour : Number(patch.hour);
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23) throw new ApiError(400, 'Soat 0–23 oralig‘ida bo‘lsin');
+  const s: DailySettings = { enabled: bool('enabled'), hour, group: bool('group'), channel: bool('channel') };
+  db.prepare(`INSERT INTO telegram_daily_settings(chat_ref,enabled,hour,to_group,to_channel,updated_at) VALUES(?,?,?,?,?,?)
+    ON CONFLICT(chat_ref) DO UPDATE SET enabled=excluded.enabled,hour=excluded.hour,to_group=excluded.to_group,to_channel=excluded.to_channel,updated_at=excluded.updated_at`)
+    .run(chatRef, Number(s.enabled), s.hour, Number(s.group), Number(s.channel), now);
+  return s;
+}
+
+/** Toshkent kuni bo'yicha navbatdagi tur (kun raqami → ROTATION). */
+export function kindForDay(now: number): DailyKind {
+  const dayNo = Math.floor((now + TZ_OFFSET_MS) / DAY);
+  return ROTATION[((dayNo % ROTATION.length) + ROTATION.length) % ROTATION.length]!;
+}
+const daySeed = (now: number, salt = 0): number => (Math.floor((now + TZ_OFFSET_MS) / DAY) * 7919 + salt) >>> 0;
+const pickBy = <T>(items: readonly T[], seed: number): T => items[seed % items.length]!;
+
+export interface PostContext { target: DailyTarget; bot: string | null; groupRef: string; now: number; skip?: ReadonlySet<string>; rewardLine?: string }
+export interface Built { text: string; reply_markup: { inline_keyboard: any[][] }; q?: { options: string[]; correct: number; reveal: string; key: string } }
+
+/** Botning shaxsiy chatidagi sahifa (kanal va guruhda Mini App tugmasi ishlamaydi — /start orqali ochiladi). */
+const botLink = (bot: string | null, payload: string): string | null => bot ? `https://t.me/${bot.replace(/^@/, '')}?start=${payload}` : null;
+const groupLink = (ref: string): string | null => /^@[A-Za-z][A-Za-z0-9_]{3,31}$/.test(ref) ? `https://t.me/${ref.slice(1)}` : null;
+type Btn = Record<string, unknown>;
+/** Rangli tugma (Bot API 9.4: style = success yashil, primary ko'k, danger qizil; eski ilovalarda oddiy ko'rinadi). */
+const urlBtn = (text: string, url: string | null, style?: 'success' | 'primary' | 'danger'): Btn | null => url ? { text, url, ...(style ? { style } : {}) } : null;
+const rows = (...r: (Btn | null)[][]): any[][] => r.map((row) => row.filter(Boolean)).filter((row) => row.length);
+
+const CTA: Record<Exclude<DailyKind, 'q_blank' | 'q_tr' | 'game'>, { texts: string[]; button: string; payload: string }> = {
+  invite: {
+    texts: [
+      '🎁 Do‘stlaringizni taklif qiling — Sellzen’ni bepul ishlating!\n\nShaxsiy havolangizni oling va do‘stlaringizga yuboring.',
+      '👥 Ingliz tilini do‘st bilan o‘rganish ikki barobar qiziq!\n\nDo‘stlaringizni chaqiring — qancha ko‘p do‘st, shuncha katta sovg‘a.',
+      '🤝 Bir do‘stingizni olib keling — birga o‘rganish osonroq.\n\nTaklif havolangizni oling, do‘stlar qo‘shilgani sari sovg‘a ko‘payadi.',
+    ],
+    button: '🎁 Do‘stni taklif qilish', payload: 'taklif',
+  },
+  mock: {
+    texts: [
+      '📝 Bugun darajangizni sinab ko‘ring!\n\nIELTS uslubidagi mock testni topshiring — natijangiz darhol chiqadi.',
+      '⏱ Ingliz tilingiz qaysi darajada? Taxmin qilmang — aniq biling.\n\nMock test bepul. Bugun kechqurun sinab ko‘rasizmi?',
+      '🎯 Imtihonga tayyorlanyapsizmi?\n\nHaqiqiy formatdagi mock test topshiring va qaysi bo‘limni kuchaytirish kerakligini ko‘ring.',
+    ],
+    button: '📝 Mock test topshirish', payload: 'go_mock',
+  },
+  lesson: {
+    texts: [
+      '📚 Kuniga 10 daqiqa — bir oyda katta farq.\n\nBugungi darsingizni boshlang, ketma-ketlikni uzmang!',
+      '🔥 Bugun hali dars qilmadingizmi?\n\nBitta qisqa dars — yangi so‘zlar, grammatika va mashq. Hoziroq boshlang.',
+      '🌙 Uxlashdan oldin bitta dars — eng yaxshi odat.\n\nSellzen’da darsingiz sizni kutyapti.',
+    ],
+    button: '📚 Darsni boshlash', payload: 'go_learn',
+  },
+  iq: {
+    texts: [
+      '🧠 IQ darajangiz qancha?\n\n25 ta savol, 5 xil mantiq. Bepul, ro‘yxatdan o‘tmasdan. Natijani do‘stlaringiz bilan solishtiring!',
+      '🧩 Miyangizni charxlang: IQ test.\n\nNatijangizni ulashing va do‘stlaringizni «mendan o‘ta olasanmi?» deb chaqiring.',
+    ],
+    button: '🧠 IQ test topshirish', payload: 'go_iq',
+  },
+  blitz: {
+    texts: [
+      '⚡️ 60 soniya — nechta so‘zni topasiz?\n\nBlits o‘yini: tez tarjima, ball va reyting. Rekordingizni yangilang!',
+      '🏁 Bugungi blits rekordini kim yangilaydi?\n\nBir daqiqalik so‘z o‘yini, bepul. Sinab ko‘ring!',
+    ],
+    button: '⚡️ Blits o‘ynash', payload: 'go_blitz',
+  },
+};
+const GAME_TEXTS = [
+  '🎮 Guruhda o‘yin vaqti!\n\nTez tarjima, Aralash harflar, Emoji topishmoq… Birinchi 3 ta to‘g‘ri javob ball oladi, hafta g‘oliblari reytingda.',
+  '🏆 Haftalik reytingda kim birinchi?\n\nGuruhdagi so‘z o‘yinlarida ball to‘plang — tugmani bosing va boshlang!',
+  '⚔️ Do‘stlaringiz bilan bellashing!\n\nGuruhda tezlik o‘yinlari: kim tezroq topsa, o‘sha yutadi.',
+];
+const GAME_PAIRS: [RaceKind, RaceKind][] = [['tr', 'emoji'], ['scr', 'blank'], ['tr', 'chain'], ['emoji', 'scr']];
+
+function question(kind: 'q_blank' | 'q_tr', seed: number, skip: ReadonlySet<string>): RaceQ | null {
+  if (kind === 'q_blank') return buildKind('blank', seed, 1, skip)[0] ?? null;
+  const rnd = buildChoice(seed, 'en', ['A1', 'A2'], 1, skip.size ? skip : undefined);
+  const q = rnd.questions[0], k = rnd.key[0];
+  if (!q || !k) return null;
+  const rv = rnd.review[q.id]!;
+  const line = q.ask === 'meaning' ? `«${q.text}» so‘zining tarjimasi qaysi?` : `«${q.text}» inglizcha qanday bo‘ladi?`;
+  return { line, options: q.options, correct: k.correct, reveal: `${rv.tx} — ${rv.uz}`, key: norm(rv.tx) };
+}
+
+/** Bitta kunlik xabar (matn + tugmalar). Savolli turda tugma ma'lumoti keyin (post id ma'lum bo'lgach) qo'yiladi. */
+export function buildDailyPost(kind: DailyKind, ctx: PostContext): Built {
+  const seed = daySeed(ctx.now, ctx.target === 'channel' ? 1 : 0);
+  const appBtn = urlBtn('🚀 Sellzen’ni ochish', botLink(ctx.bot, 'go_app'), 'primary');
+  if (kind === 'q_blank' || kind === 'q_tr') {
+    const q = question(kind, seed, ctx.skip ?? new Set());
+    if (q) {
+      const title = kind === 'q_blank' ? '✏️ Kun savoli: Bo‘sh joyni to‘ldir' : '🎯 Kun savoli: Tez tarjima';
+      const text = `${title}\n\n${q.line}\n\nJavobni tanlang — to‘g‘ri yoki xato ekanini faqat o‘zingiz ko‘rasiz 👇`;
+      const opts = q.options.map((o, i) => [{ text: o, callback_data: `${DAILY_PREFIX}?:${i}` }]);
+      return { text, reply_markup: { inline_keyboard: [...opts, ...rows([urlBtn('📚 Yana mashq qilish', botLink(ctx.bot, 'go_games'), 'success')])] }, q: { options: q.options, correct: q.correct, reveal: q.reveal, key: q.key } };
+    }
+    kind = 'lesson'; // bank tugab qolsa (amalda bo'lmaydi) — chorlov
+  }
+  if (kind === 'game') {
+    const text = pickBy(GAME_TEXTS, seed);
+    if (ctx.target === 'group') {
+      const [a, b] = pickBy(GAME_PAIRS, seed);
+      return { text, reply_markup: { inline_keyboard: [[{ text: KIND_INFO[a].button, callback_data: startData(a), style: 'success' }, { text: KIND_INFO[b].button, callback_data: startData(b), style: 'primary' }]] } };
+    }
+    const g = groupLink(ctx.groupRef);
+    return { text, reply_markup: { inline_keyboard: rows([g ? urlBtn('🎮 Guruhda o‘ynash', g, 'success') : urlBtn('🎮 O‘yinlar', botLink(ctx.bot, 'go_games'), 'success')]) } };
+  }
+  const c = CTA[kind];
+  // Sovg'a pog'onalari o'chirilgan bo'lsa, «sovg'a» va'da qilinmaydi — faqat birinchi matn
+  let text = kind === 'invite' && !ctx.rewardLine ? c.texts[0]! : pickBy(c.texts, seed);
+  if (kind === 'invite' && ctx.rewardLine) text += `\n\n${ctx.rewardLine}`;
+  return { text, reply_markup: { inline_keyboard: rows([urlBtn(c.button, botLink(ctx.bot, c.payload), 'success')], kind === 'invite' ? [] : [appBtn]) } };
+}
+
+const withPostId = (markup: Built['reply_markup'], id: string) => ({ inline_keyboard: markup.inline_keyboard.map((row) => row.map((b: any) =>
+  typeof b.callback_data === 'string' && b.callback_data.startsWith(`${DAILY_PREFIX}?:`) ? { ...b, callback_data: b.callback_data.replace('?', id) } : b)) });
+
+/** Oxirgi savollar kalitlari (bir xil savol tez qaytmasin). */
+function recentKeys(db: DatabaseSync, chatRef: string): Set<string> {
+  const rs = db.prepare("SELECT q FROM telegram_daily_posts WHERE chat_ref=? AND q IS NOT NULL ORDER BY at DESC LIMIT ?").all(chatRef, FRESH_QUESTIONS) as { q: string }[];
+  const out = new Set<string>();
+  for (const r of rs) { try { const k = JSON.parse(r.q)?.key; if (typeof k === 'string') out.add(k); } catch { /* buzilgan yozuv */ } }
+  return out;
+}
+
+export interface DailyDeps { api: TgApi; bot: string | null; rewardLine?: (chatRef: string) => string | undefined }
+
+/** Bitta manzilga bugungi xabarni yuboradi (bugun yuborilgan bo'lsa — hech narsa). Kechagi xabar o'chiriladi. */
+export async function sendDaily(db: DatabaseSync, d: DailyDeps, chatRef: string, target: DailyTarget, targetChat: string, now = Date.now()): Promise<{ posted: boolean; kind: DailyKind; messageId?: number }> {
+  const day = tzDay(now), kind = kindForDay(now);
+  const id = randomBytes(6).toString('hex');
+  const claim = db.prepare('INSERT OR IGNORE INTO telegram_daily_posts(id,chat_ref,target,target_chat,day,kind,at) VALUES(?,?,?,?,?,?,?)').run(id, chatRef, target, targetChat, day, kind, now);
+  if (!claim.changes) return { posted: false, kind };
+  try {
+    const built = buildDailyPost(kind, { target, bot: d.bot, groupRef: chatRef, now, skip: recentKeys(db, chatRef), rewardLine: d.rewardLine?.(chatRef) });
+    const sent = await d.api('sendMessage', { chat_id: targetChat, text: built.text, link_preview_options: { is_disabled: true }, reply_markup: withPostId(built.reply_markup, id) }) as { message_id?: number };
+    const messageId = Number(sent?.message_id ?? 0) || null;
+    db.prepare('UPDATE telegram_daily_posts SET message_id=?, q=? WHERE id=?').run(messageId, built.q ? JSON.stringify(built.q) : null, id);
+    // Kechagi (va undan oldingi) xabar o'chiriladi — 48 soatdan eskisini Telegram o'chirmaydi, xato e'tiborsiz
+    for (const old of db.prepare('SELECT id, message_id FROM telegram_daily_posts WHERE chat_ref=? AND target=? AND id<>? AND message_id IS NOT NULL').all(chatRef, target, id) as { id: string; message_id: number }[]) {
+      db.prepare('UPDATE telegram_daily_posts SET message_id=NULL WHERE id=?').run(old.id);
+      await d.api('deleteMessage', { chat_id: targetChat, message_id: old.message_id }).catch(() => undefined);
+    }
+    return { posted: true, kind, messageId: messageId ?? undefined };
+  } catch (e) {
+    // Yuborilmadi (masalan, botda kanalga yozish huquqi yo'q): keyingi tekshiruvda qayta uriniladi
+    db.prepare('DELETE FROM telegram_daily_posts WHERE id=?').run(id);
+    throw e;
+  }
+}
+
+/** Har 5 daqiqada: belgilangan soat (Toshkent vaqti) kelganda guruh va/yoki kanalga bugungi xabar. */
+export async function dailyTick(db: DatabaseSync, d: DailyDeps, groups: { chatRef: string; channelRef: string; enabled: boolean }[], now = Date.now()): Promise<number> {
+  const hour = new Date(now + TZ_OFFSET_MS).getUTCHours();
+  let posted = 0;
+  for (const g of groups) {
+    if (!g.enabled) continue;
+    const s = dailySettings(db, g.chatRef);
+    if (!s.enabled || s.hour !== hour) continue;
+    const targets: [DailyTarget, string][] = [];
+    if (s.group) targets.push(['group', g.chatRef]);
+    if (s.channel && g.channelRef) targets.push(['channel', g.channelRef]);
+    for (const [t, chat] of targets) {
+      try { if ((await sendDaily(db, d, g.chatRef, t, chat, now)).posted) posted++; }
+      catch (e) { console.warn('[daily-post] %s (%s) ga yuborilmadi: %s', chat, t, (e as Error).message.slice(0, 200)); }
+    }
+  }
+  return posted;
+}
+
+/** Savol tugmasi bosildi: javob bir marta qabul qilinadi, natija faqat bosgan odamga (alert). */
+export async function handleDailyCallback(db: DatabaseSync, api: TgApi, update: any, now = Date.now()): Promise<boolean> {
+  const q = update?.callback_query;
+  const data = String(q?.data ?? '');
+  if (!data.startsWith(DAILY_PREFIX)) return false;
+  const answer = (text: string) => api('answerCallbackQuery', { callback_query_id: q.id, text: text.slice(0, 199), show_alert: true }).catch(() => undefined);
+  const m = data.slice(DAILY_PREFIX.length).match(/^([a-f0-9]{12}):(\d)$/);
+  const userId = Number(q?.from?.id);
+  const post = m ? db.prepare('SELECT * FROM telegram_daily_posts WHERE id=?').get(m[1]) as { id: string; q: string | null; at: number } | undefined : undefined;
+  let qd: { options: string[]; correct: number; reveal: string } | null = null;
+  try { qd = post?.q ? JSON.parse(post.q) : null; } catch { qd = null; }
+  if (!m || !post || !qd || !userId || now - post.at > ANSWER_DAYS * DAY) { await answer('Bu savol yopilgan. Yangi savol har kuni kechqurun chiqadi!'); return true; }
+  const choice = Number(m[2]);
+  if (choice < 0 || choice >= qd.options.length) { await answer('Javob topilmadi.'); return true; }
+  const prev = db.prepare('SELECT choice, correct FROM telegram_daily_answers WHERE post_id=? AND user_tg_id=?').get(post.id, userId) as { choice: number; correct: number } | undefined;
+  const right = qd.options[qd.correct] ?? '';
+  if (prev) {
+    await answer(prev.correct ? `Siz allaqachon to‘g‘ri javob bergansiz ✅\n${qd.reveal}` : `Siz allaqachon javob bergansiz. To‘g‘ri javob: ${right}\n${qd.reveal}`);
+    return true;
+  }
+  const ok = choice === qd.correct;
+  db.prepare('INSERT OR IGNORE INTO telegram_daily_answers(post_id,user_tg_id,choice,correct,at) VALUES(?,?,?,?,?)').run(post.id, userId, choice, Number(ok), now);
+  const stats = db.prepare('SELECT COUNT(*) AS n, SUM(correct) AS ok FROM telegram_daily_answers WHERE post_id=?').get(post.id) as { n: number; ok: number | null };
+  const tail = `\n\nJavob berganlar: ${stats.n}, to‘g‘ri topganlar: ${Number(stats.ok ?? 0)}.`;
+  await answer(ok ? `✅ To‘g‘ri! Barakalla!\n${qd.reveal}${tail}` : `❌ Noto‘g‘ri.\nTo‘g‘ri javob: ${right}\n${qd.reveal}${tail}`);
+  return true;
+}
+
+/** Admin paneli uchun: bugungi tur va namuna matn (hech narsa yuborilmaydi). */
+export function dailyPreview(db: DatabaseSync, chatRef: string, bot: string | null, now = Date.now(), rewardLine?: string): { kind: DailyKind; text: string; buttons: string[]; days: { day: string; kind: DailyKind }[] } {
+  const kind = kindForDay(now);
+  const b = buildDailyPost(kind, { target: 'channel', bot, groupRef: chatRef, now, skip: recentKeys(db, chatRef), rewardLine });
+  const days = Array.from({ length: 7 }, (_, i) => ({ day: tzDay(now + i * DAY), kind: kindForDay(now + i * DAY) }));
+  return { kind, text: b.text, buttons: b.reply_markup.inline_keyboard.flat().map((x: any) => String(x.text)), days };
+}

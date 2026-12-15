@@ -138,6 +138,21 @@ console.log('botFlow: OK');
 }
 console.log('botFlow.test (/korean): OK');
 
+// /start go_<nom> — kanal/guruhdagi kunlik xabar tugmalari: kerakli sahifa Mini App da ochiladi; noma'lum nom — oddiy salomlashuv
+{
+  const h = harness({ member: true, phone: true });
+  for (const [payload, route] of [['go_mock', '%2Fexam'], ['go_iq', '%2Fgames%2Fiq'], ['go_blitz', '%2Fgames%2Fblitz'], ['go_learn', '%2Flearn']]) {
+    h.calls.length = 0;
+    await handleBot(msg(`/start ${payload}`), h.d);
+    const btn = h.calls.find((c) => c.m === 'sendMessage')!.b.reply_markup.inline_keyboard[0][0];
+    assert.equal(btn.web_app.url, `https://sellzen.uz/?tg=1&r=${route}`, `${payload}: sahifa ochiladi`);
+  }
+  h.calls.length = 0;
+  await handleBot(msg('/start go_constructor'), h.d);
+  assert.ok(!JSON.stringify(h.calls).includes('r=undefined'), 'noma’lum go_ nomi sahifa ochmaydi');
+}
+console.log('botFlow.test (go_): OK');
+
 // Jalb qilish manbasi: /start src-… — setSource chaqiriladi; ref_ — faqat do'st taklifi (manba emas)
 {
   const h = harness({ member: true }); const src: string[] = [];

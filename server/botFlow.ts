@@ -171,6 +171,8 @@ export function helpMsg(chatId: number, tr: Tr): Record<string, unknown> {
 }
 
 const ROUTES: Record<string, string> = { app: '/', level: '/placement', mock: '/exam', coach: '/coach', games: '/games', korean: '/til/ko' };
+/** /start go_<nom> — kanal va guruhdagi kunlik xabar tugmalari (u yerda Mini App tugmasi ishlamaydi, shu sababli bot orqali ochiladi). */
+const GO_ROUTES: Record<string, string> = { app: '/', mock: '/exam', learn: '/learn', iq: '/games/iq', blitz: '/games/blitz', games: '/games', level: '/placement' };
 
 /** Kanal obunasi tekshiriladi (telefon raqam endi birinchi qadamda so'ralmaydi: avval qiymat — daraja testi, raqam keyin). */
 async function gate(d: BotDeps, chatId: number, from: TgFrom, tr: Tr): Promise<boolean> {
@@ -289,8 +291,10 @@ export async function handleBot(update: unknown, d: BotDeps): Promise<void> {
   if (name === 'parol' || (name === 'start' && cmd?.[2] === 'reset')) { await sendReset(d, chatId, from, tr); return; }
   if (name === 'start') { const ref = cmd?.[2]?.match(/^ref_([a-z2-9]{6,10})$/)?.[1]; if (ref) d.setRef(from.id, ref); else if (cmd?.[2]) d.setSource?.(from.id, cmd[2]); }
   if (!(await gate(d, chatId, from, tr))) return;
-  if (name && ROUTES[name] && name !== 'app') {
-    const route = ROUTES[name]!;
+  const goKey = name === 'start' ? cmd?.[2]?.match(/^go_([a-z]+)$/)?.[1] : undefined;
+  const go = goKey && Object.prototype.hasOwnProperty.call(GO_ROUTES, goKey) ? GO_ROUTES[goKey] : undefined;
+  if (go || (name && ROUTES[name] && name !== 'app')) {
+    const route = go ?? ROUTES[name!]!;
     await d.api('sendMessage', { chat_id: chatId, text: tr('Ochish uchun bosing:'), reply_markup: { inline_keyboard: [[{ text: `▶️ ${tr('Ochish')}`, web_app: { url: appUrl(d.publicUrl, route, d.getRef(from.id), d.langOf?.(from.id)) } }]] } });
     return;
   }

@@ -70,7 +70,8 @@ import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, syncT
 import { checkMember, CHANNEL, handleBot, type BotDeps } from './botFlow';
 import { closeDuePolls, closePoll, createPoll, deletePoll, duplicatePoll, ensureTelegramPollTables, handlePollUpdate, listPolls, pollVoters, postPoll, updatePoll } from './telegramPolls';
 import { raceTick } from './groupRace';
-import { activeInviterStats, activeTelegramReferralTerms, announceWinnersTick, buildWinnersPost, publishWinners, postGroupMenu, startGroupQuiz, startGroupRace, createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
+import { dailyPreview, dailySettings, dailyTick, ensureDailyTables, handleDailyCallback, updateDailySettings } from './dailyPost';
+import { tierRewardText, activeInviterStats, activeTelegramReferralTerms, announceWinnersTick, buildWinnersPost, publishWinners, postGroupMenu, startGroupQuiz, startGroupRace, createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
 import { packLeft, publicPacks, takePack } from './packs';
 import { ensureTasteTable, tasteView, tasteVoiceLeft } from './taste';
 import { ensurePayNotifyTable, notifyPayment, trackLabel, type PayEvent } from './payNotify';
@@ -153,6 +154,7 @@ function botLangOf(tgId: number): string | undefined {
 }
 ensureSettings(db); // admin paneldagi limitlar va narxlar (Railway qiymatidan ustun)
 ensureTelegramGroupTables(db); // Sellzen Telegram guruh moderatsiyasi va taklif kampaniyasi
+ensureDailyTables(db); // kanal va guruhga kunlik chorlov xabari (soat 20:00)
 ensureTelegramPollTables(db); // guruh so'rovnomalari (admin panel)
 startAutoBackup(DB_FILE); // kunlik zaxira nusxa: <DB papkasi>/backups, 14 kun
 expireIdleSessions(db); setInterval(() => expireIdleSessions(db), 86_400_000).unref(); purgeCreatorData(db); setInterval(() => purgeCreatorData(db), 86_400_000).unref(); // creator click/barmoq izi saqlash muddati
@@ -230,6 +232,28 @@ if (bot) setupBot(bot, fetch, { onUsername: (u) => { botUsername = u; } }).then(
     console.log('Telegram bot rasmi yangilandi');
   } catch (e) { console.error('Telegram bot rasmi:', (e as Error).message); }
 }).catch((e) => console.error('Telegram bot sozlanmadi:', (e as Error).message));
+/** Kunlik xabar uchun: Telegram chaqiruvi, bot username va taklif sovg'alari qatori. */
+function dailyDeps() {
+  return {
+    api: (m: string, b: Record<string, unknown>) => tgApi(bot!.token, m, b), bot: botUsername,
+    rewardLine: (chatRef: string) => {
+      const g = listTelegramGroups(db).find((x) => x.chatRef === chatRef);
+      return g?.rewardEnabled && g.tiers.length ? g.tiers.slice(0, 3).map((t) => `• ${t.members} ta do‘st — ${tierRewardText(t)}`).join('\n') : undefined;
+    },
+  };
+}
+/** Botning kanaldagi huquqlari (kunlik xabarni kanalga yozish va kechagisini o'chirish uchun). */
+async function dailyRights(): Promise<{ chatRef: string; channelRef: string; admin: boolean; canPost: boolean; canDelete: boolean }[]> {
+  if (!bot) return [];
+  const botId = (await tgApi<{ id: number }>(bot.token, 'getMe', {})).id;
+  const out = [];
+  for (const g of listTelegramGroups(db)) {
+    const m = await tgApi<any>(bot.token, 'getChatMember', { chat_id: g.channelRef, user_id: botId }).catch(() => null);
+    const creator = m?.status === 'creator', admin = creator || m?.status === 'administrator';
+    out.push({ chatRef: g.chatRef, channelRef: g.channelRef, admin, canPost: creator || (admin && m?.can_post_messages !== false), canDelete: creator || (admin && !!m?.can_delete_messages) });
+  }
+  return out;
+}
 if (bot) {
   let groupRewardBusy = false;
   const tickGroupRewards = async () => {
@@ -247,6 +271,15 @@ if (bot) {
   let raceBusy = false;
   setInterval(() => { if (raceBusy) return; raceBusy = true; void raceTick(db, (m, b) => tgApi(bot.token, m, b)).catch(() => undefined).finally(() => { raceBusy = false; }); }, 5_000).unref();
   setInterval(() => { void announceWinnersTick(db, (m, b) => tgApi(bot.token, m, b)).then((n) => { if (n) console.log('[telegram-group] g‘oliblar e’lon qilindi: %d guruh', n); }).catch(() => undefined); }, 15 * 60_000).unref();
+  // Kanal va guruhga kunlik chorlov xabari (admin paneldagi soatda, standart 20:00 Toshkent vaqti)
+  let dailyBusy = false;
+  setInterval(() => {
+    if (dailyBusy) return; dailyBusy = true;
+    void dailyTick(db, dailyDeps(), listTelegramGroups(db)).then((n) => { if (n) console.log('[daily-post] kunlik xabar yuborildi: %d', n); })
+      .catch((e) => console.warn('[daily-post]', (e as Error).message)).finally(() => { dailyBusy = false; });
+  }, 5 * 60_000).unref();
+  // Ishga tushganda: bot kanalga yoza oladimi (yo'q bo'lsa kunlik xabar kanalga chiqmaydi) — logda ko'rinadi
+  setTimeout(() => { void dailyRights().then((r) => { for (const x of r) console.log('[daily-post] %s: kanal %s — admin: %s, yozish: %s, o‘chirish: %s', x.chatRef, x.channelRef, x.admin, x.canPost, x.canDelete); }).catch(() => undefined); }, 120_000).unref();
   // Qayta ishga tushganda qolib ketgan vaqtinchalik guruh xabarlari va eski versiya qo'ygan «yozish taqiqi» (bir marta)
   setTimeout(() => {
     void sweepTempMessages(db, (m, b) => tgApi(bot.token, m, b)).catch(() => undefined);
@@ -575,6 +608,7 @@ const httpServer = createServer(async (req, res) => {
       };
       void (async () => {
         if (handlePollUpdate(db, upd)) return; // guruh so'rovnomasi natijalari
+        if (await handleDailyCallback(db, api, upd)) return; // kunlik savolga javob (kanal yoki guruh)
         const groupHandled = await handleTelegramGroupUpdate(db, api, upd, botUsername);
         if (!groupHandled) await handleBot(upd, botDeps);
       })().catch((e) => console.error('[bot]', (e as Error).message));
@@ -640,6 +674,18 @@ const httpServer = createServer(async (req, res) => {
         }
       }
       throw new ApiError(404, 'Topilmadi');
+    }
+    // Kunlik chorlov xabari: GET — sozlama, bugungi namuna va botning kanaldagi huquqi; PUT — yoqish/o'chirish, soat, qayerga
+    if (url.pathname === '/api/admin/telegram-groups/daily' && (req.method === 'GET' || req.method === 'PUT')) {
+      const me = requireRole(db, String(req.headers['x-token'] ?? ''), []);
+      const chatRef = listTelegramGroups(db)[0]?.chatRef;
+      if (!chatRef) throw new ApiError(404, 'Guruh sozlanmagan');
+      if (req.method === 'PUT') {
+        const s = updateDailySettings(db, chatRef, await readJson(req, 1024));
+        audit(db, me.id, 'telegram.group.daily', chatRef, s);
+      }
+      const rights = await dailyRights().then((r) => r.find((x) => x.chatRef === chatRef) ?? null).catch(() => null);
+      return send(res, 200, { settings: dailySettings(db, chatRef), preview: dailyPreview(db, chatRef, botUsername, Date.now(), dailyDeps().rewardLine(chatRef)), rights });
     }
     // Taklif g'oliblari: GET — ko'rib chiqish (guruhga hech narsa yozilmaydi), POST — hozir e'lon qilish
     if (url.pathname === '/api/admin/telegram-groups/winners' && (req.method === 'GET' || req.method === 'POST')) {
