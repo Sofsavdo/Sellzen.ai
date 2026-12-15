@@ -135,16 +135,103 @@ function configForChat(db: DatabaseSync, chat: any): TelegramGroupConfig | null 
 }
 
 const memberCache = new Map<string, { ok: boolean; at: number }>();
-async function isChannelMember(api: (method: string, body: Record<string, unknown>) => Promise<any>, channel: string, tgId: number, now: number): Promise<boolean> {
+async function isChannelMember(api: (method: string, body: Record<string, unknown>) => Promise<any>, channel: string, tgId: number, now: number, fresh = false): Promise<boolean> {
   const key = `${channel}:${tgId}`, hit = memberCache.get(key);
-  if (hit && now - hit.at < 45_000) return hit.ok;
+  if (!fresh && hit && now - hit.at < 45_000) return hit.ok;
   try { const ok = statusIsMember(await api('getChatMember', { chat_id: channel, user_id: tgId })); memberCache.set(key, { ok, at: now }); return ok; }
   catch { return false; } // Majburiy obuna shartida Telegram tekshiruvi ishlamasa, ruxsat bermaymiz.
 }
 
 function aliveStatus(m: any): boolean { return statusIsMember(m); }
-async function ephemeral(api: (method: string, body: Record<string, unknown>) => Promise<any>, chatId: number, userId: number, text: string, keyboard?: unknown) {
-  await api('sendMessage', { chat_id: chatId, text, ephemeral_message_parameters: { receiver_user_id: userId }, ...(keyboard ? { reply_markup: keyboard } : {}) }).catch((e) => console.warn('[telegram-group] private-in-group message failed:', (e as Error).message));
+/** Faqat bitta a'zoga ko'rinadigan xabar (Bot API 10.3+). Yetib bormasa false qaytaradi. */
+async function ephemeral(api: (method: string, body: Record<string, unknown>) => Promise<any>, chatId: number, userId: number, text: string, keyboard?: unknown): Promise<boolean> {
+  try { await api('sendMessage', { chat_id: chatId, text, ephemeral_message_parameters: { receiver_user_id: userId }, ...(keyboard ? { reply_markup: keyboard } : {}) }); return true; }
+  catch (e) { console.warn('[telegram-group] private-in-group message failed:', (e as Error).message); return false; }
+}
+
+const escHtml = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+export const TEMP_MESSAGE_MS = 20_000;
+const PROMPT_GAP_MS = 60_000;
+const lastPrompt = new Map<string, number>();
+function ensureTempTable(db: DatabaseSync): void {
+  db.exec('CREATE TABLE IF NOT EXISTS telegram_group_temp_messages (chat_id TEXT NOT NULL, message_id INTEGER NOT NULL, delete_at INTEGER NOT NULL, PRIMARY KEY(chat_id, message_id))');
+}
+/** Vaqtinchalik (o'zi o'chadigan) guruh xabarlarini o'chiradi: server qayta ishga tushsa ham qolib ketmasin. */
+export async function sweepTempMessages(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>, now = Date.now()): Promise<number> {
+  ensureTempTable(db);
+  const due = db.prepare('SELECT chat_id, message_id FROM telegram_group_temp_messages WHERE delete_at<=? ORDER BY delete_at LIMIT 30').all(now) as { chat_id: string; message_id: number }[];
+  for (const r of due) {
+    db.prepare('DELETE FROM telegram_group_temp_messages WHERE chat_id=? AND message_id=?').run(r.chat_id, r.message_id);
+    await api('deleteMessage', { chat_id: r.chat_id, message_id: r.message_id }).catch(() => undefined);
+  }
+  return due.length;
+}
+/**
+ * A'zoga eslatma: avval faqat unga ko'rinadigan xabar; Telegram uni yetkazmasa — guruhda ismi bilan qisqa xabar,
+ * u 20 soniyadan keyin o'chadi. Bir odamga daqiqasiga bittadan ko'p eslatma yuborilmaydi (guruh to'lib ketmasin).
+ */
+async function notifyMember(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>, chatId: number | string, user: { id: number; first_name?: string; username?: string }, text: string, keyboard?: unknown, now = Date.now()): Promise<'ephemeral' | 'temp' | 'skipped' | 'failed'> {
+  const key = `${chatId}:${user.id}`;
+  if (now - (lastPrompt.get(key) ?? 0) < PROMPT_GAP_MS) return 'skipped';
+  lastPrompt.set(key, now);
+  if (lastPrompt.size > 5000) for (const [k, at] of lastPrompt) if (now - at > PROMPT_GAP_MS) lastPrompt.delete(k);
+  if (await ephemeral(api, Number(chatId), user.id, text, keyboard)) return 'ephemeral';
+  const name = escHtml(String(user.first_name || (user.username ? `@${user.username}` : 'Do‘stim')).slice(0, 40));
+  const body = (mention: boolean) => ({ chat_id: chatId, parse_mode: 'HTML', disable_notification: true, link_preview_options: { is_disabled: true },
+    text: `${mention ? `<a href="tg://user?id=${user.id}">${name}</a>` : name}, ${escHtml(text)}`, ...(keyboard ? { reply_markup: keyboard } : {}) });
+  let sent: { message_id?: number } | null = null;
+  try { sent = await api('sendMessage', body(true)); }
+  catch { sent = await api('sendMessage', body(false)).catch((e) => { console.warn('[telegram-group] temp message failed:', (e as Error).message); return null; }); }
+  if (!sent?.message_id) return 'failed';
+  ensureTempTable(db);
+  db.prepare('INSERT OR IGNORE INTO telegram_group_temp_messages(chat_id,message_id,delete_at) VALUES(?,?,?)').run(String(chatId), sent.message_id, now + TEMP_MESSAGE_MS);
+  const t = setTimeout(() => { void sweepTempMessages(db, api).catch(() => undefined); }, TEMP_MESSAGE_MS + 500); t.unref?.();
+  return 'temp';
+}
+
+/** Guruhning standart ruxsatlari (a'zodan cheklovni olganda guruh sozlamasidan ortiq huquq bermaslik uchun). */
+const defaultPermsCache = new Map<string, { perms: Record<string, boolean>; at: number }>();
+async function groupDefaultPermissions(api: (method: string, body: Record<string, unknown>) => Promise<any>, chatId: number | string, now = Date.now()): Promise<Record<string, boolean>> {
+  const hit = defaultPermsCache.get(String(chatId));
+  if (hit && now - hit.at < 10 * 60_000) return hit.perms;
+  try {
+    const chat = await api('getChat', { chat_id: chatId }) as { permissions?: Record<string, boolean> };
+    const perms = chat?.permissions && typeof chat.permissions === 'object' ? chat.permissions : MEMBER_PERMISSIONS;
+    defaultPermsCache.set(String(chatId), { perms, at: now }); return perms;
+  } catch { return MEMBER_PERMISSIONS; }
+}
+/** A'zo bot tomonidan yozishdan cheklangan bo'lsa — cheklovni olib, guruhning oddiy ruxsatlarini qaytaradi. */
+async function liftMute(api: (method: string, body: Record<string, unknown>) => Promise<any>, chatId: number | string, userId: number): Promise<boolean> {
+  const m = await api('getChatMember', { chat_id: chatId, user_id: userId }).catch(() => null) as any;
+  if (m?.status !== 'restricted' || m?.can_send_messages !== false || Number(m?.until_date ?? 0) > 0) return false;
+  await api('restrictChatMember', { chat_id: chatId, user_id: userId, permissions: await groupDefaultPermissions(api, chatId) }).catch((e) => console.warn('[telegram-group] unmute failed:', (e as Error).message));
+  return true;
+}
+function groupChatId(db: DatabaseSync, chatRef: string): string {
+  const alias = db.prepare('SELECT chat_id FROM telegram_group_aliases WHERE chat_ref=? LIMIT 1').get(chatRef) as { chat_id: string } | undefined;
+  return alias?.chat_id ?? chatRef;
+}
+/**
+ * Bir martalik: avvalgi versiya kanalga obuna bo'lmagan yangi a'zolarni kirishi bilan yozishdan cheklab qo'yardi.
+ * Endi cheklanmaydi (obunasiz yozsa — xabari o'chiriladi va eslatiladi), shuning uchun o'sha cheklovlar olib tashlanadi.
+ */
+export async function liftLegacyMutes(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>, now = Date.now(), pauseMs = 60): Promise<number> {
+  db.exec('CREATE TABLE IF NOT EXISTS telegram_group_flags (k TEXT PRIMARY KEY, at INTEGER NOT NULL)');
+  if (db.prepare("SELECT 1 FROM telegram_group_flags WHERE k='legacy_mutes_lifted'").get()) return 0;
+  let lifted = 0;
+  for (const g of db.prepare('SELECT chat_ref, channel_ref FROM telegram_groups WHERE enabled=1').all() as { chat_ref: string; channel_ref: string }[]) {
+    const chatId = groupChatId(db, g.chat_ref);
+    const members = db.prepare('SELECT user_tg_id FROM telegram_group_members WHERE chat_ref=? AND left_at IS NULL AND joined_at>=? ORDER BY joined_at DESC LIMIT 2000').all(g.chat_ref, now - 120 * DAY) as { user_tg_id: number }[];
+    for (const m of members) {
+      // Kanalga obuna bo'lganlarni bot o'zi ochib qo'yardi; obunali, lekin cheklangan a'zo — admin qo'lda cheklagan bo'lishi mumkin, tegmaymiz.
+      // Obunasizlar ochilsa ham, yozganda xabari o'chadi va obuna eslatmasi chiqadi.
+      if (await isChannelMember(api, g.channel_ref, m.user_tg_id, now, true)) continue;
+      if (await liftMute(api, chatId, m.user_tg_id)) lifted++;
+      if (pauseMs) await new Promise((r) => setTimeout(r, pauseMs));
+    }
+  }
+  db.prepare("INSERT OR IGNORE INTO telegram_group_flags(k,at) VALUES('legacy_mutes_lifted',?)").run(now);
+  return lifted;
 }
 
 function normText(s: string): string { return s.normalize('NFKC').toLocaleLowerCase('uz').replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/ё/g, 'е').replace(/\s+/g, ' '); }
@@ -161,17 +248,14 @@ function hasLink(text: string, message?: any): boolean {
 const CHECK_PREFIX = 'gsub:';
 const QUIZ_PREFIX = 'qz:';
 const MEMBER_PERMISSIONS = { can_send_messages: true, can_send_audios: true, can_send_documents: true, can_send_photos: true, can_send_videos: true, can_send_video_notes: true, can_send_voice_notes: true, can_send_polls: true, can_send_other_messages: true, can_add_web_page_previews: true };
-const NO_PERMISSIONS = { can_send_messages: false, can_send_audios: false, can_send_documents: false, can_send_photos: false, can_send_videos: false, can_send_video_notes: false, can_send_voice_notes: false, can_send_polls: false, can_send_other_messages: false, can_add_web_page_previews: false };
 
 export async function verifyGroupSubscription(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>, tgId: number): Promise<boolean> {
   const rows = db.prepare(`SELECT g.* FROM telegram_groups g JOIN telegram_group_members m ON m.chat_ref=g.chat_ref
     WHERE g.enabled=1 AND g.require_subscription=1 AND m.user_tg_id=? AND m.left_at IS NULL`).all(tgId) as any[];
   let verified = false;
   for (const raw of rows) {
-    const cfg = rowConfig(raw); if (!(await isChannelMember(api, cfg.channelRef, tgId, Date.now()))) continue;
-    const aliases = db.prepare('SELECT chat_id FROM telegram_group_aliases WHERE chat_ref=?').all(cfg.chatRef) as { chat_id: string }[];
-    const chatId = aliases[0]?.chat_id ?? cfg.chatRef;
-    await api('restrictChatMember', { chat_id: chatId, user_id: tgId, permissions: MEMBER_PERMISSIONS });
+    const cfg = rowConfig(raw); if (!(await isChannelMember(api, cfg.channelRef, tgId, Date.now(), true))) continue;
+    await liftMute(api, groupChatId(db, cfg.chatRef), tgId);
     verified = true;
   }
   return verified;
@@ -230,16 +314,22 @@ async function answerQuiz(db: DatabaseSync, api: (method: string, body: Record<s
   return true;
 }
 export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>, update: any, botUsername?: string | null): Promise<boolean> {
+  void sweepTempMessages(db, api).catch(() => undefined);
   if (update?.callback_query?.data?.startsWith(QUIZ_PREFIX)) return answerQuiz(db, api, update.callback_query);
   if (update?.callback_query?.data?.startsWith(CHECK_PREFIX)) {
     const q = update.callback_query, chatId = q.message?.chat?.id;
     const cfg = configForChat(db, q.message?.chat);
     if (!cfg || String(chatId) !== q.data.slice(CHECK_PREFIX.length)) { await api('answerCallbackQuery', { callback_query_id: q.id, text: 'Guruh aniqlanmadi.' }); return true; }
-    const ok = await isChannelMember(api, cfg.channelRef, q.from.id, Date.now());
-    if (!ok) { await api('answerCallbackQuery', { callback_query_id: q.id, text: 'Avval kanalga obuna bo‘ling.', show_alert: true }); return true; }
-    await api('restrictChatMember', { chat_id: chatId, user_id: q.from.id, permissions: MEMBER_PERMISSIONS });
-    memberCache.set(`${cfg.channelRef}:${q.from.id}`, { ok: true, at: Date.now() });
-    await api('answerCallbackQuery', { callback_query_id: q.id, text: 'Obuna tasdiqlandi. Guruhda yozishingiz mumkin.' }); return true;
+    const ok = await isChannelMember(api, cfg.channelRef, q.from.id, Date.now(), true);
+    if (!ok) { await api('answerCallbackQuery', { callback_query_id: q.id, text: `Avval ${cfg.channelRef} kanaliga obuna bo‘ling, keyin «Tekshirish»ni bosing.`, show_alert: true }); return true; }
+    await liftMute(api, chatId, q.from.id);
+    await api('answerCallbackQuery', { callback_query_id: q.id, text: 'Obuna tasdiqlandi. Guruhda yozishingiz mumkin.' });
+    // Guruhdagi vaqtinchalik eslatma bo'lsa — darhol o'chiramiz (shaxsiy xabarlar Telegram'da o'zi yo'qoladi).
+    if (q.message?.message_id && q.message?.from?.is_bot && !q.message?.receiver_user) {
+      db.prepare('DELETE FROM telegram_group_temp_messages WHERE chat_id=? AND message_id=?').run(String(chatId), q.message.message_id);
+      await api('deleteMessage', { chat_id: chatId, message_id: q.message.message_id }).catch(() => undefined);
+    }
+    return true;
   }
   const u = update as { message?: any; edited_message?: any; chat_member?: any; my_chat_member?: any };
   const memberUpdate = u.chat_member;
@@ -260,14 +350,14 @@ export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: 
             VALUES(?,?,?,NULL,?,?,NULL) ON CONFLICT(chat_ref,user_tg_id) DO UPDATE SET joined_at=excluded.joined_at,left_at=NULL,
             inviter_tg_id=COALESCE(telegram_group_members.inviter_tg_id,excluded.inviter_tg_id),
             invite_link=COALESCE(telegram_group_members.invite_link,excluded.invite_link)`)
-            .run(cfg.chatRef, userId, now, inviterTgId, invite || null);
-          if (cfg.requireSubscription && cfg.enabled) {
-            await api('restrictChatMember', { chat_id: memberUpdate.chat.id, user_id: userId, permissions: NO_PERMISSIONS }).catch((e) => console.warn('[telegram-group] restrict member failed:', (e as Error).message));
+            .run(cfg.chatRef, userId, now, inviterTgId === userId ? null : inviterTgId, invite || null);
+          // Kirganda yozishdan cheklamaymiz: obunasiz yozsa — xabari o'chadi va eslatma chiqadi. Bu yerda faqat shaxsiy xabar
+          // (yetib bormasa guruhga hech narsa yozilmaydi — har bir kirishda guruh to'lib ketmasin).
+          if (cfg.requireSubscription) {
             const joined = await isChannelMember(api, cfg.channelRef, userId, now);
-            if (joined) await api('restrictChatMember', { chat_id: memberUpdate.chat.id, user_id: userId, permissions: MEMBER_PERMISSIONS }).catch(() => undefined);
-            else await ephemeral(api, memberUpdate.chat.id, userId, `Guruhda yozish uchun ${cfg.channelRef} kanaliga obuna bo‘ling. Obunadan so‘ng «Tekshirish» tugmasini bosing.`, { inline_keyboard: [[{ text: 'Kanalga obuna bo‘lish', url: `https://t.me/${cfg.channelRef.replace(/^@/, '')}` }], [{ text: 'Tekshirish', callback_data: `${CHECK_PREFIX}${memberUpdate.chat.id}` }], ...(botUsername ? [[{ text: 'Sellzenbotni ochish', url: `https://t.me/${botUsername}?start=groupverify` }]] : [])] });
+            if (!joined) await ephemeral(api, memberUpdate.chat.id, userId, `Xush kelibsiz! Guruhda yozish uchun ${cfg.channelRef} kanaliga obuna bo‘ling, keyin «Tekshirish» tugmasini bosing.`, subscribeKeyboard(cfg, memberUpdate.chat.id));
           } else if (botUsername) {
-            await ephemeral(api, memberUpdate.chat.id, userId, 'Xush kelibsiz! Sellzenbot’da darslarni boshlang. Do‘stlaringizni taklif qilib Starter mukofotlarini ham olishingiz mumkin.', { inline_keyboard: [[{ text: 'Sellzenbotni ochish', url: `https://t.me/${botUsername}?start=groupverify` }]] });
+            await ephemeral(api, memberUpdate.chat.id, userId, 'Xush kelibsiz! Sellzenbot’da darslarni boshlang. Do‘stlaringizni taklif qilib mukofot ham olishingiz mumkin.', { inline_keyboard: [[{ text: 'Sellzenbotni ochish', url: `https://t.me/${botUsername}?start=groupverify` }]] });
           }
         } else if (was && !active) {
           db.prepare('UPDATE telegram_group_members SET left_at=? WHERE chat_ref=? AND user_tg_id=?').run(now, cfg.chatRef, userId);
@@ -275,19 +365,15 @@ export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: 
       }
       return true;
     }
-    // Kanal a'zoligi o'zgarganda: guruhda obuna sharti yoqilgan bo'lsa, yozish huquqini qayta tekshiramiz.
+    // Kanal a'zoligi o'zgardi: keshni yangilaymiz. Obunani bekor qilgan a'zo keyingi yozganida eslatma oladi.
     const channelRef = memberUpdate.chat?.username ? normalizeChat(memberUpdate.chat.username) : '';
     const channelId = String(memberUpdate.chat?.id ?? '');
-    const channelCfg = (db.prepare('SELECT * FROM telegram_groups WHERE (channel_ref=? OR channel_ref=?) AND enabled=1 AND require_subscription=1').all(channelRef, channelId) as any[]);
-    if (channelCfg.length && memberUpdate.new_chat_member?.user?.id) {
-      const userId = Number(memberUpdate.new_chat_member.user.id), ok = aliveStatus(memberUpdate.new_chat_member);
-      memberCache.set(`${channelCfg[0].channel_ref}:${userId}`, { ok, at: Date.now() });
-      for (const raw of channelCfg) {
-        const g = rowConfig(raw); const inGroup = db.prepare('SELECT 1 FROM telegram_group_members WHERE chat_ref=? AND user_tg_id=? AND left_at IS NULL').get(g.chatRef, userId);
-        if (!inGroup) continue;
-        await api('restrictChatMember', { chat_id: g.chatRef, user_id: userId, permissions: ok ? { can_send_messages: true, can_send_audios: true, can_send_documents: true, can_send_photos: true, can_send_videos: true, can_send_video_notes: true, can_send_voice_notes: true, can_send_polls: true, can_send_other_messages: true, can_add_web_page_previews: true } : { can_send_messages: false, can_send_audios: false, can_send_documents: false, can_send_photos: false, can_send_videos: false, can_send_video_notes: false, can_send_voice_notes: false, can_send_polls: false, can_send_other_messages: false, can_add_web_page_previews: false } }).catch(() => undefined);
-        if (!ok) await ephemeral(api, Number(g.chatRef), userId, `Guruhda yozish uchun ${g.channelRef} kanaliga qayta obuna bo‘ling.`);
-      }
+    const channelCfg = db.prepare('SELECT channel_ref FROM telegram_groups WHERE (channel_ref=? OR channel_ref=?) AND enabled=1').all(channelRef, channelId) as { channel_ref: string }[];
+    const changedUser = Number(memberUpdate.new_chat_member?.user?.id);
+    if (channelCfg.length && changedUser) {
+      const ok = aliveStatus(memberUpdate.new_chat_member);
+      for (const c of channelCfg) memberCache.set(`${c.channel_ref}:${changedUser}`, { ok, at: Date.now() });
+      return true;
     }
     return false;
   }
@@ -302,20 +388,39 @@ export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: 
   const service = !!(m.new_chat_members || m.left_chat_member || m.new_chat_title || m.new_chat_photo || m.delete_chat_photo || m.pinned_message || m.forum_topic_created || m.forum_topic_edited || m.forum_topic_closed || m.forum_topic_reopened);
   if (service && cfg.deleteService) { await api('deleteMessage', { chat_id: m.chat.id, message_id: m.message_id }).catch(() => undefined); return true; }
   if (!m.from?.id || m.from.is_bot) return false;
+  // Adminlar, guruh nomidan (anonim admin) va bog'langan kanaldan avtomatik kelgan xabarlarga tegmaymiz
+  if (m.is_automatic_forward || (m.sender_chat && String(m.sender_chat.id) === String(m.chat.id)) || await isGroupAdmin(api, m.chat.id, Number(m.from.id))) return false;
   const text = String(m.text ?? m.caption ?? '');
   if (cfg.requireSubscription && !(await isChannelMember(api, cfg.channelRef, Number(m.from.id), Date.now()))) {
     await api('deleteMessage', { chat_id: m.chat.id, message_id: m.message_id }).catch(() => undefined);
-    await api('restrictChatMember', { chat_id: m.chat.id, user_id: m.from.id, permissions: NO_PERMISSIONS }).catch(() => undefined);
-    await ephemeral(api, m.chat.id, m.from.id, `Guruhda yozish uchun ${cfg.channelRef} kanaliga obuna bo‘ling.`, { inline_keyboard: [[{ text: 'Kanalga obuna bo‘lish', url: `https://t.me/${cfg.channelRef.replace(/^@/, '')}` }], [{ text: 'Tekshirish', callback_data: `${CHECK_PREFIX}${m.chat.id}` }]] });
+    await notifyMember(db, api, m.chat.id, m.from, `guruhda yozish uchun ${cfg.channelRef} kanaliga obuna bo‘ling, keyin «Tekshirish» tugmasini bosing.`, subscribeKeyboard(cfg, m.chat.id));
     return true;
   }
-  const reason = containsBlocked(text, cfg.blockedWords) ? 'Bu xabarda guruh qoidalariga zid so‘z bor.' : cfg.blockLinks && hasLink(text, m) ? 'Bu guruhda havola yuborish mumkin emas.' : '';
+  const reason = containsBlocked(text, cfg.blockedWords) ? 'bu xabarda guruh qoidalariga zid so‘z bor, shuning uchun o‘chirildi.' : cfg.blockLinks && hasLink(text, m) ? 'bu guruhda havola yuborish mumkin emas, xabar o‘chirildi.' : '';
   if (reason) {
     await api('deleteMessage', { chat_id: m.chat.id, message_id: m.message_id }).catch(() => undefined);
-    await ephemeral(api, m.chat.id, Number(m.from.id), reason);
+    await notifyMember(db, api, m.chat.id, m.from, reason);
     return true;
   }
   return false;
+}
+
+function subscribeKeyboard(cfg: TelegramGroupConfig, chatId: number | string) {
+  const channelUrl = /^@/.test(cfg.channelRef) ? `https://t.me/${cfg.channelRef.slice(1)}` : null;
+  return { inline_keyboard: [...(channelUrl ? [[{ text: 'Kanalga obuna bo‘lish', url: channelUrl }]] : []), [{ text: '✅ Tekshirish', callback_data: `${CHECK_PREFIX}${chatId}` }]] };
+}
+
+const adminCache = new Map<string, { ids: Set<number>; at: number }>();
+async function isGroupAdmin(api: (method: string, body: Record<string, unknown>) => Promise<any>, chatId: number | string, userId: number, now = Date.now()): Promise<boolean> {
+  let hit = adminCache.get(String(chatId));
+  if (!hit || now - hit.at > 5 * 60_000) {
+    try {
+      const list = await api('getChatAdministrators', { chat_id: chatId }) as { user?: { id?: number } }[];
+      hit = { ids: new Set((Array.isArray(list) ? list : []).map((a) => Number(a?.user?.id)).filter(Boolean)), at: now };
+      adminCache.set(String(chatId), hit);
+    } catch { return false; }
+  }
+  return hit.ids.has(userId);
 }
 
 export async function createGroupInvite(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>, tgId: number): Promise<string> {
