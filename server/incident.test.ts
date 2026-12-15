@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createDb } from './db';
 import { ensureSupportTables } from './support';
 import { ensurePartnersTable } from './partners';
-import { incidentApply, incidentPlan, runIncidentCleanup, REGISTER_AT, SUPPORT_AT, APPLY_AT, PAYMENT_IDS } from './incident';
+import { incidentApply, incidentPlan, runIncidentCleanup, REGISTER_AT, SUPPORT_AT, APPLY_AT, PAYMENT_IDS, RUN2 } from './incident';
 
 const db = createDb();
 ensureSupportTables(db);
@@ -51,7 +51,7 @@ assert.ok(plan.players.every((p) => !p.phone.includes('0000000')), 'phones are m
 
 const logs: string[] = [];
 runIncidentCleanup(db, { ...env, INCIDENT_CLEANUP: 'plan' }, (s) => logs.push(s));
-assert.ok(logs[0].startsWith('[incident] plan: players=3'), logs[0]);
+assert.ok(logs[0].startsWith('[incident] incident-2026-12-14 plan: players=3'), logs[0]);
 assert.equal(db.prepare("SELECT COUNT(*) AS n FROM players WHERE nickname LIKE 'deleted-%'").get()!.n, 0, 'plan changes nothing');
 
 const res = incidentApply(db, Date.UTC(2026, 11, 14, 18), env);
@@ -69,4 +69,19 @@ assert.equal(db.prepare('SELECT COUNT(*) AS n FROM support_msgs WHERE player_id 
 assert.ok(!db.prepare('SELECT 1 FROM partner_applications WHERE id = ?').get(guestApp));
 assert.ok(db.prepare('SELECT 1 FROM partner_applications WHERE id = ?').get(realApp));
 assert.deepEqual(incidentApply(db, Date.now(), env), { done: false, already: true }, 'runs only once');
+
+// ---- 2-bosqich: keyin ochilgan hisoblar; 1-bosqich belgisi unga ta'sir qilmaydi ----
+const late1 = player('late1', RUN2.register[0] + 30, { phone: '+998900000011' });
+const late2 = player('late2', RUN2.register[21] + 20, { phone: '+998900000012' });
+const lateReal = player('realNight', RUN2.register[10] + 90_000, { phone: '+998900000013' });
+msg(late1, RUN2.support[0] + 10);
+pay('late1-pay', late1, 'pending', RUN2.register[0] + 60_000);
+const logs2: string[] = [];
+runIncidentCleanup(db, { ...env, INCIDENT_CLEANUP: 'plan2' }, (s) => logs2.push(s));
+assert.ok(logs2[0].startsWith('[incident] incident-2026-12-14b plan: players=2 skipped=0 applications=0 payments=1'), logs2[0]);
+runIncidentCleanup(db, { ...env, INCIDENT_CLEANUP: 'apply2' }, (s) => logs2.push(s));
+assert.equal(logs2.at(-1), '[incident] apply: {"done":true,"players":2,"applications":0,"payments":1}');
+for (const id of [late1, late2]) assert.ok((db.prepare('SELECT nickname FROM players WHERE id = ?').get(id) as { nickname: string }).nickname.startsWith('deleted-'));
+assert.equal((db.prepare('SELECT nickname FROM players WHERE id = ?').get(lateReal) as { nickname: string }).nickname, 'realNight');
+assert.deepEqual(incidentApply(db, Date.now(), env, RUN2), { done: false, already: true });
 console.log('incident: OK');
