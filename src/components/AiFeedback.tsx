@@ -5,6 +5,8 @@ import { getAccount } from '../lib/account';
 import { LEVEL_INFO } from '../lib/levels';
 import { ClipButton } from './ClipButton';
 import { L } from '../i18n';
+import { useProfile } from '../lib/store';
+import { hasPaidAi } from '../lib/entitlement';
 
 type St = { phase: 'idle' } | { phase: 'loading' } | { phase: 'ok'; r: LessonFeedback } | { phase: 'err'; msg: string };
 
@@ -14,7 +16,10 @@ export function AiFeedback({ target, text, level }: { target: string; text: stri
   const [on, setOn] = useState(false);
   const [st, setSt] = useState<St>({ phase: 'idle' });
   useEffect(() => { let alive = true; void aiEnabled().then((v) => { if (alive) setOn(v); }); return () => { alive = false; }; }, []);
+  const paid = hasPaidAi(useProfile());
   if (!on || !getAccount() || !text.trim()) return null;
+  // Bepulga yopiq: tugmani bosib xato olish o'rniga — oldindan aniq yozuv
+  if (!paid) return <p className="muted ai-fb"><Sparkles size={14} />  {L('Sellzen fikri pullik tarifda bor.')} <a href="#/pricing">{L('Tariflar')}</a></p>;
   const ask = async () => {
     setSt({ phase: 'loading' });
     try { setSt({ phase: 'ok', r: await aiLessonFeedback(target, text, level) }); } catch (e) { setSt({ phase: 'err', msg: (e as Error).message }); }

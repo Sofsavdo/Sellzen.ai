@@ -11,7 +11,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { WebSocket, type RawData } from 'ws';
 import { emotionOf, clampStyle, type LiveEmotion } from './coach';
 import {
-  activeCalls, openCall, wrongLanguage, navIntent, navRoute, sanitizeCtx, ctxPrompt, continueKick, statLine, HOLD_MS,
+  activeCalls, openCall, quotaMessage, wrongLanguage, navIntent, navRoute, sanitizeCtx, ctxPrompt, continueKick, statLine, HOLD_MS,
   type LearnerCtx, type LiveDeps, type LiveEngine,
 } from './live';
 
@@ -360,7 +360,7 @@ function handleAgentClient(cfg: AgentConfig, client: WebSocket, url: URL, token:
   // Chegara (Gemini yo'li bilan bir xil): sessiya — ustoz gapini tugatguncha kutiladi va mijoz o'zi davom ettiradi; daqiqa tugasa — suhbat tugaydi
   const capKind = allowance >= d.cfg.maxSessionSec ? 'session' : 'quota';
   let capWait: NodeJS.Timeout | null = null, capDue = false;
-  const capNow = () => { if (closed) return; send({ type: 'limit', kind: capKind, resume: capKind === 'session', message: capKind === 'session' ? tr(lang, 'Suhbat vaqti tugadi — yangi suhbatni boshlashingiz mumkin.') : tr(lang, 'Ovozli suhbat vaqti tugadi.') }); finish('limit'); };
+  const capNow = () => { if (closed) return; send({ type: 'limit', kind: capKind, resume: capKind === 'session', message: capKind === 'session' ? tr(lang, 'Suhbat vaqti tugadi — yangi suhbatni boshlashingiz mumkin.') : quotaMessage(tr, lang, who.plan ?? null, false) }); finish('limit'); };
   const cap = setTimeout(() => { if (capKind === 'session' && speaking) { capDue = true; capWait = setTimeout(capNow, 20_000); capWait.unref?.(); return; } capNow(); }, Math.max(1000, allowance * 1000));
   const wrapLead = d.cfg.wrapLeadSec ?? 25;
   const wrapTimer = capKind === 'quota' && allowance > wrapLead + 1 ? setTimeout(() => { if (ready && !closed) { wrapSent = true; say(`(System: the call ends in about ${wrapLead} seconds. Finish your current thought, give ONE short useful tip and say a warm goodbye — do not start a new topic.)`); } }, (allowance - wrapLead) * 1000) : null;
