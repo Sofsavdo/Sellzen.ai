@@ -163,7 +163,7 @@ export async function startRace(db: DatabaseSync, api: TgApi, chatRef: string, t
 
 /**
  * Javob tugmasi. Qaytaradi: bosgan odamga ko'rinadigan qisqa matn (answerCallbackQuery).
- * canScore — ball olish sharti (majburiy obuna yoqilgan bo'lsa kanal a'zoligi).
+ * canScore — o'ynash sharti (majburiy obuna yoqilgan bo'lsa kanal a'zoligi; a'zo bo'lmasa obuna tugmasi yuboriladi).
  */
 export async function answerRace(db: DatabaseSync, api: TgApi, q: any, canScore: (tgId: number) => Promise<boolean>, now = Date.now()): Promise<{ text: string; alert?: boolean }> {
   const m = String(q?.data ?? '').match(/^wr:([a-f0-9]{8}):(\d{1,2}):(\d)$/);
@@ -178,7 +178,7 @@ export async function answerRace(db: DatabaseSync, api: TgApi, q: any, canScore:
   if (!Number.isInteger(choice) || choice < 0 || choice >= rnd.questions[idx]!.options.length) return { text: 'Javob noto‘g‘ri.' };
   const already = db.prepare('SELECT 1 FROM telegram_group_race_answers WHERE race_id=? AND idx=? AND user_tg_id=?').get(r.id, idx, q.from.id);
   if (already) return { text: 'Bu so‘zga javob bergansiz. Keyingisini kuting.' };
-  if (!(await canScore(Number(q.from.id)))) return { text: 'Ball olish uchun avval kanalga obuna bo‘ling (guruhdagi «Tekshirish» tugmasi).', alert: true };
+  if (!(await canScore(Number(q.from.id)))) return { text: 'O‘ynash uchun avval kanalga obuna bo‘ling. Obuna tugmasini sizga yubordim.', alert: true };
   const correct = choice === key.correct ? 1 : 0;
   const scored = Number((db.prepare('SELECT COUNT(*) AS n FROM telegram_group_race_answers WHERE race_id=? AND idx=? AND points>0').get(r.id, idx) as { n: number }).n);
   const points = correct && scored < POINTS.length ? POINTS[scored]! : 0;
