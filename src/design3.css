@@ -2252,6 +2252,15 @@ input.gap-input:disabled { opacity: .75; }
 .pack-info small { color: var(--muted); font-size: 11px; font-weight: 600; }
 .pack-buy { flex: 0 0 auto; display: grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 12px; background: var(--ink); color: var(--bg); cursor: pointer; }
 .pack-buy:hover { background: var(--brand); color: #fff; }
+.packs-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.packs-duo + .packs-grid { margin-top: 10px; }
+.pack-duo { display: grid; justify-items: center; gap: 6px; min-width: 0; padding: 14px 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-2); color: inherit; font: inherit; text-align: center; cursor: pointer; }
+.pack-duo:hover { border-color: var(--brand); }
+.pack-duo b { font-size: 16px; line-height: 1.2; }
+.pack-duo strong { font-size: 18px; line-height: 1.2; }
+.pack-duo small { color: var(--muted); font-size: 11px; font-weight: 600; }
+.pack-duo-cta { display: block; width: 100%; margin-top: 2px; padding: 9px 6px; border-radius: 12px; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 700; }
+.pack-duo:hover .pack-duo-cta { background: var(--brand); color: #fff; }
 @media (max-width: 919px) {
   .w-foot { grid-template-columns: minmax(0, 1fr); }
   .w-proof.card { min-height: 0; }
