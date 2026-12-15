@@ -17374,5 +17374,6 @@
  "mock testlar + {0}": "сынақ тесттері + {0}",
  "{0} Suhbat yozma davom etadi.": "{0} Сөйлесу жазбаша жалғасады.",
  "🧾 To‘lov cheki: {0} · {1} so‘m · ID {2}": "🧾 Төлем чегі: {0} · {1} сўм · ID {2}",
- "✅ To‘lovingiz tasdiqlandi. Obunangiz yoqildi.": "✅ Төлеміңіз расталды. Жазылымыңыз қосылды."
+ "✅ To‘lovingiz tasdiqlandi. Obunangiz yoqildi.": "✅ Төлеміңіз расталды. Жазылымыңыз қосылды.",
+ "Chekni yuborib bo‘lmadi. Chek rasmini adminga Telegramda yuboring: @{0}": "Чекті жіберу мүмкін болмады. Чек суретін әкімшіге Telegram арқылы жіберіңіз: @{0}"
 }

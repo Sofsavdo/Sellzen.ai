@@ -17374,5 +17374,6 @@
  "mock testlar + {0}": "тестҳои озмоишӣ + {0}",
  "{0} Suhbat yozma davom etadi.": "{0} Суҳбат навишта идома меёбад.",
  "🧾 To‘lov cheki: {0} · {1} so‘m · ID {2}": "🧾 Чеки пардохт: {0} · {1} сўм · ID {2}",
- "✅ To‘lovingiz tasdiqlandi. Obunangiz yoqildi.": "✅ Пардохти шумо тасдиқ шуд. Обунаатон фаъол шуд."
+ "✅ To‘lovingiz tasdiqlandi. Obunangiz yoqildi.": "✅ Пардохти шумо тасдиқ шуд. Обунаатон фаъол шуд.",
+ "Chekni yuborib bo‘lmadi. Chek rasmini adminga Telegramda yuboring: @{0}": "Чекро фиристодан нашуд. Акси чекро ба админ дар Telegram фиристед: @{0}"
 }

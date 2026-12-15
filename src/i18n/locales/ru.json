@@ -17374,5 +17374,6 @@
  "mock testlar + {0}": "пробные тесты + {0}",
  "{0} Suhbat yozma davom etadi.": "{0} Разговор продолжится письменно.",
  "🧾 To‘lov cheki: {0} · {1} so‘m · ID {2}": "🧾 Чек об оплате: {0} · {1} сум · ID {2}",
- "✅ To‘lovingiz tasdiqlandi. Obunangiz yoqildi.": "✅ Ваша оплата подтверждена. Подписка включена."
+ "✅ To‘lovingiz tasdiqlandi. Obunangiz yoqildi.": "✅ Ваша оплата подтверждена. Подписка включена.",
+ "Chekni yuborib bo‘lmadi. Chek rasmini adminga Telegramda yuboring: @{0}": "Не удалось отправить чек. Отправьте фото чека администратору в Telegram: @{0}"
 }
