@@ -6,6 +6,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { randomBytes, randomInt } from 'node:crypto';
 import { ApiError } from './db';
 import { buildChoice, norm } from './games/pools';
+import { KIND_INFO, RACE_KINDS, buildKind, isRaceKind, type RaceKind, type RaceQ } from './groupKinds';
 
 type TgApi = (method: string, body: Record<string, unknown>) => Promise<any>;
 
@@ -18,7 +19,9 @@ export const RACE_GAP_MS = 10 * 60_000;
 const POINTS = [3, 2, 1];
 const LEVELS = ['A1', 'A2'];
 const WEEK_MS = 7 * 86_400_000;
-const TITLE = '🎯 Tez tarjima';
+/** O'yin turini boshlash tugmasi: «wrs:» — Tez tarjima, «wrs:scr» — Aralash harflar va h.k. */
+export const startData = (kind: RaceKind): string => kind === 'tr' ? RACE_START : `${RACE_START}${kind}`;
+export const kindOfStart = (data: string): RaceKind | null => { const k = data.slice(RACE_START.length) || 'tr'; return data.startsWith(RACE_START) && isRaceKind(k) ? k : null; };
 
 export function ensureRaceTables(db: DatabaseSync): void {
   db.exec(`CREATE TABLE IF NOT EXISTS telegram_group_races (
@@ -34,19 +37,40 @@ export function ensureRaceTables(db: DatabaseSync): void {
   );`);
   const cols = (db.prepare('PRAGMA table_info(telegram_group_races)').all() as { name: string }[]).map((c) => c.name);
   if (!cols.includes('skip')) db.exec('ALTER TABLE telegram_group_races ADD COLUMN skip TEXT');
+  if (!cols.includes('kind')) db.exec("ALTER TABLE telegram_group_races ADD COLUMN kind TEXT NOT NULL DEFAULT 'tr'");
+  if (!cols.includes('qs')) db.exec('ALTER TABLE telegram_group_races ADD COLUMN qs TEXT');
 }
 
 /** Guruhdagi oxirgi shuncha o'yin so'zlari yangi o'yinda qaytmaydi. */
 export const RACE_FRESH = 10;
 
-interface RaceRow { id: string; chat_ref: string; chat_id: string | null; message_id: number | null; seed: number; words: number; idx: number; round_started_at: number; active: number; created_at: number; finished_at: number | null; skip?: string | null }
+interface RaceRow { id: string; chat_ref: string; chat_id: string | null; message_id: number | null; seed: number; words: number; idx: number; round_started_at: number; active: number; created_at: number; finished_at: number | null; skip?: string | null; kind?: string | null; qs?: string | null }
 
 const parseSkip = (v: unknown): string[] => { try { const a = JSON.parse(String(v ?? '[]')); return Array.isArray(a) ? a.filter((x): x is string => typeof x === 'string') : []; } catch { return []; } };
-const round = (r: RaceRow) => { const skip = parseSkip(r.skip); return buildChoice(Number(r.seed), 'en', LEVELS, Number(r.words), skip.length ? new Set(skip) : undefined); };
-/** Guruhning oxirgi RACE_FRESH o'yinida chiqqan so'zlar. */
-function recentRaceWords(db: DatabaseSync, chatRef: string): string[] {
-  const rows = db.prepare('SELECT * FROM telegram_group_races WHERE chat_ref=? ORDER BY created_at DESC LIMIT ?').all(chatRef, RACE_FRESH) as unknown as RaceRow[];
-  return [...new Set(rows.flatMap((r) => Object.values(round(r).review).map((x) => norm(x.tx))))];
+const kindOf = (r: RaceRow): RaceKind => isRaceKind(r.kind) ? r.kind : 'tr';
+function questionLine(q: { text: string; ask: 'meaning' | 'word' }): string {
+  return q.ask === 'meaning' ? `«${q.text}» so‘zining tarjimasi qaysi?` : `«${q.text}» inglizcha qanday bo‘ladi?`;
+}
+const qsCache = new Map<string, RaceQ[]>();
+/** O'yin savollari: yangi turlarda jadvalda saqlangan, Tez tarjimada urug'dan yasaladi. */
+function questions(r: RaceRow): RaceQ[] {
+  const hit = qsCache.get(r.id);
+  if (hit) return hit;
+  let qs: RaceQ[];
+  if (r.qs) qs = JSON.parse(r.qs) as RaceQ[];
+  else {
+    const skip = parseSkip(r.skip);
+    const rnd = buildChoice(Number(r.seed), 'en', LEVELS, Number(r.words), skip.length ? new Set(skip) : undefined);
+    qs = rnd.questions.map((q, i) => { const rv = rnd.review[q.id]!; return { line: questionLine(q), options: q.options, correct: rnd.key[i]!.correct, reveal: `${rv.tx} — ${rv.uz}`, key: norm(rv.tx) }; });
+  }
+  if (qsCache.size > 200) qsCache.clear();
+  qsCache.set(r.id, qs);
+  return qs;
+}
+/** Guruhning shu turdagi oxirgi RACE_FRESH o'yinida chiqqan savollar (kalitlari). */
+function recentRaceWords(db: DatabaseSync, chatRef: string, kind: RaceKind = 'tr'): string[] {
+  const rows = db.prepare('SELECT * FROM telegram_group_races WHERE chat_ref=? AND kind=? ORDER BY created_at DESC LIMIT ?').all(chatRef, kind, RACE_FRESH) as unknown as RaceRow[];
+  return [...new Set(rows.flatMap((r) => questions(r).map((q) => q.key)))];
 }
 const cleanName = (from: any): string => String(from?.username ? `@${from.username}` : from?.first_name || 'O‘quvchi').replace(/[\r\n\u0000-\u001f]/g, ' ').slice(0, 32);
 const medal = (i: number) => ['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`;
@@ -64,18 +88,14 @@ export function weeklyRaceTop(db: DatabaseSync, chatRef: string, now = Date.now(
     .map((x) => ({ name: x.name, points: Number(x.points) }));
 }
 
-function questionLine(q: { text: string; ask: 'meaning' | 'word' }): string {
-  return q.ask === 'meaning' ? `«${q.text}» so‘zining tarjimasi qaysi?` : `«${q.text}» inglizcha qanday bo‘ladi?`;
-}
-
 function raceText(db: DatabaseSync, r: RaceRow): string {
-  const rnd = round(r);
-  const q = rnd.questions[r.idx]!;
-  const lines = [`${TITLE} · ${r.idx + 1}/${r.words}-so‘z`, '', questionLine(q), '', `⏱ ${ROUND_MS / 1000} soniya. Birinchi 3 ta to‘g‘ri javob ${POINTS.join('·')} ball oladi.`];
+  const info = KIND_INFO[kindOf(r)], qs = questions(r);
+  const q = qs[r.idx]!;
+  const lines = [`${info.title} · ${r.idx + 1}/${r.words}-${info.unit}`, '', q.line, '', `⏱ ${ROUND_MS / 1000} soniya. Birinchi 3 ta to‘g‘ri javob ${POINTS.join('·')} ball oladi.`];
   if (r.idx > 0) {
-    const prev = rnd.review[`q${r.idx}`]!;
+    const prev = qs[r.idx - 1]!;
     const winners = db.prepare('SELECT display_name FROM telegram_group_race_answers WHERE race_id=? AND idx=? AND points>0 ORDER BY answered_at').all(r.id, r.idx - 1) as { display_name: string }[];
-    lines.push('', `Oldingi so‘z: ${prev.tx} — ${prev.uz}${winners.length ? ` ✅ ${winners.map((w) => w.display_name).join(', ')}` : ''}`);
+    lines.push('', `Oldingi javob: ${prev.reveal}${winners.length ? ` ✅ ${winners.map((w) => w.display_name).join(', ')}` : ''}`);
   }
   const top = standings(db, r.id);
   if (top.length) lines.push('', 'Reyting:', ...top.map((x, i) => `${medal(i)} ${x.name} — ${x.points}`));
@@ -83,23 +103,30 @@ function raceText(db: DatabaseSync, r: RaceRow): string {
 }
 
 function raceMarkup(r: RaceRow) {
-  const q = round(r).questions[r.idx]!;
+  const q = questions(r)[r.idx]!;
   return { inline_keyboard: q.options.map((o, i) => [{ text: o, callback_data: `${RACE_PREFIX}${r.id}:${r.idx}:${i}` }]) };
 }
 
 function finalText(db: DatabaseSync, r: RaceRow, now: number): string {
-  const rnd = round(r);
-  const last = rnd.review[`q${r.idx + 1}`];
+  const info = KIND_INFO[kindOf(r)];
+  const last = questions(r)[r.idx];
   const top = standings(db, r.id);
   const week = weeklyRaceTop(db, r.chat_ref, now);
-  const lines = [`🏁 ${TITLE} tugadi!`];
-  if (last) lines.push('', `Oxirgi so‘z: ${last.tx} — ${last.uz}`);
+  const lines = [`🏁 ${info.title} tugadi!`];
+  if (last) lines.push('', `Oxirgi javob: ${last.reveal}`);
   lines.push('', 'G‘oliblar:', ...(top.length ? top.map((x, i) => `${medal(i)} ${x.name} — ${x.points} ball`) : ['Bu safar hech kim ball olmadi.']));
-  if (week.length) lines.push('', 'Hafta reytingi:', ...week.map((x, i) => `${i + 1}. ${x.name} — ${x.points}`));
-  lines.push('', 'Yana o‘ynash uchun pastdagi tugmani bosing.');
+  if (week.length) lines.push('', 'Hafta reytingi (barcha o‘yinlar):', ...week.map((x, i) => `${i + 1}. ${x.name} — ${x.points}`));
+  lines.push('', 'Yana o‘ynash yoki boshqa o‘yinni tanlash uchun pastdagi tugmani bosing.');
   return lines.join('\n');
 }
-export const raceAgainKeyboard = () => ({ inline_keyboard: [[{ text: '🔁 Yana o‘ynash', callback_data: RACE_START }]] });
+/** Barcha o'yinlarni boshlash tugmalari (ikki ustunda). */
+export function gameButtons(except?: RaceKind): { text: string; callback_data: string }[][] {
+  const btns = RACE_KINDS.filter((k) => k !== except).map((k) => ({ text: KIND_INFO[k].button, callback_data: startData(k) }));
+  const rows: { text: string; callback_data: string }[][] = [];
+  for (let i = 0; i < btns.length; i += 2) rows.push(btns.slice(i, i + 2));
+  return rows;
+}
+export const raceAgainKeyboard = (kind: RaceKind = 'tr') => ({ inline_keyboard: [[{ text: '🔁 Yana o‘ynash', callback_data: startData(kind) }], ...gameButtons(kind)] });
 
 function load(db: DatabaseSync, id: string): RaceRow | undefined {
   return db.prepare('SELECT * FROM telegram_group_races WHERE id=?').get(id) as RaceRow | undefined;
@@ -109,7 +136,7 @@ function load(db: DatabaseSync, id: string): RaceRow | undefined {
 async function finish(db: DatabaseSync, api: TgApi, r: RaceRow, now: number): Promise<boolean> {
   const done = db.prepare('UPDATE telegram_group_races SET active=0, finished_at=? WHERE id=? AND idx=? AND active=1').run(now, r.id, r.idx);
   if (!Number(done.changes)) return false;
-  if (r.chat_id && r.message_id) await api('editMessageText', { chat_id: r.chat_id, message_id: r.message_id, text: finalText(db, r, now), reply_markup: raceAgainKeyboard() }).catch(() => undefined);
+  if (r.chat_id && r.message_id) await api('editMessageText', { chat_id: r.chat_id, message_id: r.message_id, text: finalText(db, r, now), reply_markup: raceAgainKeyboard(kindOf(r)) }).catch(() => undefined);
   return true;
 }
 async function advance(db: DatabaseSync, api: TgApi, r: RaceRow, now: number): Promise<boolean> {
@@ -137,10 +164,10 @@ export function activeRace(db: DatabaseSync, chatRef: string): RaceRow | undefin
  * Yangi o'yin boshlaydi. target — xabar yuboriladigan chat (guruh id yoki @username).
  * admin=false bo'lsa oldingi o'yin tugaganidan RACE_GAP_MS o'tmaguncha boshlanmaydi (guruh to'lib ketmasin).
  */
-export async function startRace(db: DatabaseSync, api: TgApi, chatRef: string, target: string | number, admin: boolean, now = Date.now()): Promise<{ id: string; words: number }> {
+export async function startRace(db: DatabaseSync, api: TgApi, chatRef: string, target: string | number, admin: boolean, now = Date.now(), kind: RaceKind = 'tr'): Promise<{ id: string; words: number }> {
   const running = activeRace(db, chatRef);
   if (running) {
-    if (now - Number(running.round_started_at) < 3 * ROUND_MS) throw new ApiError(409, 'O‘yin hozir ketyapti — guruhdagi «Tez tarjima» xabariga javob bering.');
+    if (now - Number(running.round_started_at) < 3 * ROUND_MS) throw new ApiError(409, `O‘yin hozir ketyapti — guruhdagi «${KIND_INFO[kindOf(running)].title.replace(/^\S+\s/, '')}» xabariga javob bering.`);
     await finish(db, api, running, now); // qotib qolgani yopiladi
   }
   if (!admin) {
@@ -150,15 +177,18 @@ export async function startRace(db: DatabaseSync, api: TgApi, chatRef: string, t
   }
   const id = randomBytes(4).toString('hex');
   const seed = randomInt(1, 2 ** 31 - 1);
-  const skip = recentRaceWords(db, chatRef);
-  db.prepare('INSERT INTO telegram_group_races(id,chat_ref,seed,words,idx,round_started_at,active,created_at,skip) VALUES(?,?,?,?,0,?,1,?,?)').run(id, chatRef, seed, RACE_WORDS, now, now, skip.length ? JSON.stringify(skip) : null);
+  const skip = recentRaceWords(db, chatRef, kind);
+  const qs = kind === 'tr' ? null : buildKind(kind, seed, RACE_WORDS, new Set(skip));
+  if (qs && qs.length < 3) throw new ApiError(500, 'O‘yin savollarini tayyorlab bo‘lmadi.');
+  db.prepare('INSERT INTO telegram_group_races(id,chat_ref,seed,words,idx,round_started_at,active,created_at,skip,kind,qs) VALUES(?,?,?,?,0,?,1,?,?,?,?)')
+    .run(id, chatRef, seed, qs ? qs.length : RACE_WORDS, now, now, !qs && skip.length ? JSON.stringify(skip) : null, kind, qs ? JSON.stringify(qs) : null);
   const row = load(db, id)!;
   try {
     const sent = await api('sendMessage', { chat_id: target, text: raceText(db, row), reply_markup: raceMarkup(row), disable_notification: true }) as { message_id?: number; chat?: { id?: number } };
     if (!sent?.message_id) throw new ApiError(502, 'Telegram xabarni qabul qilmadi');
     db.prepare('UPDATE telegram_group_races SET chat_id=?, message_id=? WHERE id=?').run(String(sent.chat?.id ?? target), sent.message_id, id);
   } catch (e) { db.prepare('DELETE FROM telegram_group_races WHERE id=?').run(id); throw e; }
-  return { id, words: RACE_WORDS };
+  return { id, words: Number(row.words) };
 }
 
 /**
@@ -172,24 +202,24 @@ export async function answerRace(db: DatabaseSync, api: TgApi, q: any, canScore:
   if (!r || !r.active || String(r.message_id) !== String(q.message?.message_id)) return { text: 'Bu o‘yin tugagan.' };
   const idx = Number(m[2]), choice = Number(m[3]);
   // Vaqti o'tgan so'z: avval yopamiz, keyin «kech qoldingiz»
-  if (r.idx === idx && now - Number(r.round_started_at) >= ROUND_MS) { await advance(db, api, r, now); return { text: 'Vaqt tugadi — keyingi so‘zga javob bering.' }; }
-  if (r.idx !== idx) return { text: 'Bu so‘z yopildi — yangisiga javob bering.' };
-  const rnd = round(r), key = rnd.key[idx]!;
-  if (!Number.isInteger(choice) || choice < 0 || choice >= rnd.questions[idx]!.options.length) return { text: 'Javob noto‘g‘ri.' };
+  if (r.idx === idx && now - Number(r.round_started_at) >= ROUND_MS) { await advance(db, api, r, now); return { text: 'Vaqt tugadi — keyingi savolga javob bering.' }; }
+  if (r.idx !== idx) return { text: 'Bu savol yopildi — yangisiga javob bering.' };
+  const cur = questions(r)[idx]!;
+  if (!Number.isInteger(choice) || choice < 0 || choice >= cur.options.length) return { text: 'Javob noto‘g‘ri.' };
   const already = db.prepare('SELECT 1 FROM telegram_group_race_answers WHERE race_id=? AND idx=? AND user_tg_id=?').get(r.id, idx, q.from.id);
-  if (already) return { text: 'Bu so‘zga javob bergansiz. Keyingisini kuting.' };
+  if (already) return { text: 'Bu savolga javob bergansiz. Keyingisini kuting.' };
   if (!(await canScore(Number(q.from.id)))) return { text: 'O‘ynash uchun avval kanalga obuna bo‘ling. Obuna tugmasini sizga yubordim.', alert: true };
-  const correct = choice === key.correct ? 1 : 0;
+  const correct = choice === cur.correct ? 1 : 0;
   const scored = Number((db.prepare('SELECT COUNT(*) AS n FROM telegram_group_race_answers WHERE race_id=? AND idx=? AND points>0').get(r.id, idx) as { n: number }).n);
   const points = correct && scored < POINTS.length ? POINTS[scored]! : 0;
   const ins = db.prepare('INSERT OR IGNORE INTO telegram_group_race_answers(race_id,idx,user_tg_id,display_name,correct,points,answered_at) VALUES(?,?,?,?,?,?,?)')
     .run(r.id, idx, q.from.id, cleanName(q.from), correct, points, now);
-  if (!Number(ins.changes)) return { text: 'Bu so‘zga javob bergansiz. Keyingisini kuting.' };
+  if (!Number(ins.changes)) return { text: 'Bu savolga javob bergansiz. Keyingisini kuting.' };
   if (points) {
     r = load(db, r.id)!;
     if (scored + 1 >= POINTS.length) await advance(db, api, r, now);
     else if (r.chat_id && r.message_id) await api('editMessageText', { chat_id: r.chat_id, message_id: r.message_id, text: raceText(db, r), reply_markup: raceMarkup(r) }).catch(() => undefined);
     return { text: `✅ To‘g‘ri! +${points} ball` };
   }
-  return { text: correct ? 'To‘g‘ri, lekin 3 kishi sizdan oldin topdi. Keyingisida tezroq!' : '❌ Noto‘g‘ri. Keyingi so‘zda omad!' };
+  return { text: correct ? 'To‘g‘ri, lekin 3 kishi sizdan oldin topdi. Keyingisida tezroq!' : '❌ Noto‘g‘ri. Keyingi savolda omad!' };
 }

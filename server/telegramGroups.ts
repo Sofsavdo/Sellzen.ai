@@ -6,7 +6,7 @@ import { tracksOf } from './pricing';
 import { TZ_OFFSET_MS, tzDay } from './day';
 import { addPack } from './packs';
 import { grantPlanDiscount } from './promo';
-import { RACE_PREFIX, RACE_START, answerRace, ensureRaceTables, startRace } from './groupRace';
+import { RACE_PREFIX, RACE_START, answerRace, ensureRaceTables, gameButtons, kindOfStart, startRace } from './groupRace';
 
 const DAY = 86_400_000;
 function normalizeChat(v: unknown): string {
@@ -292,7 +292,7 @@ const CHECK_PREFIX = 'gsub:';
 const INVITE_PREFIX = 'ginv:';
 const STATS_PREFIX = 'gst:';
 export function groupMenuKeyboard() {
-  return { inline_keyboard: [[{ text: '🎁 Do‘stni taklif qilish', callback_data: INVITE_PREFIX }], [{ text: '📊 Mening natijam', callback_data: STATS_PREFIX }], [{ text: '🎯 Tez tarjima o‘yini', callback_data: RACE_START }]] };
+  return { inline_keyboard: [[{ text: '🎁 Do‘stni taklif qilish', callback_data: INVITE_PREFIX }], [{ text: '📊 Mening natijam', callback_data: STATS_PREFIX }], ...gameButtons()] };
 }
 const QUIZ_PREFIX = 'qz:';
 const MEMBER_PERMISSIONS = { can_send_messages: true, can_send_audios: true, can_send_documents: true, can_send_photos: true, can_send_videos: true, can_send_video_notes: true, can_send_voice_notes: true, can_send_polls: true, can_send_other_messages: true, can_add_web_page_previews: true };
@@ -391,15 +391,17 @@ export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: 
     }
     return answerQuiz(db, api, q);
   }
-  if (update?.callback_query?.data === RACE_START || update?.callback_query?.data?.startsWith(RACE_PREFIX)) {
+  if (update?.callback_query?.data?.startsWith(RACE_START) || update?.callback_query?.data?.startsWith(RACE_PREFIX)) {
     const q = update.callback_query, cfg = configForChat(db, q.message?.chat);
     if (!cfg || !cfg.enabled || !q.message?.chat?.id || !q.from?.id) { await api('answerCallbackQuery', { callback_query_id: q.id, text: 'O‘yin faqat guruhda o‘ynaladi.' }).catch(() => undefined); return true; }
     const chatId = Number(q.message.chat.id), userId = Number(q.from.id);
-    if (q.data === RACE_START) {
+    const kind = kindOfStart(String(q.data));
+    if (String(q.data).startsWith(RACE_START)) {
+      if (!kind) { await api('answerCallbackQuery', { callback_query_id: q.id, text: 'Bu o‘yin topilmadi.' }).catch(() => undefined); return true; }
       let answer: { text: string; show_alert?: boolean } = { text: 'O‘yin boshlandi! Tezroq javob bering.' };
       const admin = await isGroupAdmin(api, chatId, userId);
       if (!admin && !(await gameAllowed(db, api, cfg, chatId, q.from))) { await api('answerCallbackQuery', { callback_query_id: q.id, text: GAME_SUB_TEXT, show_alert: true }).catch(() => undefined); return true; }
-      try { await startRace(db, api, cfg.chatRef, chatId, admin); }
+      try { await startRace(db, api, cfg.chatRef, chatId, admin, Date.now(), kind); }
       catch (e) { answer = { text: (e as Error).message.slice(0, 190), show_alert: true }; }
       await api('answerCallbackQuery', { callback_query_id: q.id, ...answer }).catch(() => undefined);
       return true;
