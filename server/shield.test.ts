@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { clientIp, isPrivateIp, isScannerUa, partnersOpen, ProbeShield } from './shield';
+import { blockedIps, clientIp, isBlockedIp, isPrivateIp, isScannerUa, partnersOpen, ProbeShield } from './shield';
 
 // ---- Mijoz IP'si: X-Real-IP ustun, X-Forwarded-For'ning birinchi (soxtalashtiriladigan) qiymati olinmaydi ----
 const req = (headers: Record<string, string>, remote = '10.0.0.1') => ({ headers, socket: { remoteAddress: remote } }) as unknown as Parameters<typeof clientIp>[0];
@@ -36,5 +36,11 @@ for (const ip of ['87.192.233.125', '213.230.64.1', '172.32.0.1', '100.128.0.1',
 assert.equal(partnersOpen({}), false);
 assert.equal(partnersOpen({ PARTNERS_OPEN: '0' }), false);
 assert.equal(partnersOpen({ PARTNERS_OPEN: '1' }), true);
+
+// ---- Doimiy blok: hujumchi IP'lari va BLOCKED_IPS ----
+const bl = blockedIps({ BLOCKED_IPS: ' 1.2.3.4 ,, 5.6.7.8' } as NodeJS.ProcessEnv);
+for (const ip of ['87.192.233.106', '87.192.233.125', '::ffff:87.192.233.106', '1.2.3.4', '5.6.7.8']) assert.equal(isBlockedIp(ip, bl), true, ip);
+for (const ip of ['87.192.233.107', '10.0.0.1', '']) assert.equal(isBlockedIp(ip, bl), false, ip);
+assert.equal(blockedIps({} as NodeJS.ProcessEnv).size, 2);
 
 console.log('shield: OK');

@@ -47,4 +47,11 @@ export class ProbeShield {
 }
 
 /** Hamkorlik (bloger/elchi/o'qituvchi) arizalari: egasi bo'limni yopgan (2026-12-14). Qayta ochish — PARTNERS_OPEN=1. */
+/** Doimiy bloklangan IP'lar: 2026-12-14 hujumi manzillari + Railway'dagi BLOCKED_IPS (vergul bilan). */
+export const ATTACKER_IPS = ['87.192.233.106', '87.192.233.125'];
+export function blockedIps(env: NodeJS.ProcessEnv = process.env): Set<string> {
+  return new Set([...ATTACKER_IPS, ...(env.BLOCKED_IPS ?? '').split(',').map((x) => x.trim()).filter(Boolean)]);
+}
+export const isBlockedIp = (ip: string, list: Set<string>): boolean => list.has(ip.replace(/^::ffff:/, ''));
+
 export const partnersOpen = (env: NodeJS.ProcessEnv = process.env): boolean => env.PARTNERS_OPEN === '1';
