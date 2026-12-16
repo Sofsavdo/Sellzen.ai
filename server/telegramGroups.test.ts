@@ -190,8 +190,9 @@ assert.equal(await liftLegacyMutes(db, api2, Date.now(), 0), 0, 'faqat bir marta
   // A'zo 556 ni 555 guruhga o'zi qo'shdi → 555 ga sanaladi; obunali yangi a'zoga tugmali xush kelibsiz faqat o'ziga
   await handleTelegramGroupUpdate(dbm, apim, { chat_member: { chat: chatm, from: { id: 555 }, old_chat_member: { status: 'left' }, new_chat_member: { status: 'member', user: { id: 556, is_bot: false } } } }, 'Sellzenbot');
   assert.equal((dbm.prepare('SELECT inviter_tg_id FROM telegram_group_members WHERE user_tg_id=556').get() as any).inviter_tg_id, 555, 'qo‘shgan odamga sanaladi');
-  const welcome = cm.find((x) => x.method === 'sendMessage');
-  assert.ok(welcome?.body.ephemeral_message_parameters, 'xush kelibsiz faqat o‘ziga');
+  const welcome = cm.find((x) => x.method === 'sendMessage' && (x.body.ephemeral_message_parameters as { receiver_user_id?: number })?.receiver_user_id === 556);
+  assert.ok(welcome, 'xush kelibsiz faqat o‘ziga');
+  assert.ok(cm.some((x) => x.method === 'sendMessage' && (x.body.ephemeral_message_parameters as { receiver_user_id?: number })?.receiver_user_id === 555), 'qo‘shgan odamga ham eslatma');
   assert.match(JSON.stringify(welcome?.body.reply_markup), /ginv:/);
   // O'zi kirdi (havolasiz) → hech kimga sanalmaydi
   await handleTelegramGroupUpdate(dbm, apim, { chat_member: { chat: chatm, from: { id: 557 }, old_chat_member: { status: 'left' }, new_chat_member: { status: 'member', user: { id: 557, is_bot: false } } } });
@@ -311,6 +312,35 @@ assert.equal(await liftLegacyMutes(db, api2, Date.now(), 0), 0, 'faqat bir marta
   await reconcileTelegramGroupRewards(dbb, apiP, now + 120_000);
   assert.ok(dbb.prepare('SELECT 1 FROM telegram_group_members WHERE user_tg_id=8202 AND qualified_at IS NOT NULL').get());
   assert.ok(!dbb.prepare('SELECT 1 FROM telegram_group_members WHERE user_tg_id IN (8200,8203,8204) AND qualified_at IS NOT NULL').get());
+}
+
+// --- Do'st qo'shilganda taklif qilganga darhol, guruh ichida faqat o'ziga eslatma ---
+{
+  const dbj = createDb(':memory:');
+  ensureTelegramGroupTables(dbj);
+  updateTelegramGroup(dbj, { chatRef: '@SellzenAi', channelRef: '@Sellzen_AI', enabled: true, rewardEnabled: true, holdDays: 1, tiers: [{ members: 25, days: 30 }] });
+  const cj: { method: string; body: Record<string, unknown> }[] = [];
+  const apiJ = async (method: string, body: Record<string, unknown>) => { cj.push({ method, body }); return { status: 'member', message_id: 1 }; };
+  const chatj = { id: -1001234567899, username: 'SellzenAi', type: 'supergroup' };
+  const join = (adder: number, user: number, first: string) => handleTelegramGroupUpdate(dbj, apiJ, { chat_member: { chat: chatj, from: { id: adder, is_bot: false }, old_chat_member: { status: 'left' }, new_chat_member: { status: 'member', user: { id: user, is_bot: false, first_name: first } } } }, 'Sellzenbot');
+  await join(7001, 7101, 'Ali');
+  const toHost = cj.filter((x) => x.method === 'sendMessage' && (x.body.ephemeral_message_parameters as { receiver_user_id?: number })?.receiver_user_id === 7001);
+  assert.equal(toHost.length, 1, 'qo‘shgan odamga darhol eslatma');
+  assert.equal(toHost[0]!.body.chat_id, chatj.id, 'guruh ichida, shaxsiyda emas');
+  assert.match(String(toHost[0]!.body.text), /Ali guruhga qo‘shildi\. U 24 soat guruhda qolsa, sizga sanaladi/);
+  assert.match(String(toHost[0]!.body.text), /Hozir: 0 ta do‘st sanalgan, 1 tasi kutilmoqda/);
+  assert.match(String(toHost[0]!.body.text), /Yana 25 ta do‘st qo‘shsangiz — 30 kun Starter/);
+  // Chiqib qayta kirgan sanalmaydi va bu aytiladi
+  await handleTelegramGroupUpdate(dbj, apiJ, { chat_member: { chat: chatj, from: { id: 7101 }, old_chat_member: { status: 'member' }, new_chat_member: { status: 'left', user: { id: 7101, is_bot: false } } } });
+  cj.length = 0;
+  await join(7001, 7101, 'Ali');
+  const again = cj.find((x) => x.method === 'sendMessage' && (x.body.ephemeral_message_parameters as { receiver_user_id?: number })?.receiver_user_id === 7001);
+  assert.match(String(again?.body.text), /Ali avval ham guruhda bo‘lgan, shuning uchun sanalmaydi/);
+  assert.match(String(again?.body.text), /Hozir: 0 ta do‘st sanalgan, 0 tasi kutilmoqda/);
+  // O'zi kirgan (taklifsiz) odam uchun hech kimga taklif eslatmasi chiqmaydi
+  cj.length = 0;
+  await join(7102, 7102, 'Vali');
+  assert.ok(!cj.some((x) => x.method === 'sendMessage' && (x.body.ephemeral_message_parameters as { receiver_user_id?: number })?.receiver_user_id !== 7102));
 }
 
 console.log('telegramGroups.test: OK');

@@ -468,12 +468,17 @@ export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: 
           const inviterTgId = owner?.inviter_tg_id ?? adder ?? siteReferrer?.inviter_tg_id ?? null;
           // Avval ham guruhda bo'lgan (chiqib qayta kirgan) a'zo taklif sifatida sanalmaydi
           const userName = [user?.first_name, user?.last_name].filter(Boolean).join(' ').trim().slice(0, 60);
+          const known = !!db.prepare('SELECT 1 FROM telegram_group_members WHERE chat_ref=? AND user_tg_id=?').get(cfg.chatRef, userId);
           db.prepare(`INSERT INTO telegram_group_members(chat_ref,user_tg_id,joined_at,left_at,inviter_tg_id,invite_link,qualified_at,rejoin,user_name,has_username)
             VALUES(?,?,?,NULL,?,?,NULL,0,?,?) ON CONFLICT(chat_ref,user_tg_id) DO UPDATE SET joined_at=excluded.joined_at,left_at=NULL,rejoin=1,
             inviter_tg_id=COALESCE(telegram_group_members.inviter_tg_id,excluded.inviter_tg_id),
             invite_link=COALESCE(telegram_group_members.invite_link,excluded.invite_link),
             user_name=excluded.user_name,has_username=excluded.has_username`)
             .run(cfg.chatRef, userId, now, inviterTgId === userId ? null : inviterTgId, invite || null, userName, user?.username ? 1 : 0);
+          // Taklif qilganga darhol, guruh ichida faqat o'ziga ko'rinadigan eslatma (bot shaxsiyga yozmaydi)
+          if (cfg.rewardEnabled && inviterTgId && inviterTgId !== userId) {
+            await ephemeral(api, memberUpdate.chat.id, inviterTgId, joinNoteText(db, cfg, inviterTgId, userName || 'Do‘stingiz', known));
+          }
           // Kirganda yozishdan cheklamaymiz: obunasiz yozsa — xabari o'chadi va eslatma chiqadi. Bu yerda faqat shaxsiy xabar
           // (yetib bormasa guruhga hech narsa yozilmaydi — har bir kirishda guruh to'lib ketmasin).
           if (cfg.requireSubscription) {
@@ -650,12 +655,26 @@ export async function createGroupInvite(db: DatabaseSync, api: (method: string, 
 /** Har N ta sanalgan do'st uchun obunadan tashqari qo'shimcha AI ustoz daqiqasi (egasining so'rovi, 2026-12-16). */
 export const BONUS_EVERY = 5;
 export const BONUS_VOICE_MIN = 1;
-/** Bir taklif qiluvchiga bir kunda sanaladigan eng ko'p do'st (ommaviy soxta qo'shishga qarshi). */
-export const DAILY_COUNT_CAP = 25;
 /** «Do'st guruhga qo'shilib, 24 soat qolsa — sanaladi.» */
 export function countRuleText(cfg: TelegramGroupConfig): string {
   const h = Math.max(1, cfg.holdDays) * 24;
   return `Do‘stingiz guruhga qo‘shilib, ${h === 24 ? '24 soat' : `${cfg.holdDays} kun`} qolsa — sanaladi.`;
+}
+/** Do'st qo'shilganda taklif qilganga ko'rinadigan eslatma: kim qo'shildi, qachon sanaladi, hozirgi hisob va keyingi sovg'a. */
+export function joinNoteText(db: DatabaseSync, cfg: TelegramGroupConfig, inviterTgId: number, name: string, rejoin: boolean, now = Date.now()): string {
+  const hold = Math.max(1, cfg.holdDays) * DAY;
+  const counted = Number((db.prepare('SELECT COUNT(*) AS n FROM telegram_group_members WHERE chat_ref=? AND inviter_tg_id=? AND qualified_at IS NOT NULL').get(cfg.chatRef, inviterTgId) as { n: number }).n);
+  const waiting = Number((db.prepare(`SELECT COUNT(*) AS n FROM telegram_group_members WHERE chat_ref=? AND inviter_tg_id=? AND qualified_at IS NULL
+    AND rejected IS NULL AND COALESCE(rejoin,0)=0 AND left_at IS NULL AND joined_at>=?`).get(cfg.chatRef, inviterTgId, now - hold - 3 * DAY) as { n: number }).n);
+  const wait = cfg.holdDays <= 1 ? '24 soat' : `${cfg.holdDays} kun`;
+  const lines = rejoin
+    ? [`ℹ️ ${name} avval ham guruhda bo‘lgan, shuning uchun sanalmaydi. Hali guruhda bo‘lmagan do‘stlarni qo‘shing.`]
+    : [`✅ ${name} guruhga qo‘shildi. U ${wait} guruhda qolsa, sizga sanaladi.`];
+  lines.push(`Hozir: ${counted} ta do‘st sanalgan, ${waiting} tasi kutilmoqda.`);
+  const next = cfg.tiers.find((t) => t.members > counted);
+  if (next) lines.push(`Yana ${next.members - counted} ta do‘st qo‘shsangiz — ${tierRewardText(next)}.`);
+  lines.push(`Har ${BONUS_EVERY} ta do‘st uchun yana +${BONUS_VOICE_MIN} daqiqa AI ustoz.`);
+  return lines.join('\n');
 }
 const seenAt = new Map<string, number>();
 /** Guruhda yozgan yoki tugma bosgan odamni eslab qolamiz: «tirik» a'zo belgisi va haftalik e'londagi ism uchun. */
@@ -718,8 +737,6 @@ export async function reconcileTelegramGroupRewards(db: DatabaseSync, api: (meth
     for (const e of eligible) {
       const reason = permanentReject(db, e);
       if (reason) { db.prepare('UPDATE telegram_group_members SET rejected=? WHERE chat_ref=? AND user_tg_id=?').run(reason, cfg.chatRef, e.user_tg_id); continue; }
-      const today = Number((db.prepare('SELECT COUNT(*) AS n FROM telegram_group_members WHERE chat_ref=? AND inviter_tg_id=? AND qualified_at>?').get(cfg.chatRef, e.inviter_tg_id, now - DAY) as { n: number }).n);
-      if (today >= DAILY_COUNT_CAP) continue;
       if (!(await looksReal(db, api, cfg.chatRef, e))) continue;
       const inGroup = await api('getChatMember', { chat_id: cfg.chatRef, user_id: e.user_tg_id }).then(statusIsMember).catch(() => false);
       if (!inGroup) continue;
