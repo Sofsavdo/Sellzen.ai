@@ -318,7 +318,7 @@ async function sendTaklif(d: BotDeps, chatId: number, fromId: number): Promise<v
     const st = d.groupStats?.(fromId);
     const mine = st ? `\n\nSizning natijangiz: ${st.joined} ta do‘st qo‘shildi, ${st.qualified} tasi shartni bajardi.` : '';
     const terms = campaign
-      ? `\n\nMukofot sharti: yangi a’zo guruhda ${campaign.holdDays} kun qolishi, ${campaign.channelRef} kanaliga obuna bo‘lishi va Sellzen’da dars bajarishi kerak.\n${tiers ? `Pog‘onalar:\n${tiers}` : ''}`
+      ? `\n\nMukofot sharti: do‘stingiz guruhga qo‘shilib, ${campaign.holdDays <= 1 ? '24 soat' : `${campaign.holdDays} kun`} qolsa — sanaladi. Har 5 ta do‘st uchun yana +1 daqiqa AI ustoz.\n${tiers ? `Pog‘onalar:\n${tiers}` : ''}`
       : '\n\nHozir guruh takliflari uchun faol Starter kampaniyasi yo‘q.';
     const share = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent('Sellzen guruhiga qo‘shil — ingliz tilini birga o‘rganamiz!')}`;
     await d.api('sendMessage', { chat_id: chatId, text: `Do‘stlaringizni Sellzen guruhiga taklif qiling:\n${link}${mine}${terms}`, reply_markup: { inline_keyboard: [[{ text: '📨 Do‘stlarga yuborish', url: share }]] } });
