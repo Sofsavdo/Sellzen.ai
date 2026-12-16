@@ -204,17 +204,36 @@ export async function sendDaily(db: DatabaseSync, d: DailyDeps, chatRef: string,
     const sent = await d.api('sendMessage', { chat_id: targetChat, text: built.text, link_preview_options: { is_disabled: true }, reply_markup: withPostId(built.reply_markup, id) }) as { message_id?: number };
     const messageId = Number(sent?.message_id ?? 0) || null;
     db.prepare('UPDATE telegram_daily_posts SET message_id=?, q=? WHERE id=?').run(messageId, built.q ? JSON.stringify(built.q) : null, id);
-    // Oldingi xabar(lar) o'chiriladi — 48 soatdan eskisini Telegram o'chirmaydi, xato e'tiborsiz
-    for (const old of db.prepare('SELECT id, message_id FROM telegram_daily_posts WHERE chat_ref=? AND target=? AND id<>? AND message_id IS NOT NULL').all(chatRef, target, id) as { id: string; message_id: number }[]) {
-      db.prepare('UPDATE telegram_daily_posts SET message_id=NULL WHERE id=?').run(old.id);
-      await d.api('deleteMessage', { chat_id: targetChat, message_id: old.message_id }).catch(() => undefined);
-    }
+    await cleanupOldPosts(db, d.api, chatRef, target, id, now);
     return { posted: true, kind, messageId: messageId ?? undefined };
   } catch (e) {
     // Yuborilmadi (masalan, botda kanalga yozish huquqi yo'q): keyingi tekshiruvda qayta uriniladi
     db.prepare('DELETE FROM telegram_daily_posts WHERE id=?').run(id);
     throw e;
   }
+}
+
+/** Telegram 48 soatdan eski xabarni o'chirmaydi: shundan keyin urinish to'xtatiladi. */
+const DELETE_WINDOW_MS = 47 * 3_600_000;
+/**
+ * Eng yangisidan boshqa barcha xabarlar o'chiriladi. O'chirilmasa (tarmoq, Telegram cheklovi) message_id saqlanadi va
+ * keyingi tekshiruvda (5 daqiqadan keyin) qayta uriniladi; sababi logga yoziladi.
+ */
+export async function cleanupOldPosts(db: DatabaseSync, api: TgApi, chatRef: string, target: DailyTarget, keepId: string, now = Date.now()): Promise<number> {
+  let removed = 0;
+  for (const old of db.prepare('SELECT id, message_id, at, target_chat FROM telegram_daily_posts WHERE chat_ref=? AND target=? AND id<>? AND message_id IS NOT NULL').all(chatRef, target, keepId) as { id: string; message_id: number; at: number; target_chat: string }[]) {
+    if (now - old.at > DELETE_WINDOW_MS) { db.prepare('UPDATE telegram_daily_posts SET message_id=NULL WHERE id=?').run(old.id); continue; }
+    try {
+      await api('deleteMessage', { chat_id: old.target_chat, message_id: old.message_id });
+      db.prepare('UPDATE telegram_daily_posts SET message_id=NULL WHERE id=?').run(old.id); removed++;
+    } catch (e) {
+      const msg = (e as Error).message;
+      // Xabar allaqachon yo'q (qo'lda o'chirilgan) — qayta urinilmaydi
+      if (/not found|MESSAGE_ID_INVALID|message to delete/i.test(msg)) db.prepare('UPDATE telegram_daily_posts SET message_id=NULL WHERE id=?').run(old.id);
+      else console.warn('[daily-post] %s (%s) dagi eski xabar o‘chmadi, keyinroq qayta uriniladi: %s', old.target_chat, target, msg.slice(0, 200));
+    }
+  }
+  return removed;
 }
 
 /** Har 5 daqiqada: belgilangan soatlardan biri (Toshkent vaqti) kelganda guruh va/yoki kanalga shu vaqtning xabari. */
@@ -224,6 +243,11 @@ export async function dailyTick(db: DatabaseSync, d: DailyDeps, groups: { chatRe
   for (const g of groups) {
     if (!g.enabled) continue;
     const s = dailySettings(db, g.chatRef);
+    // O'chmay qolgan eski xabarlar har tekshiruvda qayta o'chiriladi (yangi xabar kutilmaydi)
+    for (const t of ['group', 'channel'] as DailyTarget[]) {
+      const latest = db.prepare('SELECT id FROM telegram_daily_posts WHERE chat_ref=? AND target=? ORDER BY at DESC LIMIT 1').get(g.chatRef, t) as { id: string } | undefined;
+      if (latest) await cleanupOldPosts(db, d.api, g.chatRef, t, latest.id, now).catch(() => 0);
+    }
     const slot = s.hours.indexOf(hour);
     if (!s.enabled || slot < 0) continue;
     const targets: [DailyTarget, string][] = [];

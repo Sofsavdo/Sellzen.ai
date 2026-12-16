@@ -83,6 +83,24 @@ assert.equal(await dailyTick(db, deps, groups, at(1, 10)), 2, 'ertasi kuni yana'
 const deleted = calls.filter((c) => c.method === 'deleteMessage').map((c) => c.body.chat_id).sort();
 assert.deepEqual(deleted, [CH, G].sort(), 'kechagi xabarlar o‘chirildi');
 
+// O'chirish xato bersa (tarmoq/Telegram), eski xabar unutilmaydi: keyingi tekshiruvda qayta o'chiriladi
+{
+  let failDelete = true;
+  const callsF: { method: string; body: any }[] = [];
+  const apiF = async (method: string, body: Record<string, unknown>) => {
+    callsF.push({ method, body });
+    if (method === 'deleteMessage' && failDelete) throw new Error('Telegram deleteMessage: Too Many Requests: retry after 3');
+    return method === 'sendMessage' ? { message_id: ++mid } : true;
+  };
+  const depsF = { api: apiF, bot: 'SellzenBot' };
+  assert.equal(await dailyTick(db, depsF, groups, at(1, 15)), 2);
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM telegram_daily_posts WHERE chat_ref=? AND message_id IS NOT NULL').get(G) as { n: number }).n, 4, 'o‘chmagan xabarlar eslab qolinadi');
+  failDelete = false; callsF.length = 0;
+  assert.equal(await dailyTick(db, depsF, groups, at(1, 15) + 5 * 60_000), 0, 'yangi xabar yo‘q');
+  assert.equal(callsF.filter((c) => c.method === 'deleteMessage').length, 2, 'eski xabarlar qayta o‘chirildi');
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM telegram_daily_posts WHERE chat_ref=? AND message_id IS NOT NULL').get(G) as { n: number }).n, 2);
+}
+
 // O'chirilgan sozlama: yubormaydi; yopiq guruh: yubormaydi
 updateDailySettings(db, G, { enabled: false });
 assert.equal(await dailyTick(db, deps, groups, at(2)), 0);
