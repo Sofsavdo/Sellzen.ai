@@ -11,7 +11,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { WebSocket, type RawData } from 'ws';
 import { emotionOf, clampStyle, type LiveEmotion } from './coach';
 import {
-  activeCalls, openCall, quotaMessage, wrongLanguage, navIntent, navRoute, sanitizeCtx, ctxPrompt, continueKick, statLine, HOLD_MS,
+  activeCalls, openCall, quotaMessage, wrongLanguage, navIntent, navRoute, sanitizeCtx, ctxPrompt, continueKick, statLine, HOLD_MS, VOICE_BREVITY,
   type LearnerCtx, type LiveDeps, type LiveEngine,
 } from './live';
 
@@ -281,7 +281,7 @@ export function agentLanguage(lang: string): string {
 }
 
 /** Ovozli agent uchun qo'shimcha: javoblar qisqa bo'lsin (kechikish ham, xarajat ham qisqaradi). */
-export const AGENT_BREVITY = 'VOICE AGENT NOTE: Aim for 8–24 spoken words in a normal turn. Answer the learner fully first, then add at most one useful correction, joke, or follow-up. Use an open question only when it naturally advances the conversation; never reduce a meaningful answer to “yes/no”, and never pad the reply with greetings, repeated praise, filler, or a second explanation. Go longer only when the learner asks for an explanation, story, or example. Keep the selected character unmistakable within this length.';
+export const AGENT_BREVITY = VOICE_BREVITY; // umumiy matn — Gemini Live ham shuni ishlatadi
 
 /** Bosib-gapirish rejimida tugma qo'yilgach agentga jimlik yuboriladi (100 ms, 16 kHz PCM16 = 3200 bayt): navbat tugashi tez aniqlanadi. */
 const SILENCE = Buffer.alloc(3200);
