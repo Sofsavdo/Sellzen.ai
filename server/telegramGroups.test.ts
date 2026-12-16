@@ -123,9 +123,13 @@ assert.equal(await liftLegacyMutes(db, api2, Date.now(), 0), 0, 'faqat bir marta
   assert.equal(activeDiscount(db, host, now, 'all')?.percent, 20, 'Premium’ga ishlaydi');
   assert.ok(Math.abs((d!.until - now) - 5 * 86_400_000) < 1000, 'muddat admin sozlagan 5 kun');
   const dm = sent.filter((x) => x.method === 'sendMessage');
-  assert.equal(dm.length, 1); assert.equal(dm[0]!.body.chat_id, 9001, 'tabrik faqat taklif qilganning o‘ziga');
+  assert.equal(dm.length, 1);
+  assert.notEqual(dm[0]!.body.chat_id, 9001, 'bot shaxsiy xabar yubormaydi');
+  assert.equal((dm[0]!.body.ephemeral_message_parameters as { receiver_user_id: number }).receiver_user_id, 9001, 'guruhda faqat taklif qilganga ko‘rinadi');
+  assert.match(String(dm[0]!.body.text), /Siz qo‘shgan 3 ta do‘st sanaldi/);
   assert.match(String(dm[0]!.body.text), /\+7 kun Starter, \+30 daqiqa AI ustoz, Premium tarifiga 20% chegirma/);
-  assert.match(String(dm[0]!.body.text), /Keyingi sovg‘a 5 ta do‘stda: 30 kun Starter/);
+  assert.match(String(dm[0]!.body.text), /Yana 2 ta do‘st qo‘shsangiz — 30 kun Starter/);
+  assert.match(String(dm[0]!.body.text), /Har 5 ta do‘st uchun yana \+1 daqiqa AI ustoz/);
   sent.length = 0;
   assert.equal(await reconcileTelegramGroupRewards(db, apiR, now), 0, 'qayta ishga tushganda takror bermaydi');
   assert.equal(packLeft(db, host, 'voice'), 30 * 60);
@@ -152,12 +156,13 @@ assert.equal(await liftLegacyMutes(db, api2, Date.now(), 0), 0, 'faqat bir marta
   // G'oliblar e'loni: faqat ism va sovg'a, ovozsiz; yangi g'olib bo'lmasa hech narsa yozilmaydi
   const later = now + 60_000;
   const post = buildWinnersPost(db, '@sellzenai', later);
-  assert.equal(post.winners, 1);
+  assert.equal(post.winners, 2);
+  assert.match(post.text, /Eng ko‘p do‘st chaqirganlar:\n1\. Host — 3 ta do‘st/);
   assert.match(post.text, /1\. Host — 3 ta do‘st: 7 kun Starter \+ Premium’ga 20% chegirma/);
   assert.doesNotMatch(post.text, /F0|F1|F2/, 'taklif qilinganlar nomi chiqmaydi');
   const c4: { method: string; body: Record<string, unknown> }[] = [];
   const api4 = async (method: string, body: Record<string, unknown>) => { c4.push({ method, body }); return { message_id: 501 }; };
-  assert.deepEqual(await publishWinners(db, api4, '@sellzenai', 'manual:1', later), { posted: true, winners: 1 });
+  assert.deepEqual(await publishWinners(db, api4, '@sellzenai', 'manual:1', later), { posted: true, winners: 2 });
   assert.equal(c4[0]?.body.disable_notification, true);
   assert.deepEqual(await publishWinners(db, api4, '@sellzenai', 'manual:2', later + 1000), { posted: false, winners: 0 }, 'yangi g‘olib yo‘q — yozilmaydi');
   assert.equal(c4.length, 1);
@@ -263,6 +268,49 @@ assert.equal(await liftLegacyMutes(db, api2, Date.now(), 0), 0, 'faqat bir marta
   await handleTelegramGroupUpdate(dbq, apiq, { callback_query: { id: 'n1', from: { id: 50 }, data: 'qzn:', message: { message_id: 301, chat: chatq } } });
   assert.ok(!cq.some((x) => x.method === 'sendMessage'));
   assert.match(String(cq.find((x) => x.method === 'answerCallbackQuery')?.body.text), /admini/);
+}
+
+// --- Yangi sanash: 24 soat qolsa yetarli; qayta kirgan, eski nofaol, belgisi yo'q a'zolar sanalmaydi; har 5 do'stga +1 daqiqa ---
+{
+  const dbb = createDb(':memory:');
+  ensureTelegramGroupTables(dbb); ensurePassTable(dbb); ensurePromoDiscount(dbb); ensureXpTables(dbb);
+  updateTelegramGroup(dbb, { chatRef: '@SellzenAi', channelRef: '@Sellzen_AI', enabled: true, rewardEnabled: true, holdDays: 1, tiers: [{ members: 25, days: 30 }] });
+  const now = Date.now(), H = 3_600_000;
+  const host = Number(dbb.prepare('INSERT INTO players (token, nickname, tg_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').run('th', 'Host', 8001, now, now).lastInsertRowid);
+  const add = (tg: number, joinedAgo: number, extra: { rejoin?: number; has_username?: number; user_name?: string } = {}) =>
+    dbb.prepare('INSERT INTO telegram_group_members(chat_ref,user_tg_id,joined_at,left_at,inviter_tg_id,rejoin,has_username,user_name) VALUES(?,?,?,NULL,?,?,?,?)')
+      .run('@sellzenai', tg, now - joinedAgo, 8001, extra.rejoin ?? 0, extra.has_username ?? 1, extra.user_name ?? `U${tg}`);
+  for (let i = 0; i < 6; i++) add(8100 + i, 25 * H);
+  add(8200, 25 * H, { rejoin: 1 });
+  add(8201, 2 * H);
+  add(8202, 25 * H, { has_username: 0 });
+  add(8203, 25 * H, { user_name: 'Deleted Account' });
+  dbb.prepare('INSERT INTO players (token, nickname, tg_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').run('to', 'Old', 8204, now - 60 * 86_400_000, now - 60 * 86_400_000);
+  add(8204, 25 * H);
+  add(8205, 10 * 86_400_000);
+  const sb: { method: string; body: Record<string, unknown> }[] = [];
+  const apiB = async (method: string, body: Record<string, unknown>) => { sb.push({ method, body }); return method === 'getUserProfilePhotos' ? { total_count: 0 } : { status: 'member' }; };
+  await reconcileTelegramGroupRewards(dbb, apiB, now);
+  const counted = (dbb.prepare('SELECT user_tg_id AS tg FROM telegram_group_members WHERE qualified_at IS NOT NULL ORDER BY tg').all() as { tg: number }[]).map((r) => r.tg);
+  assert.deepEqual(counted, [8100, 8101, 8102, 8103, 8104, 8105], 'faqat 24 soat qolgan, haqiqiy yangi a’zolar');
+  assert.equal(packLeft(dbb, host, 'voice'), 60, '5 ta do‘st uchun +1 daqiqa AI ustoz');
+  const notes = sb.filter((x) => x.method === 'sendMessage');
+  assert.equal(notes.length, 1);
+  assert.equal((notes[0]!.body.ephemeral_message_parameters as { receiver_user_id: number }).receiver_user_id, 8001);
+  assert.notEqual(notes[0]!.body.chat_id, 8001, 'shaxsiyga yozilmaydi');
+  assert.match(String(notes[0]!.body.text), /6 ta do‘st sanaldi/);
+  assert.match(String(notes[0]!.body.text), /\+1 daqiqa AI ustoz/);
+  assert.match(String(notes[0]!.body.text), /Yana 19 ta do‘st qo‘shsangiz — 30 kun Starter/);
+  // Takroran ishga tushganda bonus va eslatma qaytarilmaydi
+  sb.length = 0;
+  await reconcileTelegramGroupRewards(dbb, apiB, now + 60_000);
+  assert.equal(packLeft(dbb, host, 'voice'), 60);
+  assert.equal(sb.filter((x) => x.method === 'sendMessage').length, 0);
+  // Profil rasmi bor bo'lsa, username'siz a'zo ham sanaladi
+  const apiP = async (method: string, body: Record<string, unknown>) => { sb.push({ method, body }); return method === 'getUserProfilePhotos' ? { total_count: 2 } : { status: 'member' }; };
+  await reconcileTelegramGroupRewards(dbb, apiP, now + 120_000);
+  assert.ok(dbb.prepare('SELECT 1 FROM telegram_group_members WHERE user_tg_id=8202 AND qualified_at IS NOT NULL').get());
+  assert.ok(!dbb.prepare('SELECT 1 FROM telegram_group_members WHERE user_tg_id IN (8200,8203,8204) AND qualified_at IS NOT NULL').get());
 }
 
 console.log('telegramGroups.test: OK');

@@ -265,7 +265,7 @@ if (bot) {
     finally { groupRewardBusy = false; }
   };
   setTimeout(() => void tickGroupRewards(), 60_000).unref();
-  setInterval(() => void tickGroupRewards(), 6 * 3_600_000).unref();
+  setInterval(() => void tickGroupRewards(), 3_600_000).unref();
   // Haftalik taklif g'oliblari e'loni (admin yoqqan bo'lsa, belgilangan kun va soatda)
   setInterval(() => { void closeDuePolls(db, (m, b) => tgApi(bot.token, m, b)).then((n) => { if (n) console.log('[telegram-poll] vaqti o‘tgan so‘rovnoma yopildi: %d', n); }).catch(() => undefined); }, 5 * 60_000).unref();
   // «Tez tarjima» o'yini: 20 soniyasi tugagan so'zni yopib, keyingisiga o'tkazadi

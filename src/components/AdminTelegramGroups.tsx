@@ -254,7 +254,7 @@ export function AdminTelegramGroups() {
     </section>
     <section className="card">
       <h3 style={{ marginTop: 0 }}>{L('Do‘st taklif qilish mukofotlari')}</h3>
-      <p className="muted">{L('Taklif qilingan yangi a’zo guruhda va kanalda belgilangan kun qolib, Sellzen’da dars bajargandan keyin sanaladi. «🎁 Do‘stni taklif qilish» tugmasi har bir odamga alohida havola beradi.')}</p>
+      <p className="muted">{L('Taklif qilingan yangi a’zo guruhga qo‘shilib, belgilangan muddat (1 kun = 24 soat) guruhda qolsa sanaladi. Qayta kirganlar, o‘chirilgan va uzoq nofaol akkauntlar sanalmaydi. Har 5 ta do‘st uchun +1 daqiqa AI ustoz qo‘shimcha beriladi.')}</p>
       {toggle('rewardEnabled', L('Taklif mukofotlarini yoqish'))}
       <label className="limit-row"><b>{L('A’zoning guruhda qolish muddati, kun')}</b><input type="number" min={1} max={30} value={group.holdDays} onChange={(e) => setGroup({ ...group, holdDays: Number(e.target.value) })} /></label>
       <label className="limit-row"><b>{L('Premium chegirmasining amal qilish muddati, kun')}</b><input type="number" min={1} max={30} value={group.discountDays} onChange={(e) => setGroup({ ...group, discountDays: Number(e.target.value) })} /></label>

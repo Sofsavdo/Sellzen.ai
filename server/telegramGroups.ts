@@ -54,7 +54,7 @@ export function ensureTelegramGroupTables(db: DatabaseSync): void {
     chat_ref TEXT PRIMARY KEY, channel_ref TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1,
     delete_service INTEGER NOT NULL DEFAULT 1, require_subscription INTEGER NOT NULL DEFAULT 1,
     block_links INTEGER NOT NULL DEFAULT 0, blocked_words TEXT NOT NULL DEFAULT '[]',
-    reward_enabled INTEGER NOT NULL DEFAULT 1, hold_days INTEGER NOT NULL DEFAULT 7,
+    reward_enabled INTEGER NOT NULL DEFAULT 1, hold_days INTEGER NOT NULL DEFAULT 1,
     tiers TEXT NOT NULL DEFAULT '[{"members":10,"days":30},{"members":25,"days":90},{"members":50,"days":180},{"members":100,"days":365}]',
     quiz_questions TEXT NOT NULL DEFAULT '[]', updated_at INTEGER NOT NULL
   );
@@ -87,6 +87,15 @@ export function ensureTelegramGroupTables(db: DatabaseSync): void {
   if (!gcols.includes('winners_weekday')) db.exec('ALTER TABLE telegram_groups ADD COLUMN winners_weekday INTEGER NOT NULL DEFAULT 0');
   if (!gcols.includes('winners_hour')) db.exec('ALTER TABLE telegram_groups ADD COLUMN winners_hour INTEGER NOT NULL DEFAULT 19');
   if (!gcols.includes('menu_message_id')) db.exec('ALTER TABLE telegram_groups ADD COLUMN menu_message_id INTEGER');
+  // 2026-12-16: do'st 24 soatda sanaladi (egasining so'rovi). Eski standart 7 kun bir marta 1 kunga tushiriladi.
+  if (!gcols.includes('hold_v2')) { db.exec('ALTER TABLE telegram_groups ADD COLUMN hold_v2 INTEGER NOT NULL DEFAULT 1'); db.exec('UPDATE telegram_groups SET hold_days=1 WHERE hold_days=7'); }
+  const mcols = (db.prepare('PRAGMA table_info(telegram_group_members)').all() as { name: string }[]).map((c) => c.name);
+  if (!mcols.includes('rejoin')) db.exec('ALTER TABLE telegram_group_members ADD COLUMN rejoin INTEGER NOT NULL DEFAULT 0');
+  if (!mcols.includes('user_name')) db.exec('ALTER TABLE telegram_group_members ADD COLUMN user_name TEXT');
+  if (!mcols.includes('has_username')) db.exec('ALTER TABLE telegram_group_members ADD COLUMN has_username INTEGER NOT NULL DEFAULT 0');
+  if (!mcols.includes('rejected')) db.exec('ALTER TABLE telegram_group_members ADD COLUMN rejected TEXT');
+  db.exec(`CREATE TABLE IF NOT EXISTS telegram_group_seen (chat_ref TEXT NOT NULL, tg_id INTEGER NOT NULL, name TEXT NOT NULL DEFAULT '', last_seen INTEGER NOT NULL, PRIMARY KEY(chat_ref, tg_id));
+  CREATE TABLE IF NOT EXISTS telegram_group_bonus (chat_ref TEXT NOT NULL, inviter_tg_id INTEGER NOT NULL, milestone INTEGER NOT NULL, voice_min INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(chat_ref, inviter_tg_id, milestone));`);
   db.exec('CREATE TABLE IF NOT EXISTS telegram_group_announcements (chat_ref TEXT NOT NULL, period_key TEXT NOT NULL, message_id INTEGER, winners INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, PRIMARY KEY(chat_ref, period_key))');
   const rcols = (db.prepare('PRAGMA table_info(telegram_group_rewards)').all() as { name: string }[]).map((c) => c.name);
   if (!rcols.includes('voice_min')) db.exec('ALTER TABLE telegram_group_rewards ADD COLUMN voice_min INTEGER NOT NULL DEFAULT 0');
@@ -104,7 +113,7 @@ function rowConfig(r: any): TelegramGroupConfig {
   const cleanTiers = Array.isArray(tiers) ? tiers.map(tierOf).filter((x): x is RewardTier => !!x).sort((a, b) => a.members - b.members) : DEFAULT_TIERS;
   return { chatRef: r.chat_ref, channelRef: r.channel_ref, enabled: !!r.enabled, deleteService: !!r.delete_service, requireSubscription: !!r.require_subscription,
     blockLinks: !!r.block_links, blockedWords: Array.isArray(words) ? words.filter((x): x is string => typeof x === 'string') : [],
-    rewardEnabled: !!r.reward_enabled, holdDays: Number(r.hold_days) || 7, discountDays: Number(r.discount_days) || 7, tiers: cleanTiers,
+    rewardEnabled: !!r.reward_enabled, holdDays: Number(r.hold_days) || 1, discountDays: Number(r.discount_days) || 7, tiers: cleanTiers,
     winnersEnabled: !!r.winners_enabled, winnersWeekday: Number(r.winners_weekday ?? 0), winnersHour: Number(r.winners_hour ?? 19),
     quizQuestions: Array.isArray(quizQuestions) && quizQuestions.length ? quizQuestions.filter((q) => typeof q?.prompt === 'string' && Array.isArray(q?.options) && Number.isInteger(q?.answerIndex)) : DEFAULT_QUIZ };
 }
@@ -184,7 +193,7 @@ async function isChannelMember(api: (method: string, body: Record<string, unknow
 
 function aliveStatus(m: any): boolean { return statusIsMember(m); }
 /** Faqat bitta a'zoga ko'rinadigan xabar (Bot API 10.3+). Yetib bormasa false qaytaradi. */
-async function ephemeral(api: (method: string, body: Record<string, unknown>) => Promise<any>, chatId: number, userId: number, text: string, keyboard?: unknown): Promise<boolean> {
+async function ephemeral(api: (method: string, body: Record<string, unknown>) => Promise<any>, chatId: number | string, userId: number, text: string, keyboard?: unknown): Promise<boolean> {
   try { await api('sendMessage', { chat_id: chatId, text, ephemeral_message_parameters: { receiver_user_id: userId }, ...(keyboard ? { reply_markup: keyboard } : {}) }); return true; }
   catch (e) { console.warn('[telegram-group] private-in-group message failed:', (e as Error).message); return false; }
 }
@@ -382,6 +391,7 @@ async function answerQuiz(db: DatabaseSync, api: (method: string, body: Record<s
 }
 export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>, update: any, botUsername?: string | null): Promise<boolean> {
   void sweepTempMessages(db, api).catch(() => undefined);
+  markSeen(db, update);
   if (update?.callback_query?.data === QUIZ_NEXT) {
     const q = update.callback_query, cfg = configForChat(db, q.message?.chat);
     const text = cfg && q.message?.chat?.id ? await startQuizFromGroup(db, api, cfg, Number(q.message.chat.id), Number(q.from.id)) : 'Guruh aniqlanmadi.';
@@ -456,11 +466,14 @@ export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: 
           // Guruhga to'g'ridan-to'g'ri qo'shgan odam ham sanaladi (kirgan o'zi bo'lmasa va bot bo'lmasa)
           const adder = memberUpdate.from && !memberUpdate.from.is_bot && Number(memberUpdate.from.id) !== userId ? Number(memberUpdate.from.id) : null;
           const inviterTgId = owner?.inviter_tg_id ?? adder ?? siteReferrer?.inviter_tg_id ?? null;
-          db.prepare(`INSERT INTO telegram_group_members(chat_ref,user_tg_id,joined_at,left_at,inviter_tg_id,invite_link,qualified_at)
-            VALUES(?,?,?,NULL,?,?,NULL) ON CONFLICT(chat_ref,user_tg_id) DO UPDATE SET joined_at=excluded.joined_at,left_at=NULL,
+          // Avval ham guruhda bo'lgan (chiqib qayta kirgan) a'zo taklif sifatida sanalmaydi
+          const userName = [user?.first_name, user?.last_name].filter(Boolean).join(' ').trim().slice(0, 60);
+          db.prepare(`INSERT INTO telegram_group_members(chat_ref,user_tg_id,joined_at,left_at,inviter_tg_id,invite_link,qualified_at,rejoin,user_name,has_username)
+            VALUES(?,?,?,NULL,?,?,NULL,0,?,?) ON CONFLICT(chat_ref,user_tg_id) DO UPDATE SET joined_at=excluded.joined_at,left_at=NULL,rejoin=1,
             inviter_tg_id=COALESCE(telegram_group_members.inviter_tg_id,excluded.inviter_tg_id),
-            invite_link=COALESCE(telegram_group_members.invite_link,excluded.invite_link)`)
-            .run(cfg.chatRef, userId, now, inviterTgId === userId ? null : inviterTgId, invite || null);
+            invite_link=COALESCE(telegram_group_members.invite_link,excluded.invite_link),
+            user_name=excluded.user_name,has_username=excluded.has_username`)
+            .run(cfg.chatRef, userId, now, inviterTgId === userId ? null : inviterTgId, invite || null, userName, user?.username ? 1 : 0);
           // Kirganda yozishdan cheklamaymiz: obunasiz yozsa — xabari o'chadi va eslatma chiqadi. Bu yerda faqat shaxsiy xabar
           // (yetib bormasa guruhga hech narsa yozilmaydi — har bir kirishda guruh to'lib ketmasin).
           if (cfg.requireSubscription) {
@@ -534,7 +547,7 @@ async function sendInviteCard(db: DatabaseSync, api: (method: string, body: Reco
   const next = cfg.rewardEnabled ? cfg.tiers.find((t) => t.members > s.qualified) : undefined;
   const lines = [`shaxsiy taklif havolangiz:\n${link}`, `Qo‘shilgan do‘stlar: ${s.joined} ta, shartni bajarganlar: ${s.qualified} ta.`];
   if (next) lines.push(`Keyingi sovg‘a ${next.members} ta do‘stda: ${tierRewardText(next)}.`);
-  if (cfg.rewardEnabled) lines.push(`Do‘st guruhda ${cfg.holdDays} kun qolib, kanalga obuna bo‘lib, Sellzen’da dars bajarsa — sanaladi. Guruhga o‘zingiz qo‘shgan do‘stlar ham sanaladi.`);
+  if (cfg.rewardEnabled) lines.push(`${countRuleText(cfg)} Guruhga o‘zingiz qo‘shgan do‘stlar ham sanaladi. Har ${BONUS_EVERY} ta do‘st uchun yana +${BONUS_VOICE_MIN} daqiqa AI ustoz.`);
   if (!isPlayer && cfg.rewardEnabled) lines.push('Sovg‘ani olish uchun Sellzen botida ro‘yxatdan o‘ting.');
   const shareText = 'Sellzen guruhiga qo‘shil — ingliz tilini birga o‘rganamiz!';
   const keyboard = { inline_keyboard: [[{ text: '📨 Do‘stlarga yuborish', url: `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(shareText)}` }]] };
@@ -589,7 +602,7 @@ async function answerMenuButton(db: DatabaseSync, api: TgApi, q: any, botUsernam
 export function groupMenuText(cfg: TelegramGroupConfig): string {
   const lines = ['🎁 Do‘stlaringizni guruhga taklif qiling va sovg‘a oling!'];
   if (cfg.rewardEnabled && cfg.tiers.length) {
-    lines.push('', ...cfg.tiers.map((t) => `• ${t.members} ta do‘st — ${tierRewardText(t)}`), '', `Do‘stingiz guruhda ${cfg.holdDays} kun qolib, ${cfg.channelRef} kanaliga obuna bo‘lib, Sellzen’da dars bajarsa — sanaladi.`);
+    lines.push('', ...cfg.tiers.map((t) => `• ${t.members} ta do‘st — ${tierRewardText(t)}`), '', `${countRuleText(cfg)} Har ${BONUS_EVERY} ta do‘st uchun yana +${BONUS_VOICE_MIN} daqiqa AI ustoz.`);
   }
   lines.push('', 'Pastdagi tugmani bosing: shaxsiy havolangiz va natijangiz faqat sizga ko‘rinadi. Guruhga o‘zingiz qo‘shgan do‘stlar ham sanaladi.');
   lines.push('', '🎮 O‘yin tugmalari — guruhda tezlik bellashuvi: Tez tarjima, Aralash harflar, So‘z zanjiri, Bo‘sh joyni to‘ldir, Emoji topishmoq.');
@@ -634,65 +647,145 @@ export async function createGroupInvite(db: DatabaseSync, api: (method: string, 
 }
 
 /** Taklif qilinganlar darsni bajargach va guruh/kanalda 7 kun qolganidan keyin Starter beriladi. */
+/** Har N ta sanalgan do'st uchun obunadan tashqari qo'shimcha AI ustoz daqiqasi (egasining so'rovi, 2026-12-16). */
+export const BONUS_EVERY = 5;
+export const BONUS_VOICE_MIN = 1;
+/** Bir taklif qiluvchiga bir kunda sanaladigan eng ko'p do'st (ommaviy soxta qo'shishga qarshi). */
+export const DAILY_COUNT_CAP = 25;
+/** «Do'st guruhga qo'shilib, 24 soat qolsa — sanaladi.» */
+export function countRuleText(cfg: TelegramGroupConfig): string {
+  const h = Math.max(1, cfg.holdDays) * 24;
+  return `Do‘stingiz guruhga qo‘shilib, ${h === 24 ? '24 soat' : `${cfg.holdDays} kun`} qolsa — sanaladi.`;
+}
+const seenAt = new Map<string, number>();
+/** Guruhda yozgan yoki tugma bosgan odamni eslab qolamiz: «tirik» a'zo belgisi va haftalik e'londagi ism uchun. */
+function markSeen(db: DatabaseSync, update: any): void {
+  try {
+    const m = update?.message ?? update?.edited_message, q = update?.callback_query;
+    const chat = m?.chat ?? q?.message?.chat, from = m?.from ?? q?.from;
+    if (!chat || chat.type === 'private' || !from?.id || from.is_bot) return;
+    const cfg = configForChat(db, chat); if (!cfg) return;
+    const now = Date.now(), key = `${cfg.chatRef}:${from.id}`;
+    if (now - (seenAt.get(key) ?? 0) < 10 * 60_000) return;
+    seenAt.set(key, now);
+    if (seenAt.size > 20000) seenAt.clear();
+    const name = [from.first_name, from.last_name].filter(Boolean).join(' ').trim().slice(0, 60);
+    db.prepare(`INSERT INTO telegram_group_seen(chat_ref,tg_id,name,last_seen) VALUES(?,?,?,?)
+      ON CONFLICT(chat_ref,tg_id) DO UPDATE SET name=CASE WHEN excluded.name<>'' THEN excluded.name ELSE telegram_group_seen.name END,last_seen=excluded.last_seen`).run(cfg.chatRef, Number(from.id), name, now);
+  } catch { /* sanash uchun qo'shimcha belgi — xato asosiy ishga ta'sir qilmasin */ }
+}
+
+type MemberRow = { user_tg_id: number; inviter_tg_id: number; joined_at: number; rejoin: number; user_name: string | null; has_username: number };
+/** Doimiy sabab: bunday a'zo hech qachon sanalmaydi (qayta kirgan, o'chirilgan akkaunt, uzoq vaqt nofaol eski foydalanuvchi). */
+function permanentReject(db: DatabaseSync, e: MemberRow): string | null {
+  if (e.rejoin) return 'qayta kirgan';
+  const name = String(e.user_name ?? '').trim();
+  if (/^deleted account$/i.test(name)) return 'o‘chirilgan akkaunt';
+  const p = db.prepare('SELECT id, created_at FROM players WHERE tg_id=?').get(e.user_tg_id) as { id: number; created_at: number } | undefined;
+  if (p && p.created_at < e.joined_at - 7 * DAY) {
+    const s = db.prepare('SELECT MAX(last_seen) AS t FROM sessions WHERE player_id=?').get(p.id) as { t: number | null } | undefined;
+    if (!s?.t || s.t < e.joined_at - 14 * DAY) return 'eski nofaol foydalanuvchi';
+  }
+  return null;
+}
+/** «Tirik» odam belgisi: Sellzen'da bor, username yoki profil rasmi bor, yoki guruhda biror narsa qilgan. Yo'q bo'lsa hozircha sanalmaydi. */
+async function looksReal(db: DatabaseSync, api: TgApi, chatRef: string, e: MemberRow): Promise<boolean> {
+  if (e.has_username) return true;
+  if (db.prepare('SELECT 1 FROM players WHERE tg_id=?').get(e.user_tg_id)) return true;
+  if (db.prepare('SELECT 1 FROM telegram_group_seen WHERE chat_ref=? AND tg_id=? AND last_seen>=?').get(chatRef, e.user_tg_id, e.joined_at)) return true;
+  const photos = await api('getUserProfilePhotos', { user_id: e.user_tg_id, limit: 1 }).catch(() => null) as { total_count?: number } | null;
+  return Number(photos?.total_count ?? 0) > 0;
+}
+
 export async function reconcileTelegramGroupRewards(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>, now = Date.now()): Promise<number> {
   const groups = db.prepare('SELECT * FROM telegram_groups WHERE enabled=1 AND reward_enabled=1').all() as any[];
   let issued = 0;
   for (const raw of groups) {
     const cfg = rowConfig(raw);
+    const hold = Math.max(1, cfg.holdDays) * DAY;
     db.prepare(`UPDATE telegram_group_members AS m SET inviter_tg_id=(
       SELECT host.tg_id FROM players invited JOIN players host ON host.id=invited.referred_by
       WHERE invited.tg_id=m.user_tg_id AND host.tg_id IS NOT NULL LIMIT 1)
       WHERE m.chat_ref=? AND m.inviter_tg_id IS NULL AND EXISTS(
         SELECT 1 FROM players invited JOIN players host ON host.id=invited.referred_by
         WHERE invited.tg_id=m.user_tg_id AND host.tg_id IS NOT NULL)`).run(cfg.chatRef);
-    const eligible = db.prepare(`SELECT m.user_tg_id, m.inviter_tg_id, m.joined_at, p.id AS player_id
-      FROM telegram_group_members m JOIN players p ON p.tg_id=m.user_tg_id
-      JOIN xp_events x ON x.player_id=p.id AND x.accepted>0 AND x.source IN ('lesson','placement')
-      WHERE m.chat_ref=? AND m.left_at IS NULL AND m.qualified_at IS NULL AND m.inviter_tg_id IS NOT NULL AND m.joined_at<=?
-      GROUP BY m.user_tg_id LIMIT 200`).all(cfg.chatRef, now - cfg.holdDays * DAY) as any[];
+    // Sanash: guruhga qo'shilib, belgilangan muddat (standart 24 soat) guruhda qolgan yangi a'zo. Dars yoki kanal sharti yo'q.
+    // Juda eski qo'shilganlar (muddatdan 3 kun ortiq o'tgan) bu qoidaga kirmaydi.
+    const eligible = db.prepare(`SELECT user_tg_id, inviter_tg_id, joined_at, rejoin, user_name, has_username FROM telegram_group_members
+      WHERE chat_ref=? AND left_at IS NULL AND qualified_at IS NULL AND rejected IS NULL AND inviter_tg_id IS NOT NULL
+        AND inviter_tg_id<>user_tg_id AND joined_at<=? AND joined_at>=? ORDER BY joined_at LIMIT 300`).all(cfg.chatRef, now - hold, now - hold - 3 * DAY) as MemberRow[];
+    const fresh = new Map<number, number>();
     for (const e of eligible) {
-      const inviter = db.prepare('SELECT id FROM players WHERE tg_id=?').get(e.inviter_tg_id) as { id: number } | undefined;
-      if (!inviter || inviter.id === e.player_id) continue;
-      const groupMember = await api('getChatMember', { chat_id: cfg.chatRef, user_id: e.user_tg_id }).then(statusIsMember).catch(() => false);
-      const channelMember = await api('getChatMember', { chat_id: cfg.channelRef, user_id: e.user_tg_id }).then(statusIsMember).catch(() => false);
-      if (!groupMember || !channelMember) continue;
+      const reason = permanentReject(db, e);
+      if (reason) { db.prepare('UPDATE telegram_group_members SET rejected=? WHERE chat_ref=? AND user_tg_id=?').run(reason, cfg.chatRef, e.user_tg_id); continue; }
+      const today = Number((db.prepare('SELECT COUNT(*) AS n FROM telegram_group_members WHERE chat_ref=? AND inviter_tg_id=? AND qualified_at>?').get(cfg.chatRef, e.inviter_tg_id, now - DAY) as { n: number }).n);
+      if (today >= DAILY_COUNT_CAP) continue;
+      if (!(await looksReal(db, api, cfg.chatRef, e))) continue;
+      const inGroup = await api('getChatMember', { chat_id: cfg.chatRef, user_id: e.user_tg_id }).then(statusIsMember).catch(() => false);
+      if (!inGroup) continue;
       db.prepare('UPDATE telegram_group_members SET qualified_at=? WHERE chat_ref=? AND user_tg_id=? AND qualified_at IS NULL').run(now, cfg.chatRef, e.user_tg_id);
+      fresh.set(e.inviter_tg_id, (fresh.get(e.inviter_tg_id) ?? 0) + 1);
     }
     const inviters = db.prepare('SELECT DISTINCT inviter_tg_id FROM telegram_group_members WHERE chat_ref=? AND qualified_at IS NOT NULL').all(cfg.chatRef) as { inviter_tg_id: number }[];
-    const congrats: { tgId: number; text: string }[] = [];
+    const notes = new Map<number, string[]>();
     for (const item of inviters) {
       const inviter = db.prepare('SELECT id FROM players WHERE tg_id=?').get(item.inviter_tg_id) as { id: number } | undefined;
-      if (!inviter) continue;
       const count = Number((db.prepare('SELECT COUNT(*) AS n FROM telegram_group_members WHERE chat_ref=? AND inviter_tg_id=? AND qualified_at IS NOT NULL').get(cfg.chatRef, item.inviter_tg_id) as { n: number }).n);
-      const reached = cfg.tiers.filter((t) => count >= t.members); if (!reached.length) continue;
-      const top = reached[reached.length - 1];
-      db.exec('BEGIN IMMEDIATE');
-      try {
-        const prev = db.prepare('SELECT COALESCE(MAX(members),0) AS m, COALESCE(MAX(days_total),0) AS d FROM telegram_group_rewards WHERE chat_ref=? AND inviter_tg_id=?').get(cfg.chatRef, item.inviter_tg_id) as { m: number; d: number };
-        // Faqat yangi yetilgan pog'onalarning daqiqa/chegirmasi beriladi (oldin o'tgan pog'onaga keyin qo'shilgan sovg'a orqaga berilmaydi).
-        const fresh = reached.filter((t) => t.members > Number(prev.m));
-        const delta = Math.max(0, top.days - Number(prev.d));
-        if (!fresh.length && delta === 0) { db.exec('COMMIT'); continue; }
-        const voice = fresh.reduce((sum, t) => sum + t.voiceMin, 0), pct = Math.max(0, ...fresh.map((t) => t.discountPct));
-        for (const t of fresh) {
-          db.prepare(`INSERT INTO telegram_group_rewards(chat_ref,inviter_tg_id,members,days_total,at,voice_min,discount_pct) VALUES(?,?,?,?,?,?,?)
-            ON CONFLICT(chat_ref,inviter_tg_id,members) DO NOTHING`).run(cfg.chatRef, item.inviter_tg_id, t.members, t.days, now, t.voiceMin, t.discountPct);
+      const gifts: string[] = [];
+      if (inviter) {
+        const reached = cfg.tiers.filter((t) => count >= t.members);
+        if (reached.length) {
+          const top = reached[reached.length - 1];
+          db.exec('BEGIN IMMEDIATE');
+          try {
+            const prev = db.prepare('SELECT COALESCE(MAX(members),0) AS m, COALESCE(MAX(days_total),0) AS d FROM telegram_group_rewards WHERE chat_ref=? AND inviter_tg_id=?').get(cfg.chatRef, item.inviter_tg_id) as { m: number; d: number };
+            // Faqat yangi yetilgan pog'onalarning daqiqa/chegirmasi beriladi (oldin o'tgan pog'onaga keyin qo'shilgan sovg'a orqaga berilmaydi).
+            const newTiers = reached.filter((t) => t.members > Number(prev.m));
+            const delta = Math.max(0, top.days - Number(prev.d));
+            if (newTiers.length || delta > 0) {
+              const voice = newTiers.reduce((sum, t) => sum + t.voiceMin, 0), pct = Math.max(0, ...newTiers.map((t) => t.discountPct));
+              for (const t of newTiers) {
+                db.prepare(`INSERT INTO telegram_group_rewards(chat_ref,inviter_tg_id,members,days_total,at,voice_min,discount_pct) VALUES(?,?,?,?,?,?,?)
+                  ON CONFLICT(chat_ref,inviter_tg_id,members) DO NOTHING`).run(cfg.chatRef, item.inviter_tg_id, t.members, t.days, now, t.voiceMin, t.discountPct);
+              }
+              db.prepare(`INSERT INTO telegram_group_rewards(chat_ref,inviter_tg_id,members,days_total,at) VALUES(?,?,?,?,?)
+                ON CONFLICT(chat_ref,inviter_tg_id,members) DO UPDATE SET days_total=MAX(days_total,excluded.days_total),at=excluded.at`)
+                .run(cfg.chatRef, item.inviter_tg_id, top.members, top.days, now);
+              if (delta > 0) for (const track of tracksOf('general')) extend(db, inviter.id, track, delta, now);
+              if (voice > 0) addPack(db, inviter.id, 'voice', voice * 60);
+              if (pct > 0) grantPlanDiscount(db, inviter.id, { percent: pct, hours: cfg.discountDays * 24, plan: 'all', note: `Telegram taklif: ${count} ta do‘st`, source: 'tg-ref' }, now);
+              issued += delta;
+              gifts.push(...[delta > 0 ? `+${delta} kun Starter` : '', voice > 0 ? `+${voice} daqiqa AI ustoz` : '', pct > 0 ? `Premium tarifiga ${pct}% chegirma (${cfg.discountDays} kun ichida ishlating)` : ''].filter(Boolean));
+            }
+            db.exec('COMMIT');
+          } catch (e) { db.exec('ROLLBACK'); throw e; }
         }
-        db.prepare(`INSERT INTO telegram_group_rewards(chat_ref,inviter_tg_id,members,days_total,at) VALUES(?,?,?,?,?)
-          ON CONFLICT(chat_ref,inviter_tg_id,members) DO UPDATE SET days_total=MAX(days_total,excluded.days_total),at=excluded.at`)
-          .run(cfg.chatRef, item.inviter_tg_id, top.members, top.days, now);
-        if (delta > 0) for (const track of tracksOf('general')) extend(db, inviter.id, track, delta, now);
-        if (voice > 0) addPack(db, inviter.id, 'voice', voice * 60);
-        if (pct > 0) grantPlanDiscount(db, inviter.id, { percent: pct, hours: cfg.discountDays * 24, plan: 'all', note: `Telegram taklif: ${count} ta do‘st`, source: 'tg-ref' }, now);
-        db.exec('COMMIT');
-        issued += delta;
-        const gifts = [delta > 0 ? `+${delta} kun Starter` : '', voice > 0 ? `+${voice} daqiqa AI ustoz` : '', pct > 0 ? `Premium tarifiga ${pct}% chegirma (${cfg.discountDays} kun ichida ishlating)` : ''].filter(Boolean);
-        const next = cfg.tiers.find((t) => t.members > count);
-        if (gifts.length) congrats.push({ tgId: item.inviter_tg_id, text: `🎉 Tabriklaymiz! Siz taklif qilgan ${count} ta do‘stingiz shartni bajardi.\nSovg‘angiz: ${gifts.join(', ')}.${next ? `\nKeyingi sovg‘a ${next.members} ta do‘stda: ${tierRewardText(next)}.` : ''}` });
-      } catch (e) { db.exec('ROLLBACK'); throw e; }
+        // Qo'shimcha sovg'a: har BONUS_EVERY ta do'st uchun +BONUS_VOICE_MIN daqiqa AI ustoz (pog'onalardan tashqari)
+        const milestones = Math.floor(count / BONUS_EVERY);
+        const done = Number((db.prepare('SELECT COALESCE(MAX(milestone),0) AS m FROM telegram_group_bonus WHERE chat_ref=? AND inviter_tg_id=?').get(cfg.chatRef, item.inviter_tg_id) as { m: number }).m);
+        if (milestones > done) {
+          const add = (milestones - done) * BONUS_VOICE_MIN;
+          db.exec('BEGIN IMMEDIATE');
+          try {
+            for (let k = done + 1; k <= milestones; k++) db.prepare('INSERT OR IGNORE INTO telegram_group_bonus(chat_ref,inviter_tg_id,milestone,voice_min,at) VALUES(?,?,?,?,?)').run(cfg.chatRef, item.inviter_tg_id, k, BONUS_VOICE_MIN, now);
+            addPack(db, inviter.id, 'voice', add * 60);
+            db.exec('COMMIT');
+          } catch (e) { db.exec('ROLLBACK'); throw e; }
+          gifts.push(`+${add} daqiqa AI ustoz (har ${BONUS_EVERY} ta do‘st uchun qo‘shimcha sovg‘a)`);
+        }
+      }
+      const added = fresh.get(item.inviter_tg_id) ?? 0;
+      if (!added && !gifts.length) continue;
+      const lines = [added ? `🎉 Siz qo‘shgan ${added} ta do‘st sanaldi. Jami: ${count} ta do‘st.` : `🎉 Jami: ${count} ta do‘st.`];
+      if (gifts.length) lines.push(`Sovg‘angiz: ${gifts.join(', ')}.`);
+      if (!inviter) lines.push('Sovg‘ani olish uchun Sellzen botida ro‘yxatdan o‘ting.');
+      for (const t of cfg.tiers.filter((x) => x.members > count).slice(0, 2)) lines.push(`Yana ${t.members - count} ta do‘st qo‘shsangiz — ${tierRewardText(t)}.`);
+      lines.push(`Har ${BONUS_EVERY} ta do‘st uchun yana +${BONUS_VOICE_MIN} daqiqa AI ustoz.`);
+      notes.set(item.inviter_tg_id, lines);
     }
-    // Tabrik faqat o'ziga (shaxsiy xabar) — guruhga yozilmaydi
-    for (const c of congrats) await api('sendMessage', { chat_id: c.tgId, text: c.text }).catch((e) => console.warn('[telegram-group] tabrik yuborilmadi:', (e as Error).message));
+    // Eslatma faqat guruh ichida, faqat o'ziga ko'rinadi. Shaxsiy xabar (bot orqali) yuborilmaydi.
+    const chatId = groupChatId(db, cfg.chatRef);
+    for (const [tgId, lines] of notes) await ephemeral(api, /^-?\d+$/.test(chatId) ? Number(chatId) : chatId, tgId, lines.join('\n'));
   }
   return issued;
 }
@@ -706,23 +799,28 @@ export function inviterStats(db: DatabaseSync, chatRef: string, tgId: number): {
 
 type TgApi = (method: string, body: Record<string, unknown>) => Promise<any>;
 
-/** Oxirgi e'londan beri yangi pog'onaga yetganlar: faqat ism va yutgan sovg'asi (boshqalarning soni ko'rsatilmaydi). */
+/** Haftalik e'lon: shu hafta eng ko'p do'st chaqirganlar (sanalganlar soni) va oxirgi e'londan beri yangi pog'onaga yetganlar. */
 export function buildWinnersPost(db: DatabaseSync, chatRef: string, now = Date.now()): { text: string; winners: number; since: number } {
   const raw = db.prepare('SELECT * FROM telegram_groups WHERE chat_ref=?').get(chatRef) as any;
   if (!raw) throw new ApiError(404, 'Guruh topilmadi');
   const cfg = rowConfig(raw);
   const last = db.prepare('SELECT MAX(at) AS at FROM telegram_group_announcements WHERE chat_ref=? AND winners>0').get(cfg.chatRef) as { at: number | null };
   const since = Math.max(Number(last.at ?? 0), now - 7 * DAY);
-  const rows = db.prepare(`SELECT r.inviter_tg_id AS tg, MAX(r.members) AS members, COALESCE(p.nickname, '') AS name
+  const nameOf = (tg: number, nick: string | null) => String(nick || (db.prepare('SELECT name FROM telegram_group_seen WHERE chat_ref=? AND tg_id=?').get(cfg.chatRef, tg) as { name?: string } | undefined)?.name || 'Sellzen a’zosi').replace(/\s+/g, ' ').trim().slice(0, 40);
+  const week = db.prepare(`SELECT m.inviter_tg_id AS tg, COUNT(*) AS n, MAX(p.nickname) AS nick FROM telegram_group_members m LEFT JOIN players p ON p.tg_id=m.inviter_tg_id
+    WHERE m.chat_ref=? AND m.qualified_at>? AND m.qualified_at<=? GROUP BY m.inviter_tg_id ORDER BY n DESC, MIN(m.qualified_at) LIMIT 5`).all(cfg.chatRef, since, now) as { tg: number; n: number; nick: string | null }[];
+  const rows = db.prepare(`SELECT r.inviter_tg_id AS tg, MAX(r.members) AS members, MAX(p.nickname) AS nick
     FROM telegram_group_rewards r LEFT JOIN players p ON p.tg_id=r.inviter_tg_id
-    WHERE r.chat_ref=? AND r.at>? AND r.at<=? GROUP BY r.inviter_tg_id ORDER BY members DESC, MIN(r.at) LIMIT 30`).all(cfg.chatRef, since, now) as { tg: number; members: number; name: string }[];
-  if (!rows.length) return { text: '', winners: 0, since };
-  const lines = rows.map((r, i) => {
+    WHERE r.chat_ref=? AND r.at>? AND r.at<=? GROUP BY r.inviter_tg_id ORDER BY members DESC, MIN(r.at) LIMIT 30`).all(cfg.chatRef, since, now) as { tg: number; members: number; nick: string | null }[];
+  if (!rows.length && !week.length) return { text: '', winners: 0, since };
+  const parts = ['🏆 Haftalik taklif natijalari'];
+  if (week.length) parts.push('', '👥 Eng ko‘p do‘st chaqirganlar:', ...week.map((r, i) => `${i + 1}. ${nameOf(r.tg, r.nick)} — ${r.n} ta do‘st`));
+  if (rows.length) parts.push('', '🎁 Sovg‘a olganlar:', ...rows.map((r, i) => {
     const tier = cfg.tiers.find((t) => t.members === Number(r.members));
-    const name = String(r.name || 'Sellzen a’zosi').replace(/\s+/g, ' ').trim().slice(0, 40);
-    return `${i + 1}. ${name} — ${r.members} ta do‘st${tier ? `: ${tierRewardText(tier)}` : ''}`;
-  });
-  return { text: `🏆 Taklif g‘oliblari\n\n${lines.join('\n')}\n\nTabriklaymiz! Siz ham do‘stlaringizni taklif qilib sovg‘a oling — guruhda /taklif deb yozing.`, winners: rows.length, since };
+    return `${i + 1}. ${nameOf(r.tg, r.nick)} — ${r.members} ta do‘st${tier ? `: ${tierRewardText(tier)}` : ''}`;
+  }));
+  parts.push('', `Tabriklaymiz! Siz ham do‘stlaringizni taklif qilib sovg‘a oling. Har ${BONUS_EVERY} ta do‘st uchun yana +${BONUS_VOICE_MIN} daqiqa AI ustoz. Pastdagi tugmani bosing.`);
+  return { text: parts.join('\n'), winners: rows.length + week.length, since };
 }
 
 /** E'lonni guruhga yuboradi (ovozsiz). G'olib bo'lmasa hech narsa yozilmaydi. */

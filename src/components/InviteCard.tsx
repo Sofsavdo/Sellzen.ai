@@ -36,7 +36,7 @@ export function InviteCard({ collapsible = false }: { collapsible?: boolean } = 
         <div className="invite-goal">
           <p><b>{L('Guruhdagi {0} faol do‘st — {1}', [next.members, [next.days ? L('{0} kun Starter', [next.days]) : '', next.voiceMin ? L('{0} daqiqa AI ustoz', [next.voiceMin]) : '', next.discountPct ? L('Premium’ga {0}% chegirma', [next.discountPct]) : ''].filter(Boolean).join(' + ')])}</b></p>
           <div className="invite-bar" role="progressbar" aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(qualified, target)} aria-label={L('Guruhdagi taklif mukofoti')}><i style={{ width: `${goalPct}%` }} /></div>
-          <small className="muted">{L('{0} ta taklif tasdiqlandi. Do‘st guruhda {1} kun qolib, {2} kanaliga obuna bo‘lib, Sellzen’da dars bajarishi kerak.', [qualified, r.campaign.holdDays, r.campaign.channelRef])}</small>
+          <small className="muted">{L('{0} ta taklif tasdiqlandi. Do‘st guruhga qo‘shilib, {1} kun qolsa sanaladi. Har 5 ta do‘st uchun yana +1 daqiqa AI ustoz.', [qualified, r.campaign.holdDays])}</small>
           {r.groupInviteUrl
             ? <div className="invite-link"><code>{r.groupInviteUrl.replace(/^https?:\/\//, '')}</code><button className="icon-btn sm" aria-label={L('Guruh havolasini nusxalash')} onClick={() => { void navigator.clipboard?.writeText(r.groupInviteUrl!).then(() => setMsg(L('Havola nusxalandi'))); }}><Copy size={16} /></button></div>
             : r.bot
