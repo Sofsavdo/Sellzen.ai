@@ -116,7 +116,7 @@ function finalText(db: DatabaseSync, r: RaceRow, now: number): string {
   if (last) lines.push('', `Oxirgi javob: ${last.reveal}`);
   lines.push('', 'G‘oliblar:', ...(top.length ? top.map((x, i) => `${medal(i)} ${x.name} — ${x.points} ball`) : ['Bu safar hech kim ball olmadi.']));
   if (week.length) lines.push('', 'Hafta reytingi (barcha o‘yinlar):', ...week.map((x, i) => `${i + 1}. ${x.name} — ${x.points}`));
-  lines.push('', 'Yana o‘ynash yoki boshqa o‘yinni tanlash uchun pastdagi tugmani bosing.');
+  lines.push('', 'Yana o‘ynang, boshqa o‘yinni tanlang yoki do‘stingizni chaqirib, keyingi o‘yinda birga bellashing.');
   return lines.join('\n');
 }
 /** Barcha o'yinlarni boshlash tugmalari (ikki ustunda). */
@@ -128,7 +128,12 @@ export function gameButtons(except?: RaceKind): { text: string; callback_data: s
 }
 /** O'yin oxiridagi tugmalar: «Yana o'ynash» va «Boshqa o'yin» (bosilsa shu xabarning o'zida barcha o'yinlar ro'yxati chiqadi). */
 export const RACE_MENU = 'wrm:';
-export const raceAgainKeyboard = (kind: RaceKind = 'tr') => ({ inline_keyboard: [[{ text: '🔁 Yana o‘ynash', callback_data: startData(kind) }, { text: '🎮 Boshqa o‘yin', callback_data: RACE_MENU }]] });
+/** «Do'stni chaqirish»: guruh menyusidagi taklif tugmasi bilan bir xil (shaxsiy havola faqat bosgan odamga ko'rinadi). */
+export const GROUP_INVITE_DATA = 'ginv:';
+export const raceAgainKeyboard = (kind: RaceKind = 'tr') => ({ inline_keyboard: [
+  [{ text: '🔁 Yana o‘ynash', callback_data: startData(kind) }, { text: '🎮 Boshqa o‘yin', callback_data: RACE_MENU }],
+  [{ text: '👥 Do‘stni chaqirish', callback_data: GROUP_INVITE_DATA }],
+] });
 /** «Boshqa o'yin» bosilganda: yangi xabar yozilmaydi, shu xabarning tugmalari barcha o'yinlar ro'yxatiga almashadi. */
 export const allGamesKeyboard = () => ({ inline_keyboard: gameButtons() });
 export async function showGameList(api: TgApi, chatId: number | string, messageId: number): Promise<void> {
