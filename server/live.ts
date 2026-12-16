@@ -26,6 +26,10 @@ export interface LiveConfig {
   wrapLeadSec?: number;
   /** davom ettirish kutishi (ms), testlar uchun */
   nudgeMs?: number;
+  /** Ustoz navbatni qaytargandan keyin o'quvchi shuncha ms jim tursa — ustoz o'zi so'raydi (standart 10 s, agentdagi turn_timeout kabi); testlar uchun */
+  silenceNudgeMs?: number;
+  /** Jimlik bo'yicha so'rashlardan keyin ham javob bo'lmasa — shuncha ms dan keyin xayrlashib, qo'ng'iroq yopiladi (standart 15 s); testlar uchun */
+  idleByeMs?: number;
 }
 
 /** Gemini kaliti bo'lsa — yoqiq (GEMINI_LIVE=0 o'chiradi). */
@@ -326,7 +330,8 @@ function handleClient(client: WebSocket, url: URL, token: string, d: LiveDeps, l
   const voice = url.searchParams.get('voice') === 'f' ? (d.cfg.voiceFemale || d.cfg.voice) : d.cfg.voice;
   // Qayta ulanish (10 daqiqalik sessiya chegarasi yoki aloqa uzilishi): ustoz salomlashmaydi, suhbatni davom ettiradi
   const cont = url.searchParams.get('cont') === '1';
-  const systemText = d.prompt({ adult, native: d.native(lang), level: url.searchParams.get('level'), firstCall: ctx.firstCall, memory: ctx.memory, style, ptt, asr: asrOn });
+  // Agentdagi kabi: umumiy ustoz ko'rsatmasi + qisqa javob eslatmasi; Gemini'da qo'shimcha — xatoni so'ralmasdan tuzatish (egasi, 2026-12-16)
+  const systemText = `${d.prompt({ adult, native: d.native(lang), level: url.searchParams.get('level'), firstCall: ctx.firstCall, memory: ctx.memory, style, ptt, asr: asrOn })}\n\n${VOICE_BREVITY}\n\n${CORRECTION_NOTE}`;
   // Suhbat yozuvi (xotira uchun) va noto'g'ri til himoyasi
   const turns: { who: 'learner' | 'coach'; text: string }[] = [];
   const addText = (who: 'learner' | 'coach', t: string) => { const last = turns[turns.length - 1]; if (last && last.who === who) last.text = `${last.text}${t}`.slice(-600); else turns.push({ who, text: t.slice(0, 600) }); if (turns.length > 80) turns.shift(); };
@@ -343,8 +348,12 @@ function handleClient(client: WebSocket, url: URL, token: string, d: LiveDeps, l
   // Ustoz savolsiz to'xtab qolsa (faqat "barakalla" yoki so'kish) va o'quvchi jim tursa — bir marta davom ettirishni so'raymiz (egasi, 2026-11-27)
   let nudgeTimer: NodeJS.Timeout | null = null, nudged = false, wrapSent = false;
   const cancelNudge = () => { if (nudgeTimer) { clearTimeout(nudgeTimer); nudgeTimer = null; } };
+  // Jimlik (egasi, 2026-12-16: "u jim qolsa u ham jim turibdi, aloqani tugatmayapti"): ustoz navbatni qaytargach o'quvchi jim tursa —
+  // ~10 s dan keyin ustoz o'zi so'raydi (ko'pi bilan 2 marta), keyin ham javob bo'lmasa xayrlashib qo'ng'iroqni yopadi (agentdagi kabi).
+  let silenceNudges = 0, byeSent = false, byeTimer: NodeJS.Timeout | null = null, safetyTimer: NodeJS.Timeout | null = null;
+  const nat = d.native(lang).replace(/\s*\(.*\)\s*$/, '');
   let viaAudio = false, actBuf: Buffer[] = [], actBytes = 0, modelBusy = false, dropOld = false, dropTimer: NodeJS.Timeout | null = null, asrChain: Promise<void> = Promise.resolve();
-  const st = { acts: 0, taps: 0, asrOk: 0, asrEmpty: 0, asrFail: 0, unsure: 0, replies: 0, audioSec: 0, lvl: 0, emo: {} as Record<string, number>, waits: [] as number[], asrMs: [] as number[], gaps: 0, leadMs: 0, srvGaps: 0, nudges: 0 };
+  const st = { acts: 0, taps: 0, asrOk: 0, asrEmpty: 0, asrFail: 0, unsure: 0, replies: 0, audioSec: 0, lvl: 0, emo: {} as Record<string, number>, waits: [] as number[], asrMs: [] as number[], gaps: 0, leadMs: 0, srvGaps: 0, nudges: 0, silent: 0, junk: 0 };
   // Kechikish: o'quvchi tugmani qo'yib yuborgandan ustozning birinchi ovozigacha (jurnalga — "qotib qolish" shikoyatlarini o'lchash uchun)
   let releasedAt = 0;
   const started = Date.now();
@@ -359,7 +368,7 @@ function handleClient(client: WebSocket, url: URL, token: string, d: LiveDeps, l
     closed = true;
     if (activeCalls.get(who.id) === finish) activeCalls.delete(who.id);
     if (capWait) clearTimeout(capWait);
-    clearTimeout(cap); cancelNudge(); if (wrapTimer) clearTimeout(wrapTimer); if (actTimer) clearTimeout(actTimer); if (dropTimer) clearTimeout(dropTimer); if (setupTimer) clearTimeout(setupTimer);
+    clearTimeout(cap); cancelNudge(); if (byeTimer) clearTimeout(byeTimer); if (safetyTimer) clearTimeout(safetyTimer); if (wrapTimer) clearTimeout(wrapTimer); if (actTimer) clearTimeout(actTimer); if (dropTimer) clearTimeout(dropTimer); if (setupTimer) clearTimeout(setupTimer);
     try { upstream?.close(); } catch { /* */ }
     try { client.close(); } catch { /* */ }
     const secs = ready ? (Date.now() - started) / 1000 : 0;
@@ -375,6 +384,19 @@ function handleClient(client: WebSocket, url: URL, token: string, d: LiveDeps, l
   let capWait: NodeJS.Timeout | null = null, capDue = false;
   const capNow = () => { if (closed) return; send({ type: 'limit', kind: capKind, resume: capKind === 'session', message: capKind === 'session' ? tr(lang, 'Suhbat vaqti tugadi — yangi suhbatni boshlashingiz mumkin.') : quotaMessage(tr, lang, who.plan ?? null, false) }); finish('limit'); };
   const cap = setTimeout(() => { if (capKind === 'session' && modelBusy) { capDue = true; capWait = setTimeout(capNow, 20_000); capWait.unref?.(); return; } capNow(); }, Math.max(1000, allowance * 1000));
+  /** Uzoq jimlik: qo'ng'iroq yopiladi, mijoz qayta ulanmaydi (resume yo'q) — daqiqa va pul behuda ketmaydi. */
+  const endIdle = () => { if (closed) return; send({ type: 'limit', kind: 'session', resume: false, message: tr(lang, 'Suhbat vaqti tugadi — yangi suhbatni boshlashingiz mumkin.') }); finish('idle'); };
+  const sayBye = () => {
+    if (closed || !ready) return;
+    if (inAct || modelBusy) { armSafety(5000); return; }
+    if (byeSent || upstream?.readyState !== WebSocket.OPEN) { endIdle(); return; }
+    byeSent = true; cancelNudge(); sendText(idleByeText(nat));
+    byeTimer = setTimeout(endIdle, 15_000); byeTimer.unref?.(); // xayrlashuv kelmasa ham yopiladi
+  };
+  /** Zaxira: zanjir biror sababdan ishlamay qolsa ham (masalan, ustoz tili to'xtatilgan navbat) — o'quvchi gapirmasa shuncha vaqtdan keyin xayrlashuv. */
+  const armSafety = (ms = IDLE_SAFETY_MS) => { if (safetyTimer) clearTimeout(safetyTimer); safetyTimer = setTimeout(() => { safetyTimer = null; sayBye(); }, ms); safetyTimer.unref?.(); };
+  /** O'quvchi gapirdi (yoki tugmani bosdi): jimlik hisobi qaytadan. */
+  const learnerActive = () => { cancelNudge(); silenceNudges = 0; if (!byeSent) armSafety(); };
   // Vaqt tugashidan 25 soniya oldin ustozga xabar: fikrini tugatib, xayrlashsin (suhbat o'rtasida to'satdan uzilmasin)
   const wrapLead = d.cfg.wrapLeadSec ?? 25;
   const wrapTimer = capKind === 'quota' && allowance > wrapLead + 1 ? setTimeout(() => { if (ready && !closed && upstream?.readyState === WebSocket.OPEN) { wrapSent = true; cancelNudge(); } if (ready && !closed && upstream?.readyState === WebSocket.OPEN) upstream.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: `(System: the call ends in about ${wrapLead} seconds. Finish your current thought, give ONE short useful tip and say a warm goodbye — do not start a new topic.)` }] }], turnComplete: true } })); }, (allowance - wrapLead) * 1000) : null;
@@ -400,7 +422,7 @@ function handleClient(client: WebSocket, url: URL, token: string, d: LiveDeps, l
       try { m = JSON.parse(raw.toString()); } catch { return; }
       if (m.setupComplete) {
         ready = true; if (setupTimer) clearTimeout(setupTimer);
-        send({ type: 'ready', capSec: Math.floor(allowance), ptt, asr: asrOn });
+        send({ type: 'ready', capSec: Math.floor(allowance), ptt, asr: asrOn }); armSafety();
         // Sellzen suhbatni o'zi boshlaydi
         for (const b of pending.splice(0)) forward(b);
         void ctxWait.then(() => {
@@ -437,14 +459,23 @@ function handleClient(client: WebSocket, url: URL, token: string, d: LiveDeps, l
           if (client.readyState === WebSocket.OPEN) client.send(pcm);
         }
         if (sc.inputTranscription?.text && (!asrOn || viaAudio)) { // tanish ishlamagan navbatda (ovoz Gemini'ga ketgan) — Gemini'ning o'z nusxasi
-          const t = String(sc.inputTranscription.text); send({ type: 'in', text: t }); addText('learner', t);
+          const t = String(sc.inputTranscription.text); send({ type: 'in', text: t }); addText('learner', t); learnerActive();
           learnerBuf = (learnerBuf + ' ' + t).slice(-300); maybeNavigate(learnerBuf); // Gemini o'zi eshitgan gap (tanish o'chiq bo'lsa)
         }
         if (sc.interrupted) { playEnd = 0; send({ type: 'interrupted' }); turnOut = ''; muted = false; modelBusy = false; viaAudio = false; clearDrop(); }
         if (sc.turnComplete) {
           const said = turnOut; cancelNudge();
-          if (!muted && !dropOld && !nudged && !wrapSent && !capDue && !navSent && !handsTurnBack(said)) {
-            nudgeTimer = setTimeout(() => { nudgeTimer = null; if (closed || inAct || modelBusy || upstream?.readyState !== WebSocket.OPEN) return; nudged = true; st.nudges++; sendText(NUDGE_TEXT); }, (playEnd ? Math.max(0, playEnd - Date.now()) : 0) + (d.cfg.nudgeMs ?? NUDGE_MS)); nudgeTimer.unref?.();
+          const playLeft = playEnd ? Math.max(0, playEnd - Date.now()) : 0;
+          if (byeSent) { if (byeTimer) clearTimeout(byeTimer); byeTimer = setTimeout(endIdle, playLeft + 1200); byeTimer.unref?.(); } // xayrlashuv eshitilgach yopiladi
+          else if (!muted && !dropOld && !wrapSent && !capDue && !navSent) {
+            const step = silenceStep(handsTurnBack(said), nudged, silenceNudges);
+            const delay = playLeft + (step === 'continue' ? (d.cfg.nudgeMs ?? NUDGE_MS) : step === 'ask' ? (d.cfg.silenceNudgeMs ?? SILENCE_NUDGE_MS) : (d.cfg.idleByeMs ?? IDLE_BYE_MS));
+            nudgeTimer = setTimeout(() => {
+              nudgeTimer = null; if (closed || inAct || modelBusy || upstream?.readyState !== WebSocket.OPEN) return;
+              if (step === 'continue') { nudged = true; st.nudges++; sendText(NUDGE_TEXT); }
+              else if (step === 'ask') { silenceNudges++; st.silent++; sendText(silenceText(silenceNudges, nat)); }
+              else { st.silent++; sayBye(); }
+            }, delay); nudgeTimer.unref?.();
           }
           playEnd = 0; st.replies++; send({ type: 'turn' }); turnOut = ''; muted = false; emo = 'neutral'; learnerBuf = ''; modelBusy = false; viaAudio = false; clearDrop(); if (capDue) { if (capWait) clearTimeout(capWait); capNow(); } }
       }
@@ -515,6 +546,8 @@ function handleClient(client: WebSocket, url: URL, token: string, d: LiveDeps, l
     }
     if (closed) return;
     if (!text) { send({ type: 'noVoice' }); return; }
+    // Uzun gapdan 1–3 harf ("g") — tanish xatosi (jurnal 2026-12-16: 4 s ovozdan belgi=1): ekranga va ustozga bormaydi, ovozning o'zi Gemini'ga yuboriladi
+    if (junkTranscript(text, secs)) { st.junk++; sendAudioToGemini(audio); return; }
     send({ type: 'in', text }); addText('learner', text);
     if (sure) maybeNavigate(text);
     sendText(!sure ? unsureTurn(text, lastUnsure) : partly ? partlyTurn(text) : text);
@@ -524,7 +557,7 @@ function handleClient(client: WebSocket, url: URL, token: string, d: LiveDeps, l
   // "qo'yib yuborildi" → javob (tanish: Scribe → matn → Gemini; aks holda activityEnd). 60 soniyadan keyin o'zi tugaydi.
   /** discard — o'quvchi tasodifan qisqa tekkan: yig'ilgan ovoz tashlanadi, Scribe'ga ham, ustozga ham bormaydi */
   const setActivity = (on: boolean, discard = false, barge = false) => {
-    if (on) cancelNudge(); else if (!discard) nudged = false; // o'quvchi gapirdi — keyingi safar yana davom ettirish mumkin
+    if (on) { cancelNudge(); learnerActive(); } else if (!discard) { nudged = false; learnerActive(); } // o'quvchi gapirdi — keyingi safar yana davom ettirish mumkin
     if (!ptt || !ready || upstream?.readyState !== WebSocket.OPEN || on === inAct || ++actMsgs > 400) return;
     inAct = on;
     if (actTimer) { clearTimeout(actTimer); actTimer = null; }
@@ -582,10 +615,36 @@ export const HOLD_MS = 300;
 /** Ustoz savolsiz to'xtab, ovozi tugagach o'quvchi shuncha ms jim tursa — davom ettirish so'raladi (bir marta, o'quvchi gapirguncha qayta emas). */
 export const NUDGE_MS = 6000;
 export const NUDGE_TEXT = '(System: the learner is waiting for you — your last turn ended without a question. Continue now in your style with ONE short follow-up question or ONE small speaking task about what you were just talking about. Do not repeat your last reply and do not mention this note.)';
-export function statLine(st: { waits: number[]; asrMs: number[]; gaps?: number; leadMs?: number; srvGaps?: number; nudges?: number }): string {
+/** O'quvchi jim: ustoz navbatni savol bilan qaytargach shuncha ms jimlikdan keyin o'zi so'raydi (ElevenLabs agentidagi turn_timeout 10 s kabi). */
+export const SILENCE_NUDGE_MS = 10_000;
+/** Jimlik bo'yicha so'rashlar soni (o'quvchi gapirguncha) — shundan keyin xayrlashuv. */
+export const MAX_SILENCE_NUDGES = 2;
+/** Oxirgi so'rashdan keyin ham jim bo'lsa — shuncha ms dan keyin xayrlashib yopiladi (jami taxminan 45 s, agentdagi kabi). */
+export const IDLE_BYE_MS = 15_000;
+/** Zaxira: o'quvchi umuman gapirmasa (zanjir ishlamagan holatlar uchun) — shuncha ms dan keyin xayrlashuv. */
+export const IDLE_SAFETY_MS = 90_000;
+/** Ustoz navbati tugagach keyingi qadam: davom ettirish (savolsiz to'xtadi), jimlik haqida so'rash yoki xayrlashish. */
+export function silenceStep(handsBack: boolean, nudged: boolean, silenceNudges: number): 'continue' | 'ask' | 'bye' {
+  if (!handsBack && !nudged) return 'continue';
+  return silenceNudges < MAX_SILENCE_NUDGES ? 'ask' : 'bye';
+}
+export const silenceText = (n: number, native: string): string => n <= 1
+  ? `(System: the learner has said nothing for about 10 seconds after your last turn. In ONE short line in your style, gently check on them — ask why they went quiet or whether they are still there — and make it easy to answer: give a simpler version of your question or let them answer in ${native}. Do not repeat your last question word for word and do not mention this note.)`
+  : `(System: the learner is still silent. In ONE very short line in ${native}, in your style, ask once more if they are still on the call and say you will end the call soon if they do not answer. Do not mention this note.)`;
+export const idleByeText = (native: string): string => `(System: the learner has been silent for a long time. Say ONE short warm goodbye line in ${native}, in your style: you are ending the call now and they can call again any time. Do not ask a question and do not mention this note.)`;
+/** Agentdagi qisqa javob eslatmasi (liveAgent ham shuni ishlatadi). */
+export const VOICE_BREVITY = 'VOICE AGENT NOTE: Aim for 8–24 spoken words in a normal turn. Answer the learner fully first, then add at most one useful correction, joke, or follow-up. Use an open question only when it naturally advances the conversation; never reduce a meaningful answer to “yes/no”, and never pad the reply with greetings, repeated praise, filler, or a second explanation. Go longer only when the learner asks for an explanation, story, or example. Keep the selected character unmistakable within this length.';
+/** Egasi (2026-12-16): "men xato qilmadimmi desam keyin xatoni aytyapti" — xato so'ralmasdan, shu javobning o'zida tuzatiladi. */
+export const CORRECTION_NOTE = 'MISTAKES — do not wait to be asked: whenever the learner\'s last message has a real English mistake (grammar, word choice, word order), correct it in THIS reply — say the correct version, explain why in one short sentence in their language, and let them say it again. The learner should never have to ask "did I make a mistake?". Only skip it when a system note says the words may be misheard.';
+/** Uzun ovozdan juda qisqa matn (1–3 harf, masalan "g") — tanish xatosi: haqiqiy qisqa javob ("ha", "yes") qisqa ovozda bo'ladi. */
+export function junkTranscript(text: string, secs: number): boolean {
+  const n = text.replace(/[^\p{L}\p{N}]/gu, '').length;
+  return n < 2 || (n < 4 && secs >= 2);
+}
+export function statLine(st: { waits: number[]; asrMs: number[]; gaps?: number; leadMs?: number; srvGaps?: number; nudges?: number; silent?: number; junk?: number }): string {
   const f = (a: number[]) => (a.length ? `${(a.reduce((x, y) => x + y, 0) / a.length / 1000).toFixed(1)}/${(Math.max(...a) / 1000).toFixed(1)}s` : '');
   // uzilish=telefonda/serverda: ustoz ovozida bo'lak kechikkan holatlar (telefon — haqiqiy eshitilgan; server — Gemini oqimi sekinlashgan)
-  return `${st.waits.length ? ` kutish=${f(st.waits)}` : ''}${st.asrMs.length ? ` asr=${f(st.asrMs)}` : ''}${st.nudges ? ` nudge=${st.nudges}` : ''}${st.gaps || st.srvGaps ? ` uzilish=${st.gaps ?? 0}/${st.srvGaps ?? 0}${st.leadMs ? ` bufer=${st.leadMs}ms` : ''}` : ''}`;
+  return `${st.waits.length ? ` kutish=${f(st.waits)}` : ''}${st.asrMs.length ? ` asr=${f(st.asrMs)}` : ''}${st.nudges ? ` nudge=${st.nudges}` : ''}${st.silent ? ` jimlik=${st.silent}` : ''}${st.junk ? ` qisqa-tanish=${st.junk}` : ''}${st.gaps || st.srvGaps ? ` uzilish=${st.gaps ?? 0}/${st.srvGaps ?? 0}${st.leadMs ? ` bufer=${st.leadMs}ms` : ''}` : ''}`;
 }
 /** Qayta ulanishdan keyingi birinchi ko'rsatma: salomlashmasdan, oldingi gaplardan davom etish. */
 export function continueKick(recent: string | undefined, native: string): string {

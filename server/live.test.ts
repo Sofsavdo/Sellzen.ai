@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { WebSocket, WebSocketServer } from 'ws';
 import { handsTurnBack } from './coach';
-import { attachLive, liveUsedTodayAll, liveUsedWeek, weekMonday, ctxPrompt, navIntent, navRoute, partlyTurn, PARTLY_SCORE, pcmRms, pcmToWav, sanitizeCtx, tokenFromProtocols, unsureTurn, UNSURE_SCORE, wrongLanguage, ensureLiveTable, liveAllowance, liveConfigFromEnv, liveUsedToday, recordLive, setupMessage } from './live';
+import { attachLive, silenceStep, silenceText, idleByeText, junkTranscript, CORRECTION_NOTE, VOICE_BREVITY, MAX_SILENCE_NUDGES, liveUsedTodayAll, liveUsedWeek, weekMonday, ctxPrompt, navIntent, navRoute, partlyTurn, PARTLY_SCORE, pcmRms, pcmToWav, sanitizeCtx, tokenFromProtocols, unsureTurn, UNSURE_SCORE, wrongLanguage, ensureLiveTable, liveAllowance, liveConfigFromEnv, liveUsedToday, recordLive, setupMessage } from './live';
 
 // Sozlama: Gemini kaliti bo'lsa yoqiq, GEMINI_LIVE=0 o'chiradi
 assert.equal(liveConfigFromEnv(null, {}), null);
@@ -524,6 +524,48 @@ http.close(); upstream.close();
   assert.equal(nudges(), 2, 'savol bilan tugadi — davom ettirish kerak emas');
   ws.send(JSON.stringify({ type: 'end' })); await new Promise((r) => ws.on('close', r)); await wait(30);
   assert.ok(logs.some((l) => / nudge=2/.test(l)), 'logda davom ettirishlar soni');
+  h.close(); up.close();
+}
+// Jimlik (egasi, 2026-12-16: "u jim qolsa u ham jim turibdi, aloqani tugatmayapti"): ustoz savol bilan tugatib, o'quvchi jim tursa —
+// ustoz o'zi so'raydi (2 marta), keyin xayrlashadi va qo'ng'iroq yopiladi (mijoz qayta ulanmaydi). Xato so'ralmasdan tuzatiladi; "g" kabi tanish xatosi ustozga bormaydi.
+{
+  assert.equal(silenceStep(false, false, 0), 'continue'); assert.equal(silenceStep(true, false, 0), 'ask'); assert.equal(silenceStep(false, true, 1), 'ask');
+  assert.equal(silenceStep(true, false, MAX_SILENCE_NUDGES), 'bye');
+  assert.match(silenceText(1, 'Uzbek'), /why they went quiet/); assert.match(silenceText(2, 'Uzbek'), /end the call soon/); assert.match(idleByeText('Uzbek'), /goodbye/);
+  assert.match(CORRECTION_NOTE, /do not wait to be asked/); assert.match(VOICE_BREVITY, /at most one useful correction/);
+  assert.equal(junkTranscript('g', 4), true, 'uzun ovozdan bitta harf'); assert.equal(junkTranscript('g.', 0.5), true);
+  assert.equal(junkTranscript('ha', 0.6), false, 'qisqa "ha" — haqiqiy javob'); assert.equal(junkTranscript('yes', 1), false);
+  assert.equal(junkTranscript('gh', 3), true); assert.equal(junkTranscript('I went home', 3), false);
+  const up = new WebSocketServer({ port: 0 }); const texts: string[] = []; let sys = '';
+  up.on('connection', (ws) => {
+    ws.on('message', (raw) => {
+      const m = JSON.parse(raw.toString());
+      if (m.setup) { sys = JSON.stringify(m.setup); ws.send(JSON.stringify({ setupComplete: {} })); return; }
+      const t = m.clientContent?.turns?.[0]?.parts?.[0]?.text as string | undefined;
+      if (t) { texts.push(t); ws.send(JSON.stringify({ serverContent: { outputTranscription: { text: /goodbye/.test(t) ? 'Mayli, keyinroq gaplashamiz. Xayr!' : 'Kecha nima qildingiz?' }, turnComplete: true } })); }
+    });
+  });
+  await new Promise((r) => up.once('listening', r));
+  const h = createServer((_q, s) => { s.end(); }); const logs: string[] = [];
+  attachLive(h, { db, cfg: { ...cfg0, url: `ws://127.0.0.1:${(up.address() as { port: number }).port}`, nudgeMs: 60_000, silenceNudgeMs: 120, idleByeMs: 120 }, auth: (t) => (t === 's' ? { id: 42, staff: true, subscriberLeftSec: 0 } : null), prompt: () => 'SYS', native: () => 'Uzbek (Latin script)', tr: (_l, t) => t, onEnd: () => undefined, log: (l) => logs.push(l) });
+  await new Promise<void>((r) => h.listen(0, '127.0.0.1', () => r()));
+  const ws = new WebSocket(`ws://127.0.0.1:${(h.address() as { port: number }).port}/api/ai/live?lang=uz&ptt=1`, ['sellzen.v1', 'tk.s']);
+  const msgs: { type: string; kind?: string; resume?: boolean }[] = []; ws.on('message', (d, bin) => { if (!bin) msgs.push(JSON.parse(d.toString())); });
+  const closedP = new Promise((r) => ws.on('close', r));
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  for (let i = 0; i < 300 && !msgs.some((m) => m.type === 'ready'); i++) await wait(10);
+  assert.ok(sys.includes('do not wait to be asked') && sys.includes('VOICE AGENT NOTE'), 'Gemini ko‘rsatmasida agentdagi eslatma va xatoni o‘zi tuzatish bor');
+  const asks = () => texts.filter((t) => /went quiet|still silent/.test(t)).length;
+  await wait(200); assert.equal(asks(), 1, 'savoldan keyin jimlik — ustoz o‘zi so‘radi');
+  // O'quvchi tugmani bosdi — hisob qaytadan, bosib turganda so'ralmaydi
+  ws.send(JSON.stringify({ type: 'activity', on: true })); await wait(300); assert.equal(asks(), 1, 'bosib turganda so‘ralmaydi');
+  ws.send(JSON.stringify({ type: 'activity', on: false, discard: true })); upSend(up, 'Xo‘sh, kecha nima qildingiz?');
+  for (let i = 0; i < 200 && !msgs.some((m) => m.type === 'limit'); i++) await wait(10);
+  assert.equal(asks(), 3, 'yana ikki marta so‘raldi (o‘quvchi gapirgach hisob qaytadan)');
+  assert.ok(texts.some((t) => /goodbye/.test(t)), 'keyin xayrlashuv');
+  const lim = msgs.find((m) => m.type === 'limit'); assert.ok(lim && lim.kind === 'session' && lim.resume === false, 'qo‘ng‘iroq yopildi, qayta ulanmaydi');
+  await closedP; await wait(30);
+  assert.ok(logs.some((l) => /\(idle\)/.test(l) && / jimlik=/.test(l)), `logda jimlik sababi: ${logs.join(' | ')}`);
   h.close(); up.close();
 }
 function upSend(up: WebSocketServer, text: string): void { for (const c of up.clients) c.send(JSON.stringify({ serverContent: { outputTranscription: { text }, turnComplete: true } })); }
