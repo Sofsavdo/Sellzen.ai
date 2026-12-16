@@ -6,7 +6,7 @@ import { tracksOf } from './pricing';
 import { TZ_OFFSET_MS, tzDay } from './day';
 import { addPack } from './packs';
 import { grantPlanDiscount } from './promo';
-import { RACE_MENU, RACE_PREFIX, RACE_START, answerRace, ensureRaceTables, gameButtons, kindOfStart, showGameList, startRace } from './groupRace';
+import { GROUP_INVITE_DATA, RACE_MENU, RACE_PREFIX, RACE_START, answerRace, ensureRaceTables, gameButtons, kindOfStart, showGameList, startRace } from './groupRace';
 
 const DAY = 86_400_000;
 function normalizeChat(v: unknown): string {
@@ -289,7 +289,7 @@ function hasLink(text: string, message?: any): boolean {
 
 const CHECK_PREFIX = 'gsub:';
 /** Guruh tugmalari: buyruq yozish shart emas — bosgan odamga natija/havola faqat o'ziga ko'rinadi. */
-const INVITE_PREFIX = 'ginv:';
+const INVITE_PREFIX = GROUP_INVITE_DATA;
 const STATS_PREFIX = 'gst:';
 export function groupMenuKeyboard() {
   return { inline_keyboard: [[{ text: '🎁 Do‘stni taklif qilish', callback_data: INVITE_PREFIX }], [{ text: '📊 Mening natijam', callback_data: STATS_PREFIX }], ...gameButtons()] };

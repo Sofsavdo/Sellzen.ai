@@ -44,9 +44,10 @@ const menu = groupMenuKeyboard().inline_keyboard.flat().map((b) => b.callback_da
 for (const k of RACE_KINDS) assert.ok(menu.includes(startData(k)), `menyuda ${k}`);
 assert.equal(gameButtons('scr').flat().some((b) => b.callback_data === startData('scr')), false);
 const again = raceAgainKeyboard('emoji').inline_keyboard;
-assert.equal(again.flat().length, 2, 'oxirida ikki tugma');
+assert.equal(again.flat().length, 3, 'oxirida uch tugma: yana, boshqa, do‘st chaqirish');
 assert.equal(again[0]![0]!.callback_data, startData('emoji'), '«Yana o‘ynash» o‘sha o‘yin');
 assert.equal(again[0]![1]!.callback_data, RACE_MENU, '«Boshqa o‘yin»');
+assert.equal(again[1]![0]!.callback_data, 'ginv:', '«Do‘stni chaqirish» guruh menyusidagi taklif tugmasi bilan bir xil');
 
 // ---- Har bir yangi o'yin: boshlanadi, ball beradi, tugaydi ----
 for (const kind of NEW) {
