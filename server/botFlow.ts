@@ -49,6 +49,8 @@ export interface BotDeps {
   groupCampaign?: () => { holdDays: number; channelRef: string; tiers: { members: number; days: number; voiceMin?: number; discountPct?: number }[] } | null;
   groupStats?: (tgId: number) => { joined: number; qualified: number } | null;
   groupVerify?: (tgId: number) => Promise<boolean>;
+  /** Foydalanuvchi guruhdami: yo'q bo'lsa, /taklif javobida guruhga qo'shilish kerakligi aytiladi. */
+  groupMember?: (tgId: number) => Promise<{ member: boolean | null; url: string | null }>;
   /** Kunlik xabar tugmasi orqali kelgan (/start go_<nom>-d<post> yoki taklif-d<post>): bosishlar statistikasi. */
   dailyClick?: (postId: string, tgId: number) => void;
 }
@@ -321,6 +323,12 @@ async function sendTaklif(d: BotDeps, chatId: number, fromId: number): Promise<v
       ? `\n\nMukofot sharti: do‘stingiz guruhga qo‘shilib, ${campaign.holdDays <= 1 ? '24 soat' : `${campaign.holdDays} kun`} qolsa — sanaladi. Har 5 ta do‘st uchun yana +1 daqiqa AI ustoz.\n${tiers ? `Pog‘onalar:\n${tiers}` : ''}`
       : '\n\nHozir guruh takliflari uchun faol Starter kampaniyasi yo‘q.';
     const share = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent('Sellzen guruhiga qo‘shil — ingliz tilini birga o‘rganamiz!')}`;
-    await d.api('sendMessage', { chat_id: chatId, text: `Do‘stlaringizni Sellzen guruhiga taklif qiling:\n${link}${mine}${terms}`, reply_markup: { inline_keyboard: [[{ text: '📨 Do‘stlarga yuborish', url: share }]] } });
+    // Eslatmalar faqat guruh ichida chiqadi: havolani olgan odam guruhda bo'lmasa, ularni ko'rmaydi
+    const gm = await d.groupMember?.(fromId).catch(() => null);
+    const notIn = gm?.member === false;
+    const hint = notIn ? '\n\nDo‘stingiz qo‘shilgani haqidagi xabar faqat guruh ichida, sizga ko‘rinadigan bo‘lib chiqadi. Uni ko‘rish uchun o‘zingiz ham guruhga qo‘shiling.' : '';
+    const rows: unknown[][] = [[{ text: '📨 Do‘stlarga yuborish', url: share }]];
+    if (notIn && gm?.url) rows.push([{ text: '👥 Guruhga qo‘shilish', url: gm.url }]);
+    await d.api('sendMessage', { chat_id: chatId, text: `Do‘stlaringizni Sellzen guruhiga taklif qiling:\n${link}${mine}${terms}${hint}`, reply_markup: { inline_keyboard: rows } });
   } catch (e) { await d.api('sendMessage', { chat_id: chatId, text: `Taklif havolasi yaratilmadi. Sellzenbot guruhda admin va «A’zolarni taklif qilish» huquqiga ega ekanini tekshiring. (${String((e as Error).message).slice(0, 100)})` }); }
 }

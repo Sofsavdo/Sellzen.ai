@@ -71,7 +71,7 @@ import { checkMember, CHANNEL, handleBot, type BotDeps } from './botFlow';
 import { closeDuePolls, closePoll, createPoll, deletePoll, duplicatePoll, ensureTelegramPollTables, handlePollUpdate, listPolls, pollVoters, postPoll, updatePoll } from './telegramPolls';
 import { raceTick } from './groupRace';
 import { dailyPreview, dailySettings, dailyStats, dailyTick, ensureDailyTables, handleDailyCallback, recordDailyClick, updateDailySettings } from './dailyPost';
-import { tierRewardText, activeInviterStats, activeTelegramReferralTerms, announceWinnersTick, buildWinnersPost, publishWinners, postGroupMenu, startGroupQuiz, startGroupRace, createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
+import { tierRewardText, activeInviterStats, activeTelegramReferralTerms, announceWinnersTick, buildWinnersPost, publishWinners, postGroupMenu, startGroupQuiz, startGroupRace, createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, groupMembership, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
 import { packLeft, publicPacks, takePack } from './packs';
 import { ensureTasteTable, tasteView, tasteVoiceLeft } from './taste';
 import { ensurePayNotifyTable, notifyPayment, trackLabel, type PayEvent } from './payNotify';
@@ -602,6 +602,7 @@ const httpServer = createServer(async (req, res) => {
         groupCampaign: () => activeTelegramReferralTerms(db),
         groupStats: (id) => activeInviterStats(db, id),
         groupVerify: (id) => verifyGroupSubscription(db, api, id),
+        groupMember: (id) => groupMembership(db, api, id),
         statText: async () => {
           let members: number | null = null;
           try { members = Number(await api('getChatMemberCount', { chat_id: CHANNEL })); if (!Number.isFinite(members)) members = null; } catch { members = null; } // bot kanalda admin bo'lmasa — qator ko'rsatilmaydi
@@ -802,12 +803,14 @@ const httpServer = createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/referral') {
       const p = byToken(db, String(req.headers['x-token'] ?? ''));
       const campaign = telegramReferralCampaign(db, p.id);
-      let groupInviteUrl: string | null = null;
+      let groupInviteUrl: string | null = null, inGroup: boolean | null = null, groupUrl: string | null = null;
       const tgId = Number((db.prepare('SELECT tg_id FROM players WHERE id=?').get(p.id) as { tg_id: number | null }).tg_id ?? 0);
       if (campaign && bot && tgId) {
         try { groupInviteUrl = await createGroupInvite(db, (m, body) => tgApi(bot.token, m, body), tgId); } catch { /* guruh bot huquqlari berilmaguncha oddiy Sellzen havolasi ishlayveradi */ }
+        // Taklif eslatmalari faqat guruh ichida chiqadi: guruhda bo'lmasa, sahifada qo'shilish kerakligi aytiladi
+        if (groupInviteUrl) { const gm = await groupMembership(db, (m, body) => tgApi(bot.token, m, body), tgId); inGroup = gm.member; groupUrl = gm.url; }
       }
-      return send(res, 200, { ...refStats(db, p.id), campaign, groupInviteUrl, bot: botUsername });
+      return send(res, 200, { ...refStats(db, p.id), campaign, groupInviteUrl, inGroup, groupUrl, bot: botUsername });
     }
     // Qisqa havola: sellzen.uz/ilova → «Ilovani o'rnatish» sahifasi (bot, kanal, reklama). Faqat `src` belgisi saqlanadi (qaysi joydan kelgani).
     if ((req.method === 'GET' || req.method === 'HEAD') && /^\/ilova\/?$/.test(url.pathname)) {

@@ -213,4 +213,19 @@ console.log('botFlow til: OK');
   assert.match(String(h.calls[0]!.b.text), /4 ta — 14 kun Starter/);
   assert.doesNotMatch(String(h.calls[0]!.b.text), /7 kun|10 ta — 1 oy/);
 }
+// /taklif: guruhda bo'lmagan odamga eslatmalar faqat guruh ichida chiqishi va qo'shilish tugmasi aytiladi
+{
+  const h = harness({ member: true });
+  h.d.groupInvite = async () => 'https://t.me/+personal';
+  h.d.groupMember = async () => ({ member: false, url: 'https://t.me/SellzenAi' });
+  await handleBot(msg('/taklif'), h.d);
+  assert.match(String(h.calls[0]!.b.text), /faqat guruh ichida, sizga ko‘rinadigan bo‘lib chiqadi/);
+  assert.match(JSON.stringify(h.calls[0]!.b.reply_markup), /Guruhga qo‘shilish.*https:\/\/t\.me\/SellzenAi/);
+  const h2 = harness({ member: true });
+  h2.d.groupInvite = async () => 'https://t.me/+personal';
+  h2.d.groupMember = async () => ({ member: true, url: 'https://t.me/SellzenAi' });
+  await handleBot(msg('/taklif'), h2.d);
+  assert.doesNotMatch(String(h2.calls[0]!.b.text), /faqat guruh ichida/);
+  assert.doesNotMatch(JSON.stringify(h2.calls[0]!.b.reply_markup), /Guruhga qo‘shilish/);
+}
 console.log('botFlow referral campaign: OK');

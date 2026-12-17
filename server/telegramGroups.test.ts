@@ -343,4 +343,51 @@ assert.equal(await liftLegacyMutes(db, api2, Date.now(), 0), 0, 'faqat bir marta
   assert.ok(!cj.some((x) => x.method === 'sendMessage' && (x.body.ephemeral_message_parameters as { receiver_user_id?: number })?.receiver_user_id !== 7102));
 }
 
+// --- Taklif qilgan odam guruhda yo'q (havolani botdan/saytdan olgan): eslatma saqlanadi, guruhga kirganda yoki yozganda chiqadi ---
+{
+  const dbn = createDb(':memory:');
+  ensureTelegramGroupTables(dbn);
+  updateTelegramGroup(dbn, { chatRef: '@SellzenAi', channelRef: '@Sellzen_AI', enabled: true, requireSubscription: false, rewardEnabled: true, holdDays: 1, tiers: [{ members: 25, days: 30 }] });
+  const cn: { method: string; body: Record<string, unknown> }[] = [];
+  const outside = new Set([6001]);
+  const apiN = async (method: string, body: Record<string, unknown>) => {
+    cn.push({ method, body });
+    const to = (body.ephemeral_message_parameters as { receiver_user_id?: number } | undefined)?.receiver_user_id;
+    if (method === 'sendMessage' && to && outside.has(to)) throw new Error('Telegram sendMessage: Bad Request: USER_NOT_PARTICIPANT');
+    if (method === 'getChatMember') { if (outside.has(Number(body.user_id))) throw new Error('Bad Request: USER_NOT_PARTICIPANT'); return { status: 'member' }; }
+    return { status: 'member', message_id: 1 };
+  };
+  const chatn = { id: -1001234567898, username: 'SellzenAi', type: 'supergroup' };
+  const link = 'https://t.me/+outsider';
+  dbn.prepare('INSERT INTO telegram_group_invite_links(chat_ref,inviter_tg_id,invite_link,created_at) VALUES(?,?,?,?)').run('@sellzenai', 6001, link, Date.now());
+  const joinVia = (user: number, first: string) => handleTelegramGroupUpdate(dbn, apiN, { chat_member: { chat: chatn, from: { id: user, is_bot: false }, invite_link: { invite_link: link }, old_chat_member: { status: 'left' }, new_chat_member: { status: 'member', user: { id: user, is_bot: false, first_name: first } } } }, 'Sellzenbot');
+  await joinVia(6101, 'Ali');
+  await joinVia(6102, 'Vali');
+  const held = dbn.prepare('SELECT text FROM telegram_group_pending_notes WHERE tg_id=6001 ORDER BY id').all() as { text: string }[];
+  assert.equal(held.length, 2, 'yetmagan eslatmalar yo‘qolmaydi');
+  assert.match(held[0]!.text, /Ali guruhga qo‘shildi/);
+  assert.ok(!cn.some((x) => x.method === 'sendMessage' && x.body.chat_id === 6001), 'bot shaxsiyga yozmaydi');
+  // U guruhga o'zi kirganda — saqlangan eslatmalar bitta xabarda, faqat unga ko'rinadi
+  outside.delete(6001); cn.length = 0;
+  await handleTelegramGroupUpdate(dbn, apiN, { chat_member: { chat: chatn, from: { id: 6001, is_bot: false }, old_chat_member: { status: 'left' }, new_chat_member: { status: 'member', user: { id: 6001, is_bot: false, first_name: 'Host' } } } }, 'Sellzenbot');
+  const out = cn.filter((x) => x.method === 'sendMessage' && (x.body.ephemeral_message_parameters as { receiver_user_id?: number })?.receiver_user_id === 6001 && /Siz guruhda bo‘lmaganingizda/.test(String(x.body.text)));
+  assert.equal(out.length, 1);
+  assert.match(String(out[0]!.body.text), /Ali guruhga qo‘shildi[\s\S]*Vali guruhga qo‘shildi/);
+  assert.equal(out[0]!.body.chat_id, chatn.id);
+  assert.equal((dbn.prepare('SELECT COUNT(*) AS n FROM telegram_group_pending_notes').get() as { n: number }).n, 0, 'chiqqandan keyin o‘chadi');
+  // Mukofot eslatmasi ham (har soatlik tekshiruv) guruhda bo'lmasa saqlanadi va u guruhda yozganda chiqadi
+  outside.add(6002);
+  dbn.prepare('INSERT INTO telegram_group_invite_links(chat_ref,inviter_tg_id,invite_link,created_at) VALUES(?,?,?,?)').run('@sellzenai', 6002, 'https://t.me/+o2', Date.now());
+  const t0 = Date.now() - 26 * 3_600_000;
+  dbn.prepare(`INSERT INTO telegram_group_members(chat_ref,user_tg_id,joined_at,inviter_tg_id,invite_link,has_username,user_name) VALUES('@sellzenai',6201,?,6002,'https://t.me/+o2',1,'Sami')`).run(t0);
+  await reconcileTelegramGroupRewards(dbn, apiN);
+  assert.ok(dbn.prepare('SELECT 1 FROM telegram_group_members WHERE user_tg_id=6201 AND qualified_at IS NOT NULL').get(), 'do‘st sanaldi');
+  assert.match((dbn.prepare('SELECT text FROM telegram_group_pending_notes WHERE tg_id=6002').get() as { text: string }).text, /1 ta do‘st sanaldi/);
+  outside.delete(6002); cn.length = 0;
+  await handleTelegramGroupUpdate(dbn, apiN, { message: { message_id: 9, chat: chatn, from: { id: 6002, is_bot: false, first_name: 'H2' }, text: 'salom' } }, 'Sellzenbot');
+  assert.ok(cn.some((x) => x.method === 'sendMessage' && (x.body.ephemeral_message_parameters as { receiver_user_id?: number })?.receiver_user_id === 6002 && /1 ta do‘st sanaldi/.test(String(x.body.text))));
+  // Guruhda bor odamga yetgan eslatma saqlanmaydi
+  assert.equal((dbn.prepare('SELECT COUNT(*) AS n FROM telegram_group_pending_notes').get() as { n: number }).n, 0);
+}
+
 console.log('telegramGroups.test: OK');

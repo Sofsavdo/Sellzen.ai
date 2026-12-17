@@ -10,6 +10,9 @@ interface Ref {
   code: string; invited: number; activated: number; xpEach: number; qualified?: number; bot: string | null;
   campaign?: { qualified: number; holdDays: number; tiers: { members: number; days: number; voiceMin?: number; discountPct?: number }[]; chatRef: string; channelRef: string } | null;
   groupInviteUrl?: string | null;
+  /** Taklif eslatmalari faqat guruh ichida chiqadi: false bo'lsa — o'zi ham guruhga qo'shilishi kerak. */
+  inGroup?: boolean | null;
+  groupUrl?: string | null;
 }
 
 /** collapsible — profil boshida yig'iladigan ko'rinish (egasi, 2026-12-15: «qidirib topishlari qiyin»). */
@@ -42,6 +45,12 @@ export function InviteCard({ collapsible = false }: { collapsible?: boolean } = 
             : r.bot
               ? <a className="btn sm" href={`https://t.me/${r.bot}?start=taklif`} target="_blank" rel="noreferrer"><Send size={14} /> {L('Guruh havolasini botdan olish')}</a>
               : null}
+          {r.groupInviteUrl && r.inGroup === false && (
+            <p className="muted" style={{ margin: '8px 0 0' }}>
+              {L('Do‘stingiz qo‘shilgani haqidagi xabar faqat guruh ichida, sizga ko‘rinadigan bo‘lib chiqadi. Uni ko‘rish uchun o‘zingiz ham guruhga qo‘shiling.')}
+              {r.groupUrl && <>{' '}<a href={r.groupUrl} target="_blank" rel="noreferrer">{L('Guruhga qo‘shilish')}</a></>}
+            </p>
+          )}
         </div>
       )}
       <div className="invite-link"><code>{link.replace(/^https?:\/\//, '')}</code><button className="icon-btn sm" aria-label={L('Nusxalash')} onClick={() => { void navigator.clipboard?.writeText(link).then(() => setMsg(L('Havola nusxalandi'))); }}><Copy size={16} /></button></div>
