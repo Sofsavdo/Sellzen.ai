@@ -192,10 +192,58 @@ async function isChannelMember(api: (method: string, body: Record<string, unknow
 }
 
 function aliveStatus(m: any): boolean { return statusIsMember(m); }
-/** Faqat bitta a'zoga ko'rinadigan xabar (Bot API 10.3+). Yetib bormasa false qaytaradi. */
-async function ephemeral(api: (method: string, body: Record<string, unknown>) => Promise<any>, chatId: number | string, userId: number, text: string, keyboard?: unknown): Promise<boolean> {
-  try { await api('sendMessage', { chat_id: chatId, text, ephemeral_message_parameters: { receiver_user_id: userId }, ...(keyboard ? { reply_markup: keyboard } : {}) }); return true; }
-  catch (e) { console.warn('[telegram-group] private-in-group message failed:', (e as Error).message); return false; }
+/** Faqat bitta a'zoga ko'rinadigan xabar (Bot API 10.3+). Natija: yetdi, oluvchi guruhda emas, boshqa xato. */
+async function ephemeralResult(api: (method: string, body: Record<string, unknown>) => Promise<any>, chatId: number | string, userId: number, text: string, keyboard?: unknown, role = 'member'): Promise<'ok' | 'not_member' | 'error'> {
+  try { await api('sendMessage', { chat_id: chatId, text, ephemeral_message_parameters: { receiver_user_id: userId }, ...(keyboard ? { reply_markup: keyboard } : {}) }); return 'ok'; }
+  catch (e) {
+    const msg = (e as Error).message;
+    const notMember = /USER_NOT_PARTICIPANT|RECEIVER_ID_INVALID|user not found|not a member/i.test(msg);
+    console.warn('[telegram-group] private-in-group message failed (%s%s):', role, notMember ? ', not in group' : '', msg);
+    return notMember ? 'not_member' : 'error';
+  }
+}
+async function ephemeral(api: (method: string, body: Record<string, unknown>) => Promise<any>, chatId: number | string, userId: number, text: string, keyboard?: unknown, role?: string): Promise<boolean> {
+  return (await ephemeralResult(api, chatId, userId, text, keyboard, role)) === 'ok';
+}
+
+/** Yetkazilmagan eslatma necha kun saqlanadi va bir odamga nechtasi to'planadi. */
+export const PENDING_NOTE_DAYS = 14;
+const PENDING_NOTE_MAX = 5;
+function ensurePendingTable(db: DatabaseSync): void {
+  db.exec(`CREATE TABLE IF NOT EXISTS telegram_group_pending_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, chat_ref TEXT NOT NULL, tg_id INTEGER NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS tg_pending_notes_user ON telegram_group_pending_notes(chat_ref, tg_id)`);
+}
+/**
+ * Taklif qilgan odamga guruh ichidagi eslatma. U guruhda bo'lmasa (masalan havolani botdan yoki saytdan olgan),
+ * Telegram xabarni yetkazmaydi — shuning uchun eslatma saqlanadi va u guruhga kirganda, yozganda yoki tugma bosganda chiqadi.
+ * Bot shaxsiyga yozmaydi (egasining qoidasi, 2026-12-16).
+ */
+async function noteInviter(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>, chatRef: string, chatId: number | string, tgId: number, text: string, now = Date.now()): Promise<'ok' | 'held'> {
+  const r = await ephemeralResult(api, chatId, tgId, text, undefined, 'inviter');
+  if (r === 'ok') return 'ok';
+  ensurePendingTable(db);
+  db.prepare('INSERT INTO telegram_group_pending_notes(chat_ref,tg_id,text,created_at) VALUES(?,?,?,?)').run(chatRef, tgId, text, now);
+  db.prepare(`DELETE FROM telegram_group_pending_notes WHERE chat_ref=? AND tg_id=? AND id NOT IN (
+    SELECT id FROM telegram_group_pending_notes WHERE chat_ref=? AND tg_id=? ORDER BY id DESC LIMIT ?)`).run(chatRef, tgId, chatRef, tgId, PENDING_NOTE_MAX);
+  console.log('[telegram-group] inviter note held until they show up in the group (%s)', r === 'not_member' ? 'not in group' : 'error');
+  return 'held';
+}
+const pendingCheckedAt = new Map<string, number>();
+/** Saqlangan eslatmalarni (bo'lsa) shu odamga guruh ichida, faqat o'ziga ko'rinadigan qilib chiqaradi. */
+export async function deliverPendingNotes(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>, chatRef: string, chatId: number | string, tgId: number, now = Date.now(), force = false): Promise<number> {
+  const key = `${chatRef}:${tgId}`;
+  if (!force && now - (pendingCheckedAt.get(key) ?? 0) < 60_000) return 0;
+  pendingCheckedAt.set(key, now);
+  if (pendingCheckedAt.size > 20000) pendingCheckedAt.clear();
+  ensurePendingTable(db);
+  db.prepare('DELETE FROM telegram_group_pending_notes WHERE created_at<?').run(now - PENDING_NOTE_DAYS * DAY);
+  const rows = db.prepare('SELECT id, text FROM telegram_group_pending_notes WHERE chat_ref=? AND tg_id=? ORDER BY id').all(chatRef, tgId) as { id: number; text: string }[];
+  if (!rows.length) return 0;
+  let text = ['📬 Siz guruhda bo‘lmaganingizda:', ...rows.map((r) => r.text)].join('\n\n');
+  if (text.length > 3900) text = `${text.slice(0, 3899)}…`;
+  if ((await ephemeralResult(api, chatId, tgId, text, undefined, 'held notes')) !== 'ok') return 0;
+  db.prepare(`DELETE FROM telegram_group_pending_notes WHERE id IN (${rows.map(() => '?').join(',')})`).run(...rows.map((r) => r.id));
+  return rows.length;
 }
 
 const escHtml = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -392,6 +440,7 @@ async function answerQuiz(db: DatabaseSync, api: (method: string, body: Record<s
 export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>, update: any, botUsername?: string | null): Promise<boolean> {
   void sweepTempMessages(db, api).catch(() => undefined);
   markSeen(db, update);
+  await deliverPendingForActor(db, api, update).catch(() => undefined);
   if (update?.callback_query?.data === QUIZ_NEXT) {
     const q = update.callback_query, cfg = configForChat(db, q.message?.chat);
     const text = cfg && q.message?.chat?.id ? await startQuizFromGroup(db, api, cfg, Number(q.message.chat.id), Number(q.from.id)) : 'Guruh aniqlanmadi.';
@@ -477,8 +526,10 @@ export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: 
             .run(cfg.chatRef, userId, now, inviterTgId === userId ? null : inviterTgId, invite || null, userName, user?.username ? 1 : 0);
           // Taklif qilganga darhol, guruh ichida faqat o'ziga ko'rinadigan eslatma (bot shaxsiyga yozmaydi)
           if (cfg.rewardEnabled && inviterTgId && inviterTgId !== userId) {
-            await ephemeral(api, memberUpdate.chat.id, inviterTgId, joinNoteText(db, cfg, inviterTgId, userName || 'Do‘stingiz', known));
+            await noteInviter(db, api, cfg.chatRef, memberUpdate.chat.id, inviterTgId, joinNoteText(db, cfg, inviterTgId, userName || 'Do‘stingiz', known), now);
           }
+          // Kirgan odamning o'zi ham kimnidir avval taklif qilgan bo'lishi mumkin: saqlangan eslatmalari endi chiqadi
+          await deliverPendingNotes(db, api, cfg.chatRef, memberUpdate.chat.id, userId, now, true);
           // Kirganda yozishdan cheklamaymiz: obunasiz yozsa — xabari o'chadi va eslatma chiqadi. Bu yerda faqat shaxsiy xabar
           // (yetib bormasa guruhga hech narsa yozilmaydi — har bir kirishda guruh to'lib ketmasin).
           if (cfg.requireSubscription) {
@@ -641,6 +692,14 @@ async function isGroupAdmin(api: (method: string, body: Record<string, unknown>)
   return hit.ids.has(userId);
 }
 
+/** Bu odam Sellzen guruhida bormi (taklif eslatmalari faqat guruh ichida chiqadi). Aniqlab bo'lmasa — null. */
+export async function groupMembership(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>, tgId: number): Promise<{ member: boolean | null; url: string | null }> {
+  const group = db.prepare('SELECT chat_ref FROM telegram_groups WHERE enabled=1 ORDER BY chat_ref LIMIT 1').get() as { chat_ref: string } | undefined;
+  if (!group) return { member: null, url: null };
+  const url = group.chat_ref.startsWith('@') ? `https://t.me/${group.chat_ref.slice(1)}` : null;
+  try { return { member: statusIsMember(await api('getChatMember', { chat_id: group.chat_ref, user_id: tgId })), url }; }
+  catch (e) { return { member: /USER_NOT_PARTICIPANT|user not found|PARTICIPANT_ID_INVALID/i.test((e as Error).message) ? false : null, url }; }
+}
 export async function createGroupInvite(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>, tgId: number): Promise<string> {
   const group = db.prepare('SELECT * FROM telegram_groups WHERE enabled=1 ORDER BY chat_ref LIMIT 1').get() as any;
   if (!group) throw new Error('Sellzen guruhi sozlanmagan');
@@ -675,6 +734,14 @@ export function joinNoteText(db: DatabaseSync, cfg: TelegramGroupConfig, inviter
   if (next) lines.push(`Yana ${next.members - counted} ta do‘st qo‘shsangiz — ${tierRewardText(next)}.`);
   lines.push(`Har ${BONUS_EVERY} ta do‘st uchun yana +${BONUS_VOICE_MIN} daqiqa AI ustoz.`);
   return lines.join('\n');
+}
+/** Guruhda yozgan yoki tugma bosgan odamga saqlangan taklif eslatmalari bo'lsa — chiqaramiz. */
+async function deliverPendingForActor(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>, update: any): Promise<void> {
+  const m = update?.message, q = update?.callback_query;
+  const chat = m?.chat ?? q?.message?.chat, from = m?.from ?? q?.from;
+  if (!chat || chat.type === 'private' || chat.type === 'channel' || !from?.id || from.is_bot) return;
+  const cfg = configForChat(db, chat); if (!cfg || !cfg.enabled) return;
+  await deliverPendingNotes(db, api, cfg.chatRef, chat.id, Number(from.id));
 }
 const seenAt = new Map<string, number>();
 /** Guruhda yozgan yoki tugma bosgan odamni eslab qolamiz: «tirik» a'zo belgisi va haftalik e'londagi ism uchun. */
@@ -802,7 +869,7 @@ export async function reconcileTelegramGroupRewards(db: DatabaseSync, api: (meth
     }
     // Eslatma faqat guruh ichida, faqat o'ziga ko'rinadi. Shaxsiy xabar (bot orqali) yuborilmaydi.
     const chatId = groupChatId(db, cfg.chatRef);
-    for (const [tgId, lines] of notes) await ephemeral(api, /^-?\d+$/.test(chatId) ? Number(chatId) : chatId, tgId, lines.join('\n'));
+    for (const [tgId, lines] of notes) await noteInviter(db, api, cfg.chatRef, /^-?\d+$/.test(chatId) ? Number(chatId) : chatId, tgId, lines.join('\n'), now);
   }
   return issued;
 }
