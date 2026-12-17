@@ -243,6 +243,7 @@ export async function deliverPendingNotes(db: DatabaseSync, api: (method: string
   if (text.length > 3900) text = `${text.slice(0, 3899)}…`;
   if ((await ephemeralResult(api, chatId, tgId, text, undefined, 'held notes')) !== 'ok') return 0;
   db.prepare(`DELETE FROM telegram_group_pending_notes WHERE id IN (${rows.map(() => '?').join(',')})`).run(...rows.map((r) => r.id));
+  console.log('[telegram-group] held inviter notes delivered in group (%d)', rows.length);
   return rows.length;
 }
 
@@ -272,7 +273,7 @@ async function notifyMember(db: DatabaseSync, api: (method: string, body: Record
   if (now - (lastPrompt.get(key) ?? 0) < PROMPT_GAP_MS) return 'skipped';
   lastPrompt.set(key, now);
   if (lastPrompt.size > 5000) for (const [k, at] of lastPrompt) if (now - at > PROMPT_GAP_MS) lastPrompt.delete(k);
-  if (await ephemeral(api, Number(chatId), user.id, text, keyboard)) return 'ephemeral';
+  if (await ephemeral(api, Number(chatId), user.id, text, keyboard, `notice:${opts.kind ?? 'prompt'}`)) return 'ephemeral';
   // Shaxsiy ma'lumot (natija, havola) guruhga chiqmasin: zaxira matn berilgan bo'lsa, guruhda o'sha yoziladi
   if (opts.fallbackText !== undefined) { text = opts.fallbackText; keyboard = opts.fallbackKeyboard; }
   const name = escHtml(String(user.first_name || (user.username ? `@${user.username}` : 'Do‘stim')).slice(0, 40));
@@ -525,19 +526,23 @@ export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: 
             user_name=excluded.user_name,has_username=excluded.has_username`)
             .run(cfg.chatRef, userId, now, inviterTgId === userId ? null : inviterTgId, invite || null, userName, user?.username ? 1 : 0);
           // Taklif qilganga darhol, guruh ichida faqat o'ziga ko'rinadigan eslatma (bot shaxsiyga yozmaydi)
+          let note = 'none';
           if (cfg.rewardEnabled && inviterTgId && inviterTgId !== userId) {
-            await noteInviter(db, api, cfg.chatRef, memberUpdate.chat.id, inviterTgId, joinNoteText(db, cfg, inviterTgId, userName || 'Do‘stingiz', known), now);
+            note = await noteInviter(db, api, cfg.chatRef, memberUpdate.chat.id, inviterTgId, joinNoteText(db, cfg, inviterTgId, userName || 'Do‘stingiz', known), now);
           }
+          // Taklif qilgan qanday aniqlandi va eslatma nima bo'ldi (ID'larsiz): sinovda qayerda uzilganini ko'rish uchun
+          const via = owner ? 'personal-link' : adder ? 'added-by' : siteReferrer ? 'site-referrer' : invite ? 'other-link' : 'none';
+          console.log('[telegram-group] join: inviter via=%s rejoin=%s reward=%s inviter-note=%s', via, known ? 'yes' : 'no', cfg.rewardEnabled ? 'on' : 'off', note);
           // Kirgan odamning o'zi ham kimnidir avval taklif qilgan bo'lishi mumkin: saqlangan eslatmalari endi chiqadi
           await deliverPendingNotes(db, api, cfg.chatRef, memberUpdate.chat.id, userId, now, true);
           // Kirganda yozishdan cheklamaymiz: obunasiz yozsa — xabari o'chadi va eslatma chiqadi. Bu yerda faqat shaxsiy xabar
           // (yetib bormasa guruhga hech narsa yozilmaydi — har bir kirishda guruh to'lib ketmasin).
           if (cfg.requireSubscription) {
             const joined = await isChannelMember(api, cfg.channelRef, userId, now);
-            if (!joined) await ephemeral(api, memberUpdate.chat.id, userId, `Xush kelibsiz! Guruhda yozish uchun ${cfg.channelRef} kanaliga obuna bo‘ling, keyin «Tekshirish» tugmasini bosing.`, subscribeKeyboard(cfg, memberUpdate.chat.id));
-            else await ephemeral(api, memberUpdate.chat.id, userId, welcomeText(cfg), welcomeKeyboard(cfg, botUsername));
+            if (!joined) await ephemeral(api, memberUpdate.chat.id, userId, `Xush kelibsiz! Guruhda yozish uchun ${cfg.channelRef} kanaliga obuna bo‘ling, keyin «Tekshirish» tugmasini bosing.`, subscribeKeyboard(cfg, memberUpdate.chat.id), 'welcome');
+            else await ephemeral(api, memberUpdate.chat.id, userId, welcomeText(cfg), welcomeKeyboard(cfg, botUsername), 'welcome');
           } else {
-            await ephemeral(api, memberUpdate.chat.id, userId, welcomeText(cfg), welcomeKeyboard(cfg, botUsername));
+            await ephemeral(api, memberUpdate.chat.id, userId, welcomeText(cfg), welcomeKeyboard(cfg, botUsername), 'welcome');
           }
         } else if (was && !active) {
           db.prepare('UPDATE telegram_group_members SET left_at=? WHERE chat_ref=? AND user_tg_id=?').run(now, cfg.chatRef, userId);
