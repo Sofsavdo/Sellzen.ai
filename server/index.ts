@@ -66,7 +66,7 @@ import { leagueView } from './league';
 import { iqChallengeInfo, iqRating, startIq, submitIq } from './iqGame';
 import { createGameDuel, getGameDuel, roundChallengeInfo, roundRating, setPlayName, startRound, submitRound } from './gameRounds';
 import { assessmentUsage, hasLangAccess, refundAssessment, requirePaidAi, useAssessment } from './entitle';
-import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, syncTelegramGroupCommands, tgApi, tgUpload, verifyInitData, verifyWidget, webhookSecret } from './telegram';
+import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, syncTelegramGroupCommands, tgApi, tgUpload, verifyInitData, verifyWidget, webhookSecret, describeDeniedUpdate } from './telegram';
 import { checkMember, CHANNEL, handleBot, type BotDeps } from './botFlow';
 import { closeDuePolls, closePoll, createPoll, deletePoll, duplicatePoll, ensureTelegramPollTables, handlePollUpdate, listPolls, pollVoters, postPoll, updatePoll } from './telegramPolls';
 import { raceTick } from './groupRace';
@@ -205,6 +205,7 @@ const ADMIN_TOKEN = (process.env.ADMIN_TOKEN ?? '').trim();
 const adminTokenOk = (h: unknown): boolean => { const a = Buffer.from(String(h ?? '')), b = Buffer.from(ADMIN_TOKEN); return !!ADMIN_TOKEN && a.length === b.length && timingSafeEqual(a, b); };
 // Telegram bot (ixtiyoriy): TELEGRAM_BOT_TOKEN bo'lsa — Telegram orqali kirish, webhook va Mini App tugmasi yoqiladi
 let lastWebhookDeny = 0;
+let webhookDenied = 0; // oxirgi log yozilgandan beri rad etilgan so'rovlar soni
 const bot = botFromEnv();
 const shareCards = new ShareCardStore();
 let botUsername: string | null = bot?.username ?? null;
@@ -567,7 +568,14 @@ const httpServer = createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/telegram/webhook') {
       if (!bot?.publicUrl || String(req.headers['x-telegram-bot-api-secret-token'] ?? '') !== webhookSecret(bot.token)) {
         // diagnostika: 10 daqiqada bir marta, sir qiymatlarsiz (sarlavha bormi / bot sozlanganmi)
-        if (Date.now() - lastWebhookDeny > 600_000) { lastWebhookDeny = Date.now(); console.warn(`[bot] webhook denied: header=${req.headers['x-telegram-bot-api-secret-token'] ? 'wrong' : 'none'} bot=${bot?.publicUrl ? 'set' : 'none'} src=${/^(149\.154\.(1[6-9][0-9]|17[0-5])\.|91\.108\.)/.test(ip) ? 'telegram-ip' : 'other-ip'}`); }
+        // Boshqa bot (boshqa token) webhook'i shu manzilga ulangan bo'lsa, qaysi bot ekanini update ichidagi bot @username'idan bilamiz
+        webhookDenied++;
+        if (Date.now() - lastWebhookDeny > 600_000) {
+          lastWebhookDeny = Date.now();
+          const seen = webhookDenied; webhookDenied = 0;
+          const what = await readJson(req, 65_536).then(describeDeniedUpdate, () => 'type=? chat=? bots=-');
+          console.warn(`[bot] webhook denied: header=${req.headers['x-telegram-bot-api-secret-token'] ? 'wrong' : 'none'} bot=${bot?.publicUrl ? 'set' : 'none'} src=${/^(149\.154\.(1[6-9][0-9]|17[0-5])\.|91\.108\.)/.test(ip) ? 'telegram-ip' : 'other-ip'} host=${String(req.headers.host ?? '?').replace(/[^\w.:-]/g, '').slice(0, 60)} count=${seen} ${what}`);
+        }
         return send(res, 403, { error: 'Taqiqlangan' });
       }
       const upd = await readJson(req, 65_536);

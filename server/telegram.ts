@@ -78,6 +78,29 @@ export function nickFrom(u: TgUser): string {
 /** Webhook maxfiy sarlavhasi tokenning o'zidan hosil qilinadi — alohida o'zgaruvchi kerak emas. */
 export const webhookSecret = (botToken: string): string => createHmac('sha256', 'bandly-webhook').update(botToken).digest('hex').slice(0, 48);
 
+/** Rad etilgan webhook so'rovini tanish uchun qisqa tavsif (logga): update turi, chat turi va update ichidagi botlarning @username'lari.
+ *  Odamlarning ismi, id raqami va matni yozilmaydi — faqat qaysi bot ekanini topish uchun yetarli belgi. */
+export function describeDeniedUpdate(upd: unknown): string {
+  if (!upd || typeof upd !== 'object') return 'type=? chat=? bots=-';
+  const o = upd as Record<string, unknown>;
+  const type = Object.keys(o).find((k) => k !== 'update_id') ?? '?';
+  const inner = o[type] as Record<string, unknown> | undefined;
+  const chat = (inner?.chat ?? (inner?.message as Record<string, unknown> | undefined)?.chat) as { type?: unknown } | undefined;
+  const bots = new Set<string>();
+  const walk = (v: unknown, depth: number): void => {
+    if (!v || typeof v !== 'object' || depth > 6 || bots.size >= 5) return;
+    if (Array.isArray(v)) { for (const x of v) walk(x, depth + 1); return; }
+    const r = v as Record<string, unknown>;
+    if (r.is_bot === true && typeof r.username === 'string' && /^[A-Za-z0-9_]{3,40}$/.test(r.username)) bots.add('@' + r.username);
+    const cmd = typeof r.text === 'string' ? /^\/[A-Za-z0-9_]{1,32}@([A-Za-z0-9_]{3,40}bot)\b/i.exec(r.text) : null; // guruhdagi «/start@nom_bot» buyrug'i
+    if (cmd) bots.add('@' + cmd[1]);
+    for (const x of Object.values(r)) walk(x, depth + 1);
+  };
+  walk(inner, 0);
+  const chatType = typeof chat?.type === 'string' && /^[a-z_]{1,20}$/.test(chat.type) ? chat.type : '?';
+  return `type=${/^[a-z_]{1,30}$/.test(type) ? type : '?'} chat=${chatType} bots=${bots.size ? [...bots].join(',') : '-'}`;
+}
+
 export interface BotConfig { token: string; username: string | null; publicUrl: string | null }
 export function botFromEnv(env: NodeJS.ProcessEnv = process.env): BotConfig | null {
   const token = env.TELEGRAM_BOT_TOKEN?.trim();

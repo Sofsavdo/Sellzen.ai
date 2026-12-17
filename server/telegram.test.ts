@@ -70,6 +70,16 @@ assert.equal(botFromEnv({ TELEGRAM_BOT_TOKEN: 'bad' }), null);
 assert.equal(botFromEnv({ TELEGRAM_BOT_TOKEN: TOKEN, RAILWAY_PUBLIC_DOMAIN: 'x.up.railway.app' })?.publicUrl, 'https://x.up.railway.app');
 assert.equal(webhookSecret(TOKEN).length, 48);
 assert.notEqual(webhookSecret(TOKEN), webhookSecret(TOKEN + 'x'));
+// Rad etilgan webhook: faqat update turi, chat turi va botlarning @username'i (odamlarning ismi/id/matni emas)
+{
+  const { describeDeniedUpdate } = await import('./telegram');
+  assert.equal(describeDeniedUpdate({ update_id: 1, my_chat_member: { chat: { id: -100, type: 'supergroup', title: 'Sinf' }, from: { id: 5, is_bot: false, username: 'ali', first_name: 'Ali' }, new_chat_member: { user: { id: 9, is_bot: true, username: 'eski_test_bot' }, status: 'member' } } }), 'type=my_chat_member chat=supergroup bots=@eski_test_bot');
+  assert.equal(describeDeniedUpdate({ update_id: 2, message: { chat: { id: 5, type: 'private' }, from: { id: 5, is_bot: false, username: 'ali' }, text: '/start' } }), 'type=message chat=private bots=-');
+  assert.equal(describeDeniedUpdate({ update_id: 3, callback_query: { from: { id: 5, is_bot: false }, message: { chat: { type: 'group' }, from: { id: 9, is_bot: true, username: 'demo_bot' } } } }), 'type=callback_query chat=group bots=@demo_bot');
+  assert.equal(describeDeniedUpdate({ update_id: 5, message: { chat: { type: 'supergroup' }, from: { is_bot: false, username: 'ali' }, text: '/start@Yangi_Bot salom' } }), 'type=message chat=supergroup bots=@Yangi_Bot');
+  assert.equal(describeDeniedUpdate(null), 'type=? chat=? bots=-');
+  assert.ok(!describeDeniedUpdate({ update_id: 4, message: { chat: { type: 'private' }, from: { is_bot: true, username: 'bad name<script>' } } }).includes('<'));
+}
 // Bot profili (rebrend): ko'rinadigan nom/tavsif faqat farq qilsa yoziladi; xato sayt ishga tushishini to'xtatmaydi
 {
   const { syncBotProfile, BOT_PROFILE, setupBot } = await import('./telegram');
