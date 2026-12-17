@@ -71,6 +71,7 @@ import { checkMember, CHANNEL, handleBot, type BotDeps } from './botFlow';
 import { closeDuePolls, closePoll, createPoll, deletePoll, duplicatePoll, ensureTelegramPollTables, handlePollUpdate, listPolls, pollVoters, postPoll, updatePoll } from './telegramPolls';
 import { raceTick } from './groupRace';
 import { dailyPreview, dailySettings, dailyStats, dailyTick, ensureDailyTables, handleDailyCallback, recordDailyClick, updateDailySettings } from './dailyPost';
+import { ensureInstagramTables, igAdminView, igConfigFromEnv, igPostNow, igTick, syncInsights, updateIgSettings } from './instagram';
 import { tierRewardText, activeInviterStats, activeTelegramReferralTerms, announceWinnersTick, buildWinnersPost, publishWinners, postGroupMenu, startGroupQuiz, startGroupRace, createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, groupMembership, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
 import { packLeft, publicPacks, takePack } from './packs';
 import { ensureTasteTable, tasteView, tasteVoiceLeft } from './taste';
@@ -156,6 +157,7 @@ function botLangOf(tgId: number): string | undefined {
 ensureSettings(db); // admin paneldagi limitlar va narxlar (Railway qiymatidan ustun)
 ensureTelegramGroupTables(db); // Sellzen Telegram guruh moderatsiyasi va taklif kampaniyasi
 ensureDailyTables(db); // kanal va guruhga kunlik chorlov xabari (soat 20:00)
+ensureInstagramTables(db); // Instagram: kunlik post (admin yoqsa) va profil tahlili
 ensureTelegramPollTables(db); // guruh so'rovnomalari (admin panel)
 startAutoBackup(DB_FILE); // kunlik zaxira nusxa: <DB papkasi>/backups, 14 kun
 expireIdleSessions(db); setInterval(() => expireIdleSessions(db), 86_400_000).unref(); purgeCreatorData(db); setInterval(() => purgeCreatorData(db), 86_400_000).unref(); // creator click/barmoq izi saqlash muddati
@@ -255,6 +257,16 @@ async function dailyRights(): Promise<{ chatRef: string; channelRef: string; adm
     out.push({ chatRef: g.chatRef, channelRef: g.channelRef, admin, canPost: creator || (admin && m?.can_post_messages !== false), canDelete: creator || (admin && !!m?.can_delete_messages) });
   }
   return out;
+}
+// Instagram: har 5 daqiqada — belgilangan soatda post (admin yoqqan bo'lsa), har 6 soatda tahlil. Token Railway'da (INSTAGRAM_ACCESS_TOKEN).
+{
+  let igBusy = false;
+  setInterval(() => {
+    const cfg = igConfigFromEnv();
+    if (!cfg || igBusy) return; igBusy = true;
+    void igTick(db, { cfg }).then((r) => { if (r.posted) console.log('[instagram] posted'); })
+      .catch((e) => console.warn('[instagram]', (e as Error).message)).finally(() => { igBusy = false; });
+  }, 5 * 60_000).unref();
 }
 if (bot) {
   let groupRewardBusy = false;
@@ -697,6 +709,25 @@ const httpServer = createServer(async (req, res) => {
       }
       const rights = await dailyRights().then((r) => r.find((x) => x.chatRef === chatRef) ?? null).catch(() => null);
       return send(res, 200, { settings: dailySettings(db, chatRef), preview: dailyPreview(db, chatRef, botUsername, Date.now(), dailyDeps().rewardLine(chatRef)), stats: dailyStats(db, chatRef), rights });
+    }
+    // Instagram: GET — ulanish, navbatdagi post namunasi, tahlil; PUT — yoqish va soatlar; POST sync — hozir tekshirish; POST post — hozir bitta post
+    if (url.pathname.startsWith('/api/admin/instagram')) {
+      const me = requireRole(db, String(req.headers['x-token'] ?? ''), []);
+      const cfg = igConfigFromEnv();
+      const act = url.pathname.slice('/api/admin/instagram'.length);
+      if (act === '/sync' && req.method === 'POST') {
+        if (!cfg) throw new ApiError(400, 'INSTAGRAM_ACCESS_TOKEN sozlanmagan');
+        try { await syncInsights(db, { cfg }); } catch (e) { throw new ApiError(502, `Instagram: ${(e as Error).message.slice(0, 200)}`); }
+      } else if (act === '/post' && req.method === 'POST') {
+        if (!cfg) throw new ApiError(400, 'INSTAGRAM_ACCESS_TOKEN sozlanmagan');
+        const r = await igPostNow(db, { cfg });
+        audit(db, me.id, 'instagram.post', r.mediaId ?? null, { ok: r.posted, error: r.error ?? null });
+        if (!r.posted) throw new ApiError(502, `Instagram: ${(r.error ?? '').slice(0, 200)}`);
+      } else if (act === '' && req.method === 'PUT') {
+        const s = updateIgSettings(db, await readJson(req, 512));
+        audit(db, me.id, 'instagram.settings', null, s);
+      } else if (!(act === '' && req.method === 'GET')) throw new ApiError(404, 'Topilmadi');
+      return send(res, 200, { ...igAdminView(db, cfg), bioLink: botUsername ? `https://t.me/${botUsername}?start=src-instagram-bio` : null });
     }
     // Taklif g'oliblari: GET — ko'rib chiqish (guruhga hech narsa yozilmaydi), POST — hozir e'lon qilish
     if (url.pathname === '/api/admin/telegram-groups/winners' && (req.method === 'GET' || req.method === 'POST')) {

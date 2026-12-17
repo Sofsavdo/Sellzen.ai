@@ -1,0 +1,854 @@
+{
+ "_": "Instagram kunlik postlari: rasm (public/ig/) va matn. Rasmlar scripts/instagram/render.py bilan shu fayldan chiziladi.",
+ "hashtags": "#ingliztili #inglizcha #english #learnenglish #ielts #cefr #sellzen #uzbekistan",
+ "cta": [
+  {
+   "kind": "invite",
+   "file": "invite-1.jpg",
+   "chip": "DO‘ST BILAN O‘RGAN",
+   "headline": [
+    "Do‘stingni olib kel —",
+    "birga o‘rganamiz"
+   ],
+   "sub": "Ingliz tilini do‘st bilan o‘rganish ikki barobar qiziq. Taklif qil — sovg‘a ol.",
+   "hue": [
+    76,
+    48,
+    190
+   ],
+   "seed": 11,
+   "hook": "Do‘stingni olib kel — birga o‘rganamiz",
+   "body": "Ingliz tilini do‘st bilan o‘rganish ikki barobar qiziq. Sellzen botida shaxsiy taklif havolangizni oling: do‘stlaringiz qo‘shilgani sari sovg‘a ko‘payadi."
+  },
+  {
+   "kind": "invite",
+   "file": "invite-2.jpg",
+   "chip": "TAKLIF QIL",
+   "headline": [
+    "Yolg‘iz o‘qish",
+    "zerikarlimi?"
+   ],
+   "sub": "Bir do‘stingni chaqir — birga kuniga 10 daqiqa, natija ikki barobar.",
+   "hue": [
+    58,
+    47,
+    184
+   ],
+   "seed": 12,
+   "hook": "Yolg‘iz o‘qish zerikarlimi?",
+   "body": "Bir do‘stingizni chaqiring — birga o‘rganish osonroq va qiziqroq. Botda taklif havolangizni oling, do‘stlar qo‘shilgani sari sovg‘a ko‘payadi."
+  },
+  {
+   "kind": "mock",
+   "file": "mock-1.jpg",
+   "chip": "MOCK TEST",
+   "headline": [
+    "Ingliz tiling",
+    "qaysi darajada?"
+   ],
+   "sub": "Taxmin qilma — aniq bil. IELTS uslubidagi mock test, natija darhol.",
+   "hue": [
+    32,
+    96,
+    170
+   ],
+   "seed": 21,
+   "hook": "Ingliz tiling qaysi darajada?",
+   "body": "Taxmin qilmang — aniq biling. Sellzen’da IELTS uslubidagi mock testni topshiring, natijangiz darhol chiqadi va qaysi bo‘limni kuchaytirish kerakligini ko‘rasiz."
+  },
+  {
+   "kind": "mock",
+   "file": "mock-2.jpg",
+   "chip": "IMTIHONGA TAYYORMISAN?",
+   "headline": [
+    "Imtihondan oldin",
+    "o‘zingni sinab ko‘r"
+   ],
+   "sub": "Haqiqiy formatdagi mock test: Listening, Reading, Writing, Speaking.",
+   "hue": [
+    40,
+    70,
+    180
+   ],
+   "seed": 22,
+   "hook": "Imtihondan oldin o‘zingni sinab ko‘r",
+   "body": "Haqiqiy formatdagi mock test topshiring va zaif bo‘limingizni oldindan biling. Imtihon kuni hayron qolmaysiz."
+  },
+  {
+   "kind": "lesson",
+   "file": "lesson-1.jpg",
+   "chip": "KUNLIK DARS",
+   "headline": [
+    "Kuniga 10 daqiqa —",
+    "bir oyda katta farq"
+   ],
+   "sub": "Yangi so‘zlar, grammatika va mashq. Bugungi darsingni boshla.",
+   "hue": [
+    46,
+    120,
+    140
+   ],
+   "seed": 31,
+   "hook": "Kuniga 10 daqiqa — bir oyda katta farq",
+   "body": "Bitta qisqa dars: yangi so‘zlar, grammatika va mashq. Har kuni ozgina — eng to‘g‘ri yo‘l. Bugungi darsingiz Sellzen’da kutyapti."
+  },
+  {
+   "kind": "lesson",
+   "file": "lesson-2.jpg",
+   "chip": "ODAT",
+   "headline": [
+    "Bugun hali",
+    "dars qilmadingmi?"
+   ],
+   "sub": "Ketma-ketlikni uzma. Bitta qisqa dars — hoziroq.",
+   "hue": [
+    60,
+    60,
+    170
+   ],
+   "seed": 32,
+   "hook": "Bugun hali dars qilmadingmi?",
+   "body": "Ketma-ketlikni uzmang. Bitta qisqa dars bilan kunni yoping: yangi so‘zlar, grammatika va AI ustoz bilan mashq."
+  },
+  {
+   "kind": "game",
+   "file": "game-1.jpg",
+   "chip": "TELEGRAM GURUHIMIZDA",
+   "headline": [
+    "So‘z o‘yini:",
+    "kim tezroq topadi?"
+   ],
+   "sub": "Tez tarjima, aralash harflar, emoji topishmoq. Haftalik reyting.",
+   "hue": [
+    120,
+    50,
+    170
+   ],
+   "seed": 41,
+   "hook": "So‘z o‘yini: kim tezroq topadi?",
+   "body": "Telegram guruhimizda har kuni so‘z o‘yinlari: tez tarjima, aralash harflar, emoji topishmoq. Birinchi 3 ta to‘g‘ri javob ball oladi, hafta g‘oliblari reytingda."
+  },
+  {
+   "kind": "game",
+   "file": "game-2.jpg",
+   "chip": "HAFTALIK REYTING",
+   "headline": [
+    "Do‘stlaring bilan",
+    "bellash"
+   ],
+   "sub": "Guruhdagi tezlik o‘yinlarida ball to‘pla va birinchi bo‘l.",
+   "hue": [
+    100,
+    44,
+    160
+   ],
+   "seed": 42,
+   "hook": "Do‘stlaring bilan bellash",
+   "body": "Guruhdagi tezlik o‘yinlarida ball to‘plang: kim tezroq topsa, o‘sha yutadi. Haftalik reytingda o‘z ismingizni ko‘ring."
+  },
+  {
+   "kind": "iq",
+   "file": "iq-1.jpg",
+   "chip": "IQ TEST",
+   "headline": [
+    "IQ darajang",
+    "qancha?"
+   ],
+   "sub": "25 ta savol, 5 xil mantiq. Bepul, ro‘yxatdan o‘tmasdan.",
+   "hue": [
+    90,
+    40,
+    180
+   ],
+   "seed": 51,
+   "hook": "IQ darajang qancha?",
+   "body": "25 ta savol, 5 xil mantiq. Bepul va ro‘yxatdan o‘tmasdan. Natijangizni do‘stlaringiz bilan solishtiring."
+  },
+  {
+   "kind": "iq",
+   "file": "iq-2.jpg",
+   "chip": "MIYANGNI CHARXLA",
+   "headline": [
+    "Mendan o‘ta",
+    "olasanmi?"
+   ],
+   "sub": "IQ testni topshir, natijangni ulash va do‘stlaringni chaqir.",
+   "hue": [
+    70,
+    50,
+    190
+   ],
+   "seed": 52,
+   "hook": "Mendan o‘ta olasanmi?",
+   "body": "IQ testni topshiring, natijangizni ulashing va do‘stlaringizni «mendan o‘ta olasanmi?» deb chaqiring."
+  },
+  {
+   "kind": "blitz",
+   "file": "blitz-1.jpg",
+   "chip": "BLITS",
+   "headline": [
+    "60 soniyada",
+    "nechta so‘z?"
+   ],
+   "sub": "Tez tarjima, ball va reyting. Rekordingni yangila.",
+   "hue": [
+    170,
+    60,
+    90
+   ],
+   "seed": 61,
+   "hook": "60 soniyada nechta so‘z?",
+   "body": "Blits o‘yini: bir daqiqa, tez tarjima, ball va reyting. Bepul. Rekordingizni yangilay olasizmi?"
+  },
+  {
+   "kind": "blitz",
+   "file": "blitz-2.jpg",
+   "chip": "BUGUNGI REKORD",
+   "headline": [
+    "Bugungi rekordni",
+    "kim yangilaydi?"
+   ],
+   "sub": "Bir daqiqalik so‘z o‘yini, bepul. Sinab ko‘r.",
+   "hue": [
+    150,
+    50,
+    120
+   ],
+   "seed": 62,
+   "hook": "Bugungi rekordni kim yangilaydi?",
+   "body": "Bir daqiqalik so‘z o‘yini, bepul. Sinab ko‘ring va natijangizni izohda yozing."
+  }
+ ],
+ "questions": [
+  {
+   "id": "b1ddd4d90",
+   "kind": "q_blank",
+   "prompt": "This bag is ___ heavy for me.",
+   "ask": "Bo‘sh joyga qaysi so‘z mos keladi?",
+   "options": [
+    "very much",
+    "too",
+    "so much",
+    "enough"
+   ],
+   "correct": 1,
+   "reveal": "This bag is too heavy for me. (Bu sumka men uchun juda og‘ir.)",
+   "key": "This bag is ___ heavy for me."
+  },
+  {
+   "id": "be110e935",
+   "kind": "q_blank",
+   "prompt": "___ is your favourite colour?",
+   "ask": "Bo‘sh joyga qaysi so‘z mos keladi?",
+   "options": [
+    "What",
+    "Who",
+    "When",
+    "Where"
+   ],
+   "correct": 0,
+   "reveal": "What is your favourite colour? (Sevimli rangingiz qaysi?)",
+   "key": "___ is your favourite colour?"
+  },
+  {
+   "id": "b0dfc0758",
+   "kind": "q_blank",
+   "prompt": "How ___ brothers do you have?",
+   "ask": "Bo‘sh joyga qaysi so‘z mos keladi?",
+   "options": [
+    "lot",
+    "more",
+    "much",
+    "many"
+   ],
+   "correct": 3,
+   "reveal": "How many brothers do you have? (Nechta akangiz yoki ukangiz bor?)",
+   "key": "How ___ brothers do you have?"
+  },
+  {
+   "id": "b473d2e6c",
+   "kind": "q_blank",
+   "prompt": "___ is that man? — He’s my teacher.",
+   "ask": "Bo‘sh joyga qaysi so‘z mos keladi?",
+   "options": [
+    "How",
+    "When",
+    "Where",
+    "Who"
+   ],
+   "correct": 3,
+   "reveal": "Who is that man? — He’s my teacher. (Anavi odam kim? — U mening o‘qituvchim.)",
+   "key": "___ is that man? — He’s my teacher."
+  },
+  {
+   "id": "b00ddf4fc",
+   "kind": "q_blank",
+   "prompt": "I saw him two days ___.",
+   "ask": "Bo‘sh joyga qaysi so‘z mos keladi?",
+   "options": [
+    "last",
+    "for",
+    "since",
+    "ago"
+   ],
+   "correct": 3,
+   "reveal": "I saw him two days ago. (Uni ikki kun oldin ko‘rdim.)",
+   "key": "I saw him two days ___."
+  },
+  {
+   "id": "b81f267f5",
+   "kind": "q_blank",
+   "prompt": "I’m looking ___ my keys.",
+   "ask": "Bo‘sh joyga qaysi so‘z mos keladi?",
+   "options": [
+    "of",
+    "for",
+    "on",
+    "to"
+   ],
+   "correct": 1,
+   "reveal": "I’m looking for my keys. (Kalitlarimni qidiryapman.)",
+   "key": "I’m looking ___ my keys."
+  },
+  {
+   "id": "b6f4496f8",
+   "kind": "q_blank",
+   "prompt": "Everest is the ___ mountain in the world.",
+   "ask": "Bo‘sh joyga qaysi so‘z mos keladi?",
+   "options": [
+    "high",
+    "more high",
+    "higher",
+    "highest"
+   ],
+   "correct": 3,
+   "reveal": "Everest is the highest mountain in the world. (Everest dunyodagi eng baland tog‘.)",
+   "key": "Everest is the ___ mountain in the world."
+  },
+  {
+   "id": "bb0b962d0",
+   "kind": "q_blank",
+   "prompt": "We ___ watching TV now.",
+   "ask": "Bo‘sh joyga qaysi so‘z mos keladi?",
+   "options": [
+    "are",
+    "is",
+    "am",
+    "be"
+   ],
+   "correct": 0,
+   "reveal": "We are watching TV now. (Biz hozir televizor ko‘ryapmiz.)",
+   "key": "We ___ watching TV now."
+  },
+  {
+   "id": "bd3453bba",
+   "kind": "q_blank",
+   "prompt": "I’m hungry. Let’s ___ something.",
+   "ask": "Bo‘sh joyga qaysi so‘z mos keladi?",
+   "options": [
+    "ate",
+    "eating",
+    "eat",
+    "eats"
+   ],
+   "correct": 2,
+   "reveal": "I’m hungry. Let’s eat something. (Qornim och. Biror narsa yeylik.)",
+   "key": "I’m hungry. Let’s ___ something."
+  },
+  {
+   "id": "b7d33c5b1",
+   "kind": "q_blank",
+   "prompt": "I ___ a shower when the phone rang.",
+   "ask": "Bo‘sh joyga qaysi so‘z mos keladi?",
+   "options": [
+    "has",
+    "was having",
+    "am having",
+    "have"
+   ],
+   "correct": 1,
+   "reveal": "I was having a shower when the phone rang. (Telefon jiringlaganda dush qabul qilayotgan edim.)",
+   "key": "I ___ a shower when the phone rang."
+  },
+  {
+   "id": "be3265440",
+   "kind": "q_blank",
+   "prompt": "I am interested ___ music.",
+   "ask": "Bo‘sh joyga qaysi so‘z mos keladi?",
+   "options": [
+    "in",
+    "at",
+    "of",
+    "on"
+   ],
+   "correct": 0,
+   "reveal": "I am interested in music. (Men musiqaga qiziqaman.)",
+   "key": "I am interested ___ music."
+  },
+  {
+   "id": "b18fd79e2",
+   "kind": "q_blank",
+   "prompt": "She ___ a photo of the sunset.",
+   "ask": "Bo‘sh joyga qaysi so‘z mos keladi?",
+   "options": [
+    "put",
+    "made",
+    "took",
+    "did"
+   ],
+   "correct": 2,
+   "reveal": "She took a photo of the sunset. (U quyosh botishini suratga oldi.)",
+   "key": "She ___ a photo of the sunset."
+  },
+  {
+   "id": "b92a308be",
+   "kind": "q_blank",
+   "prompt": "This is ___ book.",
+   "ask": "Bo‘sh joyga qaysi so‘z mos keladi?",
+   "options": [
+    "me",
+    "I",
+    "my",
+    "mine"
+   ],
+   "correct": 2,
+   "reveal": "This is my book. (Bu mening kitobim.)",
+   "key": "This is ___ book."
+  },
+  {
+   "id": "b91cbe822",
+   "kind": "q_blank",
+   "prompt": "My sister is ___ than me.",
+   "ask": "Bo‘sh joyga qaysi so‘z mos keladi?",
+   "options": [
+    "tall",
+    "taller",
+    "more tall",
+    "tallest"
+   ],
+   "correct": 1,
+   "reveal": "My sister is taller than me. (Opam mendan balandroq.)",
+   "key": "My sister is ___ than me."
+  },
+  {
+   "id": "b2271ab5c",
+   "kind": "q_blank",
+   "prompt": "She is ___ honest person.",
+   "ask": "Bo‘sh joyga qaysi so‘z mos keladi?",
+   "options": [
+    "the a",
+    "a",
+    "an",
+    "two"
+   ],
+   "correct": 2,
+   "reveal": "She is an honest person. (U halol inson.)",
+   "key": "She is ___ honest person."
+  },
+  {
+   "id": "bce968a2f",
+   "kind": "q_blank",
+   "prompt": "I like tea, ___ I don’t like coffee.",
+   "ask": "Bo‘sh joyga qaysi so‘z mos keladi?",
+   "options": [
+    "so",
+    "because",
+    "or",
+    "but"
+   ],
+   "correct": 3,
+   "reveal": "I like tea, but I don’t like coffee. (Choyni yoqtiraman, lekin qahvani yoqtirmayman.)",
+   "key": "I like tea, ___ I don’t like coffee."
+  },
+  {
+   "id": "b900b8a12",
+   "kind": "q_blank",
+   "prompt": "I ___ to school every day.",
+   "ask": "Bo‘sh joyga qaysi so‘z mos keladi?",
+   "options": [
+    "went",
+    "going",
+    "goes",
+    "go"
+   ],
+   "correct": 3,
+   "reveal": "I go to school every day. (Men har kuni maktabga boraman.)",
+   "key": "I ___ to school every day."
+  },
+  {
+   "id": "b5c04c797",
+   "kind": "q_blank",
+   "prompt": "This car ___ in Germany.",
+   "ask": "Bo‘sh joyga qaysi so‘z mos keladi?",
+   "options": [
+    "made",
+    "making",
+    "was made",
+    "make"
+   ],
+   "correct": 2,
+   "reveal": "This car was made in Germany. (Bu mashina Germaniyada ishlab chiqarilgan.)",
+   "key": "This car ___ in Germany."
+  },
+  {
+   "id": "b895d5c9c",
+   "kind": "q_blank",
+   "prompt": "He ___ swim when he was five.",
+   "ask": "Bo‘sh joyga qaysi so‘z mos keladi?",
+   "options": [
+    "is",
+    "could",
+    "can",
+    "does"
+   ],
+   "correct": 1,
+   "reveal": "He could swim when he was five. (U besh yoshida suza olardi.)",
+   "key": "He ___ swim when he was five."
+  },
+  {
+   "id": "be84b2017",
+   "kind": "q_blank",
+   "prompt": "He stayed at home ___ he was ill.",
+   "ask": "Bo‘sh joyga qaysi so‘z mos keladi?",
+   "options": [
+    "or",
+    "so",
+    "because",
+    "but"
+   ],
+   "correct": 2,
+   "reveal": "He stayed at home because he was ill. (U kasal bo‘lgani uchun uyda qoldi.)",
+   "key": "He stayed at home ___ he was ill."
+  },
+  {
+   "id": "t7ca7a4ab",
+   "kind": "q_tr",
+   "prompt": "ichmoq",
+   "ask": "«ichmoq» inglizcha qanday bo‘ladi?",
+   "options": [
+    "drink",
+    "busy",
+    "learn",
+    "kiss"
+   ],
+   "correct": 0,
+   "reveal": "drink — ichmoq",
+   "key": "drink",
+   "trAsk": "word"
+  },
+  {
+   "id": "t85f2aea2",
+   "kind": "q_tr",
+   "prompt": "september",
+   "ask": "«september» so‘zining tarjimasi qaysi?",
+   "options": [
+    "to‘p",
+    "vergul",
+    "sentyabr",
+    "minmoq"
+   ],
+   "correct": 2,
+   "reveal": "september — sentyabr",
+   "key": "september",
+   "trAsk": "meaning"
+  },
+  {
+   "id": "t89f6229a",
+   "kind": "q_tr",
+   "prompt": "small",
+   "ask": "«small» so‘zining tarjimasi qaysi?",
+   "options": [
+    "millat",
+    "taom",
+    "zinapoya",
+    "kichik"
+   ],
+   "correct": 3,
+   "reveal": "small — kichik",
+   "key": "small",
+   "trAsk": "meaning"
+  },
+  {
+   "id": "t06e45e38",
+   "kind": "q_tr",
+   "prompt": "cut",
+   "ask": "«cut» so‘zining tarjimasi qaysi?",
+   "options": [
+    "komediya",
+    "kesmoq",
+    "birinchi",
+    "bo‘sh"
+   ],
+   "correct": 1,
+   "reveal": "cut — kesmoq",
+   "key": "cut",
+   "trAsk": "meaning"
+  },
+  {
+   "id": "t5f04a884",
+   "kind": "q_tr",
+   "prompt": "dream",
+   "ask": "«dream» so‘zining tarjimasi qaysi?",
+   "options": [
+    "tush",
+    "boshlamoq",
+    "ko‘rpa",
+    "bola"
+   ],
+   "correct": 0,
+   "reveal": "dream — tush",
+   "key": "dream",
+   "trAsk": "meaning"
+  },
+  {
+   "id": "td00b3981",
+   "kind": "q_tr",
+   "prompt": "form",
+   "ask": "«form» so‘zining tarjimasi qaysi?",
+   "options": [
+    "keyinroq ko‘rishamiz",
+    "uy hayvoni",
+    "anketa, blanka",
+    "yomg‘ir buluti"
+   ],
+   "correct": 2,
+   "reveal": "form — anketa, blanka",
+   "key": "form",
+   "trAsk": "meaning"
+  },
+  {
+   "id": "tc80f5bc1",
+   "kind": "q_tr",
+   "prompt": "kill",
+   "ask": "«kill» so‘zining tarjimasi qaysi?",
+   "options": [
+    "o‘ldirmoq",
+    "a’zo",
+    "radio",
+    "pichoq"
+   ],
+   "correct": 0,
+   "reveal": "kill — o‘ldirmoq",
+   "key": "kill",
+   "trAsk": "meaning"
+  },
+  {
+   "id": "ta5f58c39",
+   "kind": "q_tr",
+   "prompt": "oil",
+   "ask": "«oil» so‘zining tarjimasi qaysi?",
+   "options": [
+    "xavotirdagi",
+    "fermer",
+    "daryo",
+    "yog‘"
+   ],
+   "correct": 3,
+   "reveal": "oil — yog‘",
+   "key": "oil",
+   "trAsk": "meaning"
+  },
+  {
+   "id": "t6525f2e6",
+   "kind": "q_tr",
+   "prompt": "qo‘y",
+   "ask": "«qo‘y» inglizcha qanday bo‘ladi?",
+   "options": [
+    "sheep",
+    "parking",
+    "plastic",
+    "meat"
+   ],
+   "correct": 0,
+   "reveal": "sheep — qo‘y",
+   "key": "sheep",
+   "trAsk": "word"
+  },
+  {
+   "id": "t1baf21f9",
+   "kind": "q_tr",
+   "prompt": "nojo‘ya ta’sir",
+   "ask": "«nojo‘ya ta’sir» inglizcha qanday bo‘ladi?",
+   "options": [
+    "side effects",
+    "watch tv",
+    "park bench",
+    "pretty dress"
+   ],
+   "correct": 0,
+   "reveal": "side effects — nojo‘ya ta’sir",
+   "key": "side effects",
+   "trAsk": "word"
+  },
+  {
+   "id": "te3acdd18",
+   "kind": "q_tr",
+   "prompt": "eshikni ochmoq",
+   "ask": "«eshikni ochmoq» inglizcha qanday bo‘ladi?",
+   "options": [
+    "open the door",
+    "come in",
+    "ice cream",
+    "today’s lesson"
+   ],
+   "correct": 0,
+   "reveal": "open the door — eshikni ochmoq",
+   "key": "open the door",
+   "trAsk": "word"
+  },
+  {
+   "id": "t6939278d",
+   "kind": "q_tr",
+   "prompt": "rice",
+   "ask": "«rice» so‘zining tarjimasi qaysi?",
+   "options": [
+    "to‘rt",
+    "to‘lamoq",
+    "ovqat",
+    "guruch"
+   ],
+   "correct": 3,
+   "reveal": "rice — guruch",
+   "key": "rice",
+   "trAsk": "meaning"
+  },
+  {
+   "id": "tff1e55cb",
+   "kind": "q_tr",
+   "prompt": "ertalabki choy",
+   "ask": "«ertalabki choy» inglizcha qanday bo‘ladi?",
+   "options": [
+    "of course",
+    "single room",
+    "morning tea",
+    "breakfast table"
+   ],
+   "correct": 2,
+   "reveal": "morning tea — ertalabki choy",
+   "key": "morning tea",
+   "trAsk": "word"
+  },
+  {
+   "id": "t08fbe5a2",
+   "kind": "q_tr",
+   "prompt": "daryo",
+   "ask": "«daryo» inglizcha qanday bo‘ladi?",
+   "options": [
+    "meet",
+    "shine",
+    "now",
+    "river"
+   ],
+   "correct": 3,
+   "reveal": "river — daryo",
+   "key": "river",
+   "trAsk": "word"
+  },
+  {
+   "id": "tb40e1a7e",
+   "kind": "q_tr",
+   "prompt": "arrangement",
+   "ask": "«arrangement» so‘zining tarjimasi qaysi?",
+   "options": [
+    "armiya",
+    "sudya",
+    "kelishuv",
+    "svetofor"
+   ],
+   "correct": 2,
+   "reveal": "arrangement — kelishuv",
+   "key": "arrangement",
+   "trAsk": "meaning"
+  },
+  {
+   "id": "tfebdcd62",
+   "kind": "q_tr",
+   "prompt": "litr",
+   "ask": "«litr» inglizcha qanday bo‘ladi?",
+   "options": [
+    "letter",
+    "name",
+    "bored",
+    "litre"
+   ],
+   "correct": 3,
+   "reveal": "litre — litr",
+   "key": "litre",
+   "trAsk": "word"
+  },
+  {
+   "id": "td98f2c58",
+   "kind": "q_tr",
+   "prompt": "birthday",
+   "ask": "«birthday» so‘zining tarjimasi qaysi?",
+   "options": [
+    "tug‘ilgan kun",
+    "dars jadvali",
+    "devor soati",
+    "javoblar varag‘i"
+   ],
+   "correct": 0,
+   "reveal": "birthday — tug‘ilgan kun",
+   "key": "birthday",
+   "trAsk": "meaning"
+  },
+  {
+   "id": "tb521f939",
+   "kind": "q_tr",
+   "prompt": "o‘n ikki",
+   "ask": "«o‘n ikki» inglizcha qanday bo‘ladi?",
+   "options": [
+    "button",
+    "colour",
+    "interview",
+    "twelve"
+   ],
+   "correct": 3,
+   "reveal": "twelve — o‘n ikki",
+   "key": "twelve",
+   "trAsk": "word"
+  },
+  {
+   "id": "t824ee68a",
+   "kind": "q_tr",
+   "prompt": "hang",
+   "ask": "«hang» so‘zining tarjimasi qaysi?",
+   "options": [
+    "osmoq",
+    "qo‘y",
+    "eski",
+    "so‘z"
+   ],
+   "correct": 0,
+   "reveal": "hang — osmoq",
+   "key": "hang",
+   "trAsk": "meaning"
+  },
+  {
+   "id": "t22942b7c",
+   "kind": "q_tr",
+   "prompt": "gitara",
+   "ask": "«gitara» inglizcha qanday bo‘ladi?",
+   "options": [
+    "hand",
+    "guitar",
+    "cheese",
+    "member"
+   ],
+   "correct": 1,
+   "reveal": "guitar — gitara",
+   "key": "guitar",
+   "trAsk": "word"
+  }
+ ],
+ "text": {
+  "questionHook": {
+   "q_blank": "🧩 Kun savoli: bo‘sh joyni to‘ldiring",
+   "q_tr": "🎯 Kun savoli: tez tarjima"
+  },
+  "answerHint": "Javob harfini izohga yozing 👇\nTo‘g‘ri javob keyingi postda.",
+  "prevAnswer": "✅ Oldingi savol javobi: {0}",
+  "cta": "👉 Profilimizdagi havola orqali Sellzen botiga kiring — bepul.",
+  "ctaGame": "👉 Telegram guruhimizga havola profilda."
+ }
+}

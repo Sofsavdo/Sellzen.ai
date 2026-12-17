@@ -1,0 +1,206 @@
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { createDb } from './db';
+import { kindForDay, DAILY_KINDS } from './dailyPost';
+import {
+  COPY, buildIgPost, currentToken, ensureInstagramTables, hookOf, igAdminView, igAnalytics, igConfigFromEnv, igPostNow, igSettings, igTick,
+  pickQuestion, postToInstagram, refreshTokenIfDue, tokenKind, updateIgSettings, type Fetch, type IgConfig,
+} from './instagram';
+
+const DAY = 86_400_000;
+const at = (day: number, hourTz = 20, min = 2) => Date.UTC(2026, 11, 17 + day, hourTz - 5, min);
+
+// Matn va rasmlar: har tur uchun karta bor, har rasm fayli mavjud, savollar 4 variantli va to'g'ri javob ichida
+for (const k of DAILY_KINDS) {
+  if (k === 'q_blank' || k === 'q_tr') assert.ok(COPY.questions.filter((q) => q.kind === k).length >= 10, `${k}: savollar yetarli`);
+  else assert.ok(COPY.cta.some((c) => c.kind === k), `${k}: karta bor`);
+}
+for (const c of COPY.cta) assert.ok(existsSync(new URL(`../public/ig/${c.file}`, import.meta.url)), `rasm bor: ${c.file}`);
+for (const q of COPY.questions) {
+  assert.ok(existsSync(new URL(`../public/ig/q/${q.id}.jpg`, import.meta.url)), `savol rasmi bor: ${q.id}`);
+  assert.equal(q.options.length, 4); assert.ok(q.correct >= 0 && q.correct < 4);
+}
+assert.equal(new Set(COPY.questions.map((q) => q.id)).size, COPY.questions.length, 'savol id lari takrorlanmaydi');
+
+// Sozlama: ulanmagan; token turi; standart — o'chiq, 20:00
+assert.equal(igConfigFromEnv({}), null);
+const cfg = igConfigFromEnv({ INSTAGRAM_ACCESS_TOKEN: ' IGAAtest ', PUBLIC_URL: 'https://sellzen.uz/' })!;
+assert.deepEqual(cfg, { token: 'IGAAtest', userId: undefined, publicUrl: 'https://sellzen.uz', version: 'v23.0' });
+assert.equal(tokenKind('EAAB123'), 'facebook'); assert.equal(tokenKind('IGAA123'), 'instagram');
+
+const db = createDb(':memory:');
+ensureInstagramTables(db);
+assert.deepEqual(igSettings(db), { enabled: false, hours: [20] }, 'standart: o‘chiq');
+assert.throws(() => updateIgSettings(db, { hours: [25] }), /0–23/);
+assert.deepEqual(updateIgSettings(db, { hours: [20, 10] }), { enabled: false, hours: [10, 20] });
+updateIgSettings(db, { hours: [20] });
+
+// Post matni: hook birinchi qatorda, havola yo'q (Instagram'da bosilmaydi), hashtaglar 30 tadan kam, 2200 belgidan qisqa
+for (const k of DAILY_KINDS) {
+  const p = buildIgPost(k, { now: at(0), slot: 0, recentQuestions: [], prevAnswer: 'B) too — This bag is too heavy for me.' });
+  assert.equal(hookOf(p.caption), p.hook, `${k}: hook birinchi qatorda`);
+  assert.ok(!/https?:\/\//.test(p.caption), `${k}: havola yo‘q`);
+  assert.ok(p.caption.length < 2200 && (p.caption.match(/#/g) ?? []).length < 30);
+  assert.match(p.caption, /Oldingi savol javobi: B\) too/);
+  if (p.q) { assert.match(p.caption, /A\) .*\nB\) .*\nC\) .*\nD\) /); assert.equal(p.image, `q/${p.q.id}.jpg`); }
+}
+// Savollar takrorlanmaydi; hammasi ishlatilgach eng uzoq ishlatilmagani qaytadi
+const blanks = COPY.questions.filter((q) => q.kind === 'q_blank').map((q) => q.id);
+assert.equal(pickQuestion('q_blank', []).id, blanks[0]);
+assert.equal(pickQuestion('q_blank', [blanks[0]!]).id, blanks[1]);
+assert.equal(pickQuestion('q_blank', [...blanks].reverse()).id, blanks[0], 'hammasi ishlatilgan: eng eskisi');
+
+// Soxta Meta API
+type Call = { method: string; url: string; body?: string };
+function fakeMeta(opts: { failMedia?: boolean; failPublish?: boolean; insights?: Record<string, number> } = {}) {
+  const calls: Call[] = [];
+  let n = 0;
+  const f: Fetch = async (url, init) => {
+    calls.push({ method: init?.method ?? 'GET', url, body: init?.body });
+    const u = new URL(url);
+    const ok = (b: unknown) => ({ ok: true, status: 200, json: async () => b });
+    const bad = (m: string) => ({ ok: false, status: 400, json: async () => ({ error: { message: m, code: 100 } }) });
+    if (u.pathname.endsWith('/me')) return ok({ id: 'app1', user_id: '1784', username: 'sellzen.uz' });
+    if (u.pathname.endsWith('/1784') && init?.method !== 'POST') return ok({ username: 'sellzen.uz', followers_count: 1200, media_count: 40 });
+    if (u.pathname.endsWith('/1784/media') && init?.method === 'POST') return opts.failMedia ? bad('Invalid image') : ok({ id: `c${++n}` });
+    if (/\/c\d+$/.test(u.pathname)) return ok({ status_code: 'FINISHED' });
+    if (u.pathname.endsWith('/media_publish')) return opts.failPublish ? Promise.reject(new Error('socket hang up')) : ok({ id: `m${n}` });
+    if (/\/m\d+$/.test(u.pathname)) return ok({ permalink: `https://www.instagram.com/p/X${n}/` });
+    if (u.pathname.endsWith('/1784/media')) return ok({ data: [
+      { id: 'm1', caption: 'Ingliz tiling qaysi darajada?\n\nmatn', media_type: 'IMAGE', media_product_type: 'FEED', timestamp: new Date(at(0)).toISOString(), permalink: 'https://www.instagram.com/p/X1/', like_count: 5, comments_count: 1 },
+      { id: 'r9', caption: '3 ta xato\nreel', media_type: 'VIDEO', media_product_type: 'REELS', timestamp: new Date(at(-1)).toISOString(), permalink: 'https://www.instagram.com/reel/R9/' },
+      { id: 's1', caption: 'story', media_type: 'IMAGE', media_product_type: 'STORY', timestamp: new Date(at(0)).toISOString() },
+    ] });
+    if (u.pathname.endsWith('/1784/insights')) return ok({ data: [{ name: 'reach', total_value: { value: 900 } }, { name: 'profile_views', total_value: { value: 40 } }] });
+    if (u.pathname.endsWith('/insights')) {
+      const metric = u.searchParams.get('metric') ?? '';
+      if (metric.includes('profile_visits')) return bad('metric not supported'); // birinchi ro'yxat rad etilsa — asosiy ro'yxat
+      const vals = opts.insights ?? { reach: 500, saved: 20, shares: 5, likes: 30, comments: 3, views: 800 };
+      return ok({ data: metric.split(',').filter((m) => m in vals).map((m) => ({ name: m, values: [{ value: vals[m] }] })) });
+    }
+    if (u.pathname.endsWith('/refresh_access_token')) return ok({ access_token: 'IGAAnew', expires_in: 5_184_000 });
+    return bad(`unexpected ${u.pathname}`);
+  };
+  return { f, calls };
+}
+const sleep = async () => undefined;
+
+// O'chiq: soatida ham post chiqmaydi, lekin tahlil yig'iladi
+{
+  const { f, calls } = fakeMeta();
+  const r = await igTick(db, { cfg, fetch: f, sleep }, at(0));
+  assert.deepEqual(r, { posted: false, synced: true });
+  assert.ok(!calls.some((c) => c.method === 'POST'), 'o‘chiq: hech narsa nashr qilinmadi');
+  const a = igAnalytics(db, at(0));
+  assert.equal(a.account?.username, 'sellzen.uz'); assert.equal(a.followers.now, 1200);
+  assert.equal(a.media.length, 2, 'story hisobga olinmaydi');
+  assert.equal(a.media.find((m) => m.mediaId === 'r9')?.type, 'REELS');
+  assert.equal(a.media[0]!.saveRate, 4, 'saqlash ulushi: 20/500 = 4%');
+  assert.equal(a.days[0]?.reach, 900);
+  assert.equal(a.hooks[0]?.hook, 'Ingliz tiling qaysi darajada?');
+}
+
+// Yoqilgan: 20:00 da bitta post, xuddi shu soatda qayta tekshiruvda ikkinchisi chiqmaydi
+updateIgSettings(db, { enabled: true });
+{
+  const { f, calls } = fakeMeta();
+  const r = await igTick(db, { cfg, fetch: f, sleep }, at(0, 20, 7));
+  assert.equal(r.posted, true);
+  const create = calls.find((c) => c.method === 'POST' && c.url.endsWith('/1784/media'))!;
+  const body = new URLSearchParams(create.body);
+  const kind = kindForDay(at(0), 0, 1);
+  const expected = buildIgPost(kind, { now: at(0), slot: 0, recentQuestions: [] });
+  assert.equal(body.get('image_url'), `https://sellzen.uz/ig/${expected.image}`);
+  assert.equal(hookOf(body.get('caption')), expected.hook);
+  assert.ok(create.url.startsWith('https://graph.instagram.com/v23.0/'), 'Instagram tokeni — graph.instagram.com');
+  assert.equal((await igTick(db, { cfg, fetch: f, sleep }, at(0, 20, 12))).posted, false, 'bir soatda bitta post');
+  assert.equal(calls.filter((c) => c.url.endsWith('/media_publish')).length, 1);
+  assert.equal((await igTick(db, { cfg, fetch: f, sleep }, at(0, 15))).posted, false, 'boshqa soatda chiqmaydi');
+}
+
+// Xato: rasm rad etilsa — «failed», 3 martagacha qayta urinadi; nashr javobi kelmasa — «unknown», qayta urinilmaydi (ikki marta chiqmasin)
+{
+  const { f } = fakeMeta({ failMedia: true });
+  for (let i = 0; i < 4; i++) await postToInstagram(db, { cfg, fetch: f, sleep }, 'test#fail', 'mock', 0, at(1));
+  const row = db.prepare("SELECT status, attempts, error FROM ig_posts WHERE slot_key='test#fail'").get() as any;
+  assert.deepEqual([row.status, row.attempts], ['failed', 3]); assert.match(row.error, /Invalid image/);
+  const v = igAdminView(db, cfg, at(1));
+  assert.match(v.lastError?.message ?? '', /Invalid image/);
+  const { f: f2 } = fakeMeta({ failPublish: true });
+  const r = await postToInstagram(db, { cfg, fetch: f2, sleep }, 'test#unknown', 'iq', 0, at(1));
+  assert.equal(r.posted, false);
+  assert.equal((db.prepare("SELECT status FROM ig_posts WHERE slot_key='test#unknown'").get() as any).status, 'unknown');
+  assert.deepEqual(await postToInstagram(db, { cfg, fetch: f2, sleep }, 'test#unknown', 'iq', 0, at(1)), { posted: false });
+}
+
+// Savol posti chiqqach, keyingi postda javobi yoziladi (bir marta)
+{
+  const { f, calls } = fakeMeta();
+  await postToInstagram(db, { cfg, fetch: f, sleep }, 'q#1', 'q_tr', 0, at(2));
+  const q = JSON.parse((db.prepare("SELECT q FROM ig_posts WHERE slot_key='q#1'").get() as any).q);
+  await postToInstagram(db, { cfg, fetch: f, sleep }, 'q#2', 'lesson', 0, at(3));
+  const cap2 = new URLSearchParams(calls.filter((c) => c.method === 'POST' && c.url.endsWith('/1784/media')).at(-1)!.body).get('caption')!;
+  assert.ok(cap2.includes(`Oldingi savol javobi: ${q.letter}) ${q.answer}`));
+  await postToInstagram(db, { cfg, fetch: f, sleep }, 'q#3', 'iq', 0, at(4));
+  const cap3 = new URLSearchParams(calls.filter((c) => c.method === 'POST' && c.url.endsWith('/1784/media')).at(-1)!.body).get('caption')!;
+  assert.ok(!cap3.includes('Oldingi savol javobi'), 'javob bir marta aytiladi');
+  // Keyingi savol boshqasi
+  await postToInstagram(db, { cfg, fetch: f, sleep }, 'q#4', 'q_tr', 0, at(5));
+  const q4 = JSON.parse((db.prepare("SELECT q FROM ig_posts WHERE slot_key='q#4'").get() as any).q);
+  assert.notEqual(q4.id, q.id);
+}
+
+// Qo'lda «hozir chiqarish» namunadagi tur bilan
+{
+  const { f } = fakeMeta();
+  const v = igAdminView(db, cfg, at(6, 12));
+  assert.equal(v.preview.hour, 20); assert.equal(v.preview.image.startsWith('/ig/'), true);
+  const r = await igPostNow(db, { cfg, fetch: f, sleep }, at(6, 12));
+  assert.equal(r.posted, true);
+  assert.equal((db.prepare('SELECT kind FROM ig_posts WHERE id=?').get(r.id!) as any).kind, v.preview.kind);
+}
+
+// Tahlil: bizning postlar hook_id bo'yicha guruhlanadi, tur kesimi
+{
+  const { f } = fakeMeta({ insights: { reach: 1000, saved: 50, shares: 10, likes: 60, comments: 5 } });
+  db.prepare("UPDATE ig_state SET at=0 WHERE key='last_sync'").run();
+  await igTick(db, { cfg, fetch: f, sleep }, at(7, 9));
+  const a = igAnalytics(db, at(7, 9));
+  const ours = a.media.filter((m) => m.ours);
+  assert.ok(ours.length >= 1 && ours.every((m) => m.hookId));
+  assert.equal(a.media.find((m) => m.mediaId === 'm1')?.metrics.reach, 1000);
+  assert.ok(a.kinds.length >= 1);
+}
+
+// Token: Instagram tokeni 7 kundan keyin yangilanadi va bazada saqlanadi; Railway'da yangi token qo'yilsa — o'sha
+{
+  const db2 = createDb(':memory:'); ensureInstagramTables(db2);
+  const { f } = fakeMeta();
+  assert.equal(currentToken(db2, 'IGAAold', at(0)).token, 'IGAAold');
+  assert.equal(await refreshTokenIfDue(db2, 'IGAAold', f, at(3)), false, '7 kun o‘tmagan');
+  assert.equal(await refreshTokenIfDue(db2, 'IGAAold', f, at(8)), true);
+  assert.equal(currentToken(db2, 'IGAAold', at(8)).token, 'IGAAnew');
+  assert.equal(currentToken(db2, 'IGAAother', at(9)).token, 'IGAAother', 'Railway token almashsa');
+  assert.equal(await refreshTokenIfDue(db2, 'EAAfacebook', f, at(30)), false, 'Facebook tokeni yangilanmaydi');
+}
+
+// Facebook (Page) tokeni: graph.facebook.com, sahifaga ulangan Instagram akkaunti topiladi
+{
+  const db3 = createDb(':memory:'); ensureInstagramTables(db3);
+  const calls: string[] = [];
+  const f: Fetch = async (url, init) => {
+    calls.push(url); const u = new URL(url);
+    const ok = (b: unknown) => ({ ok: true, status: 200, json: async () => b });
+    if (u.pathname.endsWith('/me/accounts')) return ok({ data: [{ name: 'Sahifa' }, { name: 'Sellzen', instagram_business_account: { id: '9001', username: 'sellzen.uz' } }] });
+    if (u.pathname.endsWith('/9001') && init?.method !== 'POST') return ok({ username: 'sellzen.uz', followers_count: 10 });
+    if (u.pathname.endsWith('/9001/media') && init?.method === 'POST') return ok({ id: 'c1' });
+    if (u.pathname.endsWith('/c1')) return ok({ status_code: 'FINISHED' });
+    if (u.pathname.endsWith('/media_publish')) return ok({ id: 'm1' });
+    return ok({});
+  };
+  const fb: IgConfig = { token: 'EAAxyz', publicUrl: 'https://sellzen.uz', version: 'v23.0' };
+  assert.equal((await postToInstagram(db3, { cfg: fb, fetch: f, sleep }, 'fb#1', 'blitz', 0, at(0))).posted, true);
+  assert.ok(calls.every((c) => c.startsWith('https://graph.facebook.com/v23.0/')));
+}
+
+console.log('instagram: OK');

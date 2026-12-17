@@ -1,6 +1,6 @@
 // Admin kabineti: analitika (Umumiy · O'sish · Natijalar · Tizim), lidlar, foydalanuvchilar, to'lovlar, xodimlar, sertifikatlar.
 // Analitika yuklanmasa ham boshqa tablar ishlaydi (avval xato butun kabinetni to'sardi).
-import { Activity, Award, BarChart3, Route, Clock, CreditCard, Wallet, Megaphone, MessageCircle, Phone, RefreshCw, ShieldCheck, SlidersHorizontal, Users } from 'lucide-react';
+import { Activity, Award, BarChart3, Route, Clock, CreditCard, Wallet, Megaphone, MessageCircle, Phone, RefreshCw, Share2, ShieldCheck, SlidersHorizontal, Users } from 'lucide-react';
 import { CohortPanel, type Cohort2 } from '../components/AdminCohort';
 import { useEffect, useState } from 'react';
 import { getAccount } from '../lib/account';
@@ -17,6 +17,7 @@ import { PromoCodesPanel } from '../components/AdminPromoCodes';
 import { BroadcastPanel } from '../components/AdminBroadcast';
 import { AdminTelegramGroups } from '../components/AdminTelegramGroups';
 import { AdminTelegramPolls } from '../components/AdminTelegramPolls';
+import { AdminInstagram } from '../components/AdminInstagram';
 import { AdminTable } from '../components/AdminTable';
 import { L, LANG_NAMES, LANGS } from '../i18n';
 import { ARTICLES_DIR } from '../lib/articles';
@@ -37,7 +38,7 @@ interface Data {
   bands?: { learners: number; withBaseline: number; measured: number; avgGain: number | null; medianGain: number | null; shareHalf: number | null; shareOne: number | null; avgDays: number | null; officials: number; officialVsBaseline: number | null };
 }
 
-type Tab = 'stats' | 'flow' | 'online' | 'activity' | 'finance' | 'limits' | 'leads' | 'users' | 'payments' | 'staff' | 'creators' | 'certs' | 'inbox' | 'telegram';
+type Tab = 'stats' | 'flow' | 'online' | 'activity' | 'finance' | 'limits' | 'leads' | 'users' | 'payments' | 'staff' | 'creators' | 'certs' | 'inbox' | 'telegram' | 'social';
 type Sub = 'overview' | 'growth' | 'results' | 'system';
 
 const num = (n: number) => n.toLocaleString('ru-RU');
@@ -89,14 +90,14 @@ const FEATURE: Record<string, string> = { coach: L('Sellzen (matn)'), live: L('S
 /** Bo'limlar ko'p ishlatilishi bo'yicha tartiblangan; telefonda hammasi ko'rinadi (gorizontal aylantirish yo'q). */
 const TABS = [
   ['stats', L('Analitika'), BarChart3], ['flow', L('Oqim'), Route], ['online', L('Onlayn'), Activity], ['activity', L('Faollik'), Clock], ['finance', L('Moliya'), Wallet], ['users', L('O‘quvchilar'), Users], ['payments', L('To‘lovlar'), CreditCard], ['leads', L('Lidlar'), Phone],
-  ['limits', L('Limitlar'), SlidersHorizontal], ['telegram', L('Telegram guruh'), MessageCircle], ['certs', L('Sertifikatlar'), Award], ['creators', L('Hamkorlar'), Megaphone], ['staff', L('Xodimlar'), ShieldCheck], ['inbox', L('Yozishmalar'), MessageCircle],
+  ['limits', L('Limitlar'), SlidersHorizontal], ['telegram', L('Telegram guruh'), MessageCircle], ['social', L('Ijtimoiy tarmoqlar'), Share2], ['certs', L('Sertifikatlar'), Award], ['creators', L('Hamkorlar'), Megaphone], ['staff', L('Xodimlar'), ShieldCheck], ['inbox', L('Yozishmalar'), MessageCircle],
 ] as const;
 
 /** Har bo'lim sarlavhasi ostidagi qisqa izoh. */
 const TAB_SUB: Record<Tab, string> = {
   stats: L('Asosiy ko‘rsatkichlar, o‘sish voronkasi, natijalar va xarajat.'), flow: L('O‘quvchilar qayerda to‘xtab qoladi va qayerdan chiqib ketadi.'), online: L('Hozir saytda kim bor va qaysi bo‘limda.'), activity: L('Qaysi soat va kunlarda faol, qancha qoladi, qayerdan chiqib ketadi.'),
   finance: L('Daromad, AI xarajati, foyda/zarar va prognoz.'), users: L('O‘quvchini topish, obuna holati, qo‘lda obuna berish va tarix.'), payments: L('Barcha to‘lovlar: holat, tarif va davr bo‘yicha filtr, qo‘lda tasdiqlash.'),
-  leads: L('Telefon qoldirganlar: holat, izoh, qo‘ng‘iroq natijasi.'), limits: L('Bepul tarif limitlari, promokodlar va xabar yuborish.'), telegram: L('Guruh moderatsiyasi, majburiy obuna va do‘st taklif qilish kampaniyasi.'), certs: L('Berilgan sertifikatlar va mezonlar.'),
+  leads: L('Telefon qoldirganlar: holat, izoh, qo‘ng‘iroq natijasi.'), limits: L('Bepul tarif limitlari, promokodlar va xabar yuborish.'), telegram: L('Guruh moderatsiyasi, majburiy obuna va do‘st taklif qilish kampaniyasi.'), social: L('Instagramga kunlik post va profil tahlili: qamrov, saqlash, hooklar.'), certs: L('Berilgan sertifikatlar va mezonlar.'),
   creators: L('Hamkorlar (blogerlar), kampaniyalar va mukofotlar.'), staff: L('Rollar va barcha admin amallari jurnali.'), inbox: L('Foydalanuvchilar bilan yozishmalar.'),
 };
 
@@ -158,7 +159,7 @@ export default function Admin() {
       {tab !== 'stats' && <div className="admin-title"><div><h2><CurIcon size={22} aria-hidden="true" /> {cur[1]}</h2><p>{TAB_SUB[tab]}</p></div></div>}
     </>
   );
-  if (tab !== 'stats') return <div className="admin-page">{tabs}{tab === 'limits' ? <><LimitsPanel /><PromoCodesPanel /><BroadcastPanel /></> : tab === 'telegram' ? <><AdminTelegramGroups /><AdminTelegramPolls /></> : tab === 'flow' ? <FlowPanel /> : tab === 'online' ? <OnlinePanel /> : tab === 'activity' ? <ActivityPanel /> : tab === 'finance' ? <FinancePanel /> : tab === 'leads' ? <LeadsPanel /> : tab === 'users' ? <UsersPanel /> : tab === 'payments' ? <><PaymentsPanel /><OwnPayPanel /></> : tab === 'staff' ? <><StaffPanel /><AuditPanel /></> : tab === 'inbox' ? <SupportInbox /> : tab === 'creators' ? <CreatorAdmin /> : <CertAdmin />}</div>;
+  if (tab !== 'stats') return <div className="admin-page">{tabs}{tab === 'limits' ? <><LimitsPanel /><PromoCodesPanel /><BroadcastPanel /></> : tab === 'telegram' ? <><AdminTelegramGroups /><AdminTelegramPolls /></> : tab === 'social' ? <AdminInstagram /> : tab === 'flow' ? <FlowPanel /> : tab === 'online' ? <OnlinePanel /> : tab === 'activity' ? <ActivityPanel /> : tab === 'finance' ? <FinancePanel /> : tab === 'leads' ? <LeadsPanel /> : tab === 'users' ? <UsersPanel /> : tab === 'payments' ? <><PaymentsPanel /><OwnPayPanel /></> : tab === 'staff' ? <><StaffPanel /><AuditPanel /></> : tab === 'inbox' ? <SupportInbox /> : tab === 'creators' ? <CreatorAdmin /> : <CertAdmin />}</div>;
 
   const head = (
     <section className="card page-head t-sky">
