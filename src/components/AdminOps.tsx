@@ -29,7 +29,7 @@ function useDebounced<T>(v: T, ms = 350): T { const [d, setD] = useState(v); use
 const ago = (ms: number): string => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 3600 ? L('{0} daq oldin', [Math.max(1, Math.round(s / 60))]) : s < 86_400 ? L('{0} soat oldin', [Math.round(s / 3600)]) : L('{0} kun oldin', [Math.round(s / 86_400)]); };
 const PAY_TONE: Record<string, 'ok' | 'warn' | 'bad' | 'mute'> = { success: 'ok', pending: 'warn', prepared: 'warn', cancel: 'mute', cancelled: 'mute', expired: 'mute', error: 'bad' };
 
-interface User { id: number; nickname: string; xp: number; streak: number; role: string | null; createdAt: number; updatedAt: number; subs: { track: string; until: number }[]; paidCount: number; paidSum: number; lastPaidAt: number | null }
+interface User { id: number; nickname: string; xp: number; streak: number; role: string | null; createdAt: number; updatedAt: number; subs: { track: string; until: number }[]; paidCount: number; paidSum: number; lastPaidAt: number | null; voiceMinLeft?: number }
 
 /** O'quvchilar: qidiruv, filtr (obunali/to'lagan/bepul/xodim/yangi), saralash; qatorda — qo'lda obuna berish va tarix. */
 export function UsersPanel() {
@@ -41,7 +41,8 @@ export function UsersPanel() {
   const [data, setData] = useState<{ users: User[]; total: number } | null>(null);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState('');
-  const [open, setOpen] = useState<{ id: number; what: 'grant' | 'history' } | null>(null);
+  const [open, setOpen] = useState<{ id: number; what: 'grant' | 'minutes' | 'history' } | null>(null);
+  const [minutes, setMinutes] = useState(15);
   const [plan, setPlan] = useState('all');
   const [days, setDays] = useState(30);
   const [reason, setReason] = useState('');
@@ -55,14 +56,24 @@ export function UsersPanel() {
     setBusy(true);
     try { const r = await call<{ until: number }>('/api/staff/grant', { method: 'POST', body: JSON.stringify({ nickname, track: plan, days, reason: reason.trim() }) }); setMsg(L('{0}: obuna {1} gacha.', [nickname, fmtDate(r.until)])); setReason(''); setOpen(null); await load(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
+  const giveMinutes = async (nickname: string) => {
+    if (busy) return;
+    if (reason.trim().length < 3) { setMsg(L('Avval sababini yozing (masalan: to‘lov kvitansiyasi, kompensatsiya).')); return; }
+    if (!Number.isFinite(minutes) || minutes < 1 || minutes > 600) { setMsg(L('Daqiqa 1–600 oralig‘ida bo‘lsin')); return; }
+    if (!window.confirm(L('{0} ga {1} daqiqa AI ustoz qo‘shilsinmi?', [nickname, minutes]))) return;
+    setBusy(true);
+    try { const r = await call<{ leftMin: number }>('/api/staff/voice-minutes', { method: 'POST', body: JSON.stringify({ nickname, minutes, reason: reason.trim() }) }); setMsg(L('{0}: +{1} daqiqa qo‘shildi, qo‘shimcha daqiqalar qoldig‘i {2}.', [nickname, minutes, r.leftMin])); setReason(''); setOpen(null); await load(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+  };
+  const toggle = (id: number, what: 'grant' | 'minutes' | 'history') => setOpen(open?.id === id && open.what === what ? null : { id, what });
+  const btn = (u: User, what: 'grant' | 'minutes' | 'history', label: string) => <button className={`btn sm${open?.id === u.id && open.what === what ? ' primary' : ''}`} onClick={() => toggle(u.id, what)}>{label}</button>;
   const now = Date.now();
   const cols: Col<User>[] = [
     { key: 'nick', label: L('O‘quvchi'), primary: true, value: (u) => u.nickname, render: (u) => <><b>{u.nickname}</b>{u.role && <> <Tone tone="info">{ROLE_UZ[u.role] ?? u.role}</Tone></>}<span className="a-sub">{L('Qo‘shilgan: {0}', [fmtDateTime(u.createdAt)])}</span></> },
-    { key: 'sub', label: L('Obuna'), value: (u) => Math.max(0, ...u.subs.map((s) => s.until)), render: (u) => { const a = groupSubs(u.subs.filter((s) => s.until > now)); return a.length ? <div className="a-actions" style={{ gap: 4 }}>{a.map((s) => <Tone key={s.track} tone="ok">{trackName(s.track)} · {fmtDate(s.until)}</Tone>)}</div> : <Tone tone="mute">{L('Bepul')}</Tone>; } },
+    { key: 'sub', label: L('Obuna'), value: (u) => Math.max(0, ...u.subs.map((s) => s.until)), render: (u) => { const a = groupSubs(u.subs.filter((s) => s.until > now)); const extra = u.voiceMinLeft ? <span className="a-sub">{L('+{0} daqiqa AI ustoz', [u.voiceMinLeft])}</span> : null; return a.length ? <div className="a-actions" style={{ gap: 4 }}>{a.map((s) => <Tone key={s.track} tone="ok">{trackName(s.track)} · {fmtDate(s.until)}</Tone>)}{extra}</div> : <><Tone tone="mute">{L('Bepul')}</Tone>{extra}</>; } },
     { key: 'paid', label: L('To‘lagan'), align: 'right', value: (u) => u.paidSum, render: (u) => (u.paidCount ? <span className="a-num"><b>{fmtSum(u.paidSum)}</b><span className="a-sub">{L('{0} ta to‘lov', [u.paidCount])}</span></span> : '—') },
     { key: 'xp', label: L('XP'), align: 'right', value: (u) => u.xp, render: (u) => <span className="a-num">{u.xp.toLocaleString('ru-RU')}<span className="a-sub">🔥 {u.streak}</span></span> },
     { key: 'seen', label: L('Oxirgi faollik'), value: (u) => u.updatedAt, render: (u) => <span>{ago(u.updatedAt)}<span className="a-sub">{fmtDateTime(u.updatedAt)}</span></span> },
-    { key: 'act', label: L('Amallar'), noCsv: true, render: (u) => <div className="a-actions"><button className={`btn sm${open?.id === u.id && open.what === 'grant' ? ' primary' : ''}`} onClick={() => setOpen(open?.id === u.id && open.what === 'grant' ? null : { id: u.id, what: 'grant' })}>{L('Obuna berish')}</button><button className={`btn sm${open?.id === u.id && open.what === 'history' ? ' primary' : ''}`} onClick={() => setOpen(open?.id === u.id && open.what === 'history' ? null : { id: u.id, what: 'history' })}>{L('Tarix')}</button></div> },
+    { key: 'act', label: L('Amallar'), noCsv: true, render: (u) => <div className="a-actions">{btn(u, 'grant', L('Obuna berish'))}{btn(u, 'minutes', L('Daqiqa qo‘shish'))}{btn(u, 'history', L('Tarix'))}</div> },
   ];
   return (
     <section className="card">
@@ -74,7 +85,14 @@ export function UsersPanel() {
           { id: 'sort', label: L('Tartib'), value: sort, onChange: setSort, options: [{ value: 'new', label: L('Eng yangi') }, { value: 'active', label: L('Oxirgi faol') }, { value: 'xp', label: L('XP bo‘yicha') }, { value: 'paid', label: L('To‘lov summasi') }] },
           { id: 'limit', label: L('Ko‘rsatish'), value: limit, onChange: setLimit, options: ['100', '200', '500'].map((n) => ({ value: n, label: L('{0} ta', [n]) })) },
         ]}
-        expand={(u) => open?.id !== u.id ? null : open.what === 'history' ? <UserTimeline id={u.id} /> : (
+        expand={(u) => open?.id !== u.id ? null : open.what === 'history' ? <UserTimeline id={u.id} /> : open.what === 'minutes' ? (
+          <form className="a-form" onSubmit={(e) => { e.preventDefault(); void giveMinutes(u.nickname); }}>
+            <label>{L('Daqiqa')}<select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>{[5, 10, 15, 30, 60].map((m) => <option key={m} value={m}>{L('{0} daqiqa', [m])}</option>)}</select></label>
+            <label style={{ flex: '1 1 200px' }}>{L('Sabab (majburiy)')}<input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder={L('masalan: to‘lov kvitansiyasi')} /></label>
+            <button className="btn sm primary" type="submit" disabled={busy}>{L('{0} ga daqiqa qo‘shish', [u.nickname])}</button>
+            <small className="muted" style={{ flexBasis: '100%' }}>{L('Daqiqalar muddatsiz: tarif limiti tugagach sarflanadi. Bepul o‘quvchi ham shu daqiqalar bilan AI ustoz bilan gaplasha oladi.')}</small>
+          </form>
+        ) : (
           <form className="a-form" onSubmit={(e) => { e.preventDefault(); void give(u.nickname); }}>
             <label>{L('Tarif')}<select value={plan} onChange={(e) => setPlan(e.target.value)}>{['all', 'general'].map((t) => <option key={t} value={t}>{TRACK_UZ[t]}</option>)}</select></label>
             <label>{L('Muddat')}<select value={days} onChange={(e) => setDays(Number(e.target.value))}>{[7, 30, 90, 365].map((d) => <option key={d} value={d}>{L('{0} kun', [d])}</option>)}</select></label>
@@ -211,7 +229,7 @@ export function LeadsPanel() {
 
 interface AuditRow { id: number; ts: number; action: string; target: string | null; actor: string | null; detail?: string | null }
 const ACTION_UZ: Record<string, string> = {
-  'settings.update': L('Limit yoki narx o‘zgartirildi'), 'subscription.grant': L('Qo‘lda obuna berildi'), 'role.set': L('Rol o‘zgartirildi'),
+  'settings.update': L('Limit yoki narx o‘zgartirildi'), 'subscription.grant': L('Qo‘lda obuna berildi'), 'voice.grant': L('AI ustoz daqiqasi qo‘shildi'), 'role.set': L('Rol o‘zgartirildi'),
   'cert.revoke': L('Sertifikat bekor qilindi'), 'cert.rule.update': L('Sertifikat mezoni o‘zgartirildi'), 'cert.settings.update': L('Sertifikat dizayni o‘zgartirildi'),
   'campaign.create': L('Kampaniya yaratildi'), 'campaign.update': L('Kampaniya o‘zgartirildi'), 'creator.post.review': L('Hamkor posti tekshirildi'),
   'creator.flag.resolve': L('Gumonli holat yopildi'), 'creator.ledger.manual': L('Mukofot daftariga qo‘lda yozuv'), 'creator.ledger.paid': L('Hamkorga to‘lov belgilandi'),
@@ -283,6 +301,7 @@ function tlText(e: TlEvent): string {
     case 'payment': return `${L('To‘lovga urindi')}: ${trackName(a ?? '')} · ${b} ${L('kun')} · ${fmtSum(Number(c))} · ${PAY_ST[d ?? ''] ?? d}${f ? ` (${f})` : ''}`;
     case 'paid': return `${L('To‘lov qabul qilindi')}: ${trackName(a ?? '')} · ${b} ${L('kun')} · ${fmtSum(Number(c))}`;
     case 'grant': return `${L('Qo‘lda obuna berildi')} ${(c ?? '') || ''}`.trim() + (b ? ` — ${b}` : '');
+    case 'minutes': return L('AI ustoz daqiqasi qo‘shildi') + (b ? ` — ${b}` : '');
     case 'role': return L('Rol o‘zgardi');
     default: return e.text;
   }

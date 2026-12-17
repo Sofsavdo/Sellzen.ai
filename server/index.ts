@@ -35,7 +35,7 @@ import { cleanRoute, cleanVid } from './presence';
 import { activityReport, ensureActivityTables, logBeat } from './activity';
 import { costReport, financeReport } from './finance';
 import { beat as presenceBeat, snapshot as presenceSnapshot } from './presence';
-import { userTimeline } from './adminUsers';
+import { grantVoiceMinutes, userTimeline } from './adminUsers';
 import { deliverDue, ensurePartnerTables, issueBatch, checkPartnerKey, partnerStats, partnerReconcile, postPartnerWebhook, wirePartnerHooks } from './partnerDavra';
 import { ensurePassTable } from './passes';
 import { activeDiscount, createCode, listCodes, redeemCode, setCodeActive } from './promo';
@@ -1576,6 +1576,19 @@ const httpServer = createServer(async (req, res) => {
       const until = grant(db, nick, track, days);
       audit(db, me.id, 'subscription.grant', nick, { track, days, reason, before, until });
       return send(res, 200, { until });
+    }
+    // Qo'shimcha AI ustoz daqiqasi (paket qoldig'iga, muddatsiz): sabab majburiy, audit jurnalida, ikki marta bosishdan himoya
+    if (req.method === 'POST' && url.pathname === '/api/staff/voice-minutes') {
+      const me = requireRole(db, String(req.headers['x-token'] ?? ''), []);
+      const b = await readJson(req);
+      const nick = String(b.nickname ?? ''), minutes = Math.floor(Number(b.minutes));
+      const reason = String(b.reason ?? '').trim().slice(0, 200);
+      if (reason.length < 3) throw new ApiError(400, 'Sababini yozing (kamida 3 belgi)');
+      const dup = db.prepare("SELECT 1 FROM admin_audit WHERE actor_id = ? AND action = 'voice.grant' AND lower(target) = lower(?) AND ts > ? AND json_extract(detail, '$.minutes') = ? LIMIT 1").get(me.id, nick, Date.now() - 15_000, minutes);
+      if (dup) throw new ApiError(409, 'Bu daqiqalar hozirgina berilgan — qayta bosmang');
+      const r = grantVoiceMinutes(db, { nickname: nick }, minutes);
+      audit(db, me.id, 'voice.grant', r.nickname, { minutes, reason, leftMin: r.leftMin });
+      return send(res, 200, { leftMin: r.leftMin });
     }
     if (url.pathname.startsWith('/api/admin/')) {
       if (!adminTokenOk(req.headers['x-admin'])) throw new ApiError(403, 'Taqiqlangan');
