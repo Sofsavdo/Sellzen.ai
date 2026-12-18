@@ -3,14 +3,15 @@ import { createDb, join, byToken } from './db';
 import { createPayment, entitlements, reconcile, statusFor } from './payments';
 import {
   OWN_PREFIX, acquireLease, cardPayConfigFromEnv, ensureCardPayTables, handleNotice, matchNotice, ownCardApi, parseCardNotice, parseUzs,
-  pruneNotices, recentNotices, recordNotice, reprocessNotices, releaseLease, routedApi, shadowReport, type CardPayConfig, type RawNotice,
+  markStaleAlerted, pruneNotices, recentNotices, recordNotice, reprocessNotices, releaseLease, routedApi, shadowReport, staleNoticeAlert, type CardPayConfig, type RawNotice,
 } from './cardPay';
 import { startCardWatch, type NoticeFeed } from './cardWatch';
+import { ensureCardPool } from './cardPool';
 import type { HamyonApi } from './hamyon';
 
 const T0 = Date.UTC(2026, 0, 1, 10);
 const MIN = 60_000;
-const cfg = (mode: CardPayConfig['mode'] = 'live'): CardPayConfig => ({ mode, card: '8600 1234 5678 9012', windowMs: 15 * MIN, graceMs: 180 * MIN, sources: ['CardXabarBot'], strategy: 'spread', reservePct: 0 });
+const cfg = (mode: CardPayConfig['mode'] = 'live'): CardPayConfig => ({ mode, card: '8600 1234 5678 9012', holder: '', windowMs: 15 * MIN, graceMs: 180 * MIN, sources: ['CardXabarBot'], strategy: 'spread', reservePct: 0 });
 
 // ---- Sozlama ----
 assert.equal(cardPayConfigFromEnv({}).mode, 'off', 'standart: o‘chiq');
@@ -18,7 +19,10 @@ assert.equal(cardPayConfigFromEnv({ PAY_OWN_MODE: 'LIVE' }).mode, 'live');
 assert.equal(cardPayConfigFromEnv({ PAY_OWN_MODE: 'yoq' }).mode, 'off', 'noma’lum qiymat — o‘chiq');
 assert.deepEqual(cardPayConfigFromEnv({ TG_NOTICE_SOURCES: '@A, B ,' }).sources, ['A', 'B']);
 assert.equal(cardPayConfigFromEnv({ PAY_OWN_WINDOW_MIN: '5' }).windowMs, 5 * MIN);
-assert.equal(cardPayConfigFromEnv({ PAY_OWN_WINDOW_MIN: '0' }).windowMs, 15 * MIN, 'noto‘g‘ri oyna — standart');
+assert.equal(cardPayConfigFromEnv({ PAY_OWN_WINDOW_MIN: '0' }).windowMs, 30 * MIN, 'noto‘g‘ri oyna — standart (30 daqiqa)');
+assert.equal(cardPayConfigFromEnv({}).windowMs, 30 * MIN, 'standart oyna 30 daqiqa');
+assert.equal(cardPayConfigFromEnv({ PAY_OWN_HOLDER: '  Ali   Valiyev <b>' }).holder, 'Ali Valiyev b', 'karta egasi ismi tozalanadi');
+assert.equal(cardPayConfigFromEnv({}).holder, '');
 
 // ---- Summani o'qish ----
 assert.equal(parseUzs('79 001.00'), 79001);
@@ -294,4 +298,21 @@ assert.deepEqual(parseCardNotice(OUT), { amount: 70001, direction: 'out' }, 'chi
 assert.equal(parseCardNotice('💳 Umumiy balans:\n💰 1 000.00 so‘m\n💳 Karta: 561468******7709\n🏦 Bank: Tenge Bank').direction, 'unknown', 'balans xabari — kirim emas');
 assert.deepEqual(parseCardNotice('🎉 To‘ldirish\n➕ 5.000,00 UZS\n📍 AO PAYNET S KOSHELKA\n💳 HUMOCARD *2618\n🕓 20:05 25.11.2026\n💰 1.394.545,04 UZS'), { amount: 5000, direction: 'in' }, 'HUMO: belgisiz balans (tiyinli) e‘tiborsiz');
 assert.equal(parseCardNotice('➕ 5 000.50 UZS').amount, null, 'kirim summasi tiyinli — avtomatik emas');
+
+// ---- Karta xabarlari to'xtasa: 12 soatdan keyin adminga bir marta ogohlantirish ----
+{
+  const { db } = mk();
+  ensureCardPool(db);
+  const H = 3_600_000;
+  assert.equal(staleNoticeAlert(db, cfg(), T0 + 20 * H), null, 'hali birorta xabar yo‘q — ogohlantirish yo‘q');
+  handleNotice(db, cfg(), notice({ msgId: 501 }), T0);
+  assert.equal(staleNoticeAlert(db, cfg(), T0 + 11 * H), null, '12 soat o‘tmagan');
+  assert.equal(staleNoticeAlert(db, cfg('off'), T0 + 13 * H), null, 'rejim o‘chiq');
+  assert.deepEqual(staleNoticeAlert(db, cfg(), T0 + 13 * H), { lastAt: T0 });
+  markStaleAlerted(db, T0, T0 + 13 * H);
+  assert.equal(staleNoticeAlert(db, cfg(), T0 + 30 * H), null, 'shu to‘xtash uchun ikkinchi marta yuborilmaydi');
+  handleNotice(db, cfg(), notice({ msgId: 502 }), T0 + 31 * H);
+  assert.equal(staleNoticeAlert(db, cfg(), T0 + 40 * H), null);
+  assert.deepEqual(staleNoticeAlert(db, cfg(), T0 + 44 * H), { lastAt: T0 + 31 * H }, 'yangi xabardan keyin yana to‘xtasa — yana ogohlantiriladi');
+}
 console.log('cardPay.test: OK');

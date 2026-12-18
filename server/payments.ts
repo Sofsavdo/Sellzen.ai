@@ -49,6 +49,15 @@ export function entitlements(db: DatabaseSync, token: string, now = Date.now()):
   return { subs, plan, now, nickname: p.nickname };
 }
 
+/** Qayta ishlatiladigan ochiq to'lov kamida shuncha vaqt qolgan bo'lsin (aks holda odam pulni o'tkazishga ulgurmaydi). */
+export const REUSE_MIN_LEFT_S = 120;
+
+/** O'quvchining shu tarif/muddat/narx uchun hali vaqti tugamagan, kartasi berilgan ochiq to'lovi (eng yangisi). */
+export function openPaymentFor(db: DatabaseSync, playerId: number, track: string, days: number, listAmount: number, now = Date.now()): PaymentRow | undefined {
+  return db.prepare(`SELECT * FROM payments WHERE player_id = ? AND track = ? AND days = ? AND COALESCE(list_amount, amount) = ? AND status IN (${OPEN_SQL})
+    AND card IS NOT NULL AND hamyon_amount IS NOT NULL AND expire_at > ? ORDER BY created_at DESC LIMIT 1`).get(playerId, track, days, listAmount, Math.floor(now / 1000) + REUSE_MIN_LEFT_S) as PaymentRow | undefined;
+}
+
 export async function createPayment(db: DatabaseSync, api: HamyonApi, token: string, track: string, days: number, now = Date.now(), env: NodeJS.ProcessEnv = process.env) {
   const p = byToken(db, token);
   const passKind = passKindOf(track);
@@ -75,14 +84,19 @@ export async function createPayment(db: DatabaseSync, api: HamyonApi, token: str
     if (!isPlan(track)) throw new ApiError(400, 'Noma’lum tarif');
     if (!PERIODS.some((x) => x.days === days)) throw new ApiError(400, 'Noma’lum muddat');
   }
-  const open = (db.prepare(`SELECT COUNT(*) AS n FROM payments WHERE player_id = ? AND status IN (${OPEN_SQL}) AND created_at > ?`).get(p.id, now - 7 * 60_000) as { n: number }).n;
-  if (open >= MAX_OPEN_PER_PLAYER) throw new ApiError(429, 'Ochiq to‘lovlaringiz ko‘p. Avval bittasini yakunlang yoki bekor qiling.');
-  const hour = (db.prepare('SELECT COUNT(*) AS n FROM payments WHERE player_id = ? AND created_at > ?').get(p.id, now - 3_600_000) as { n: number }).n;
-  if (hour >= MAX_PER_HOUR) throw new ApiError(429, 'Juda ko‘p urinish. Bir ozdan keyin qayta urinib ko‘ring.');
   const listAmount = unlock ? unlockPrice(unlock.level, env) : isPackTrack(track) ? packPrice(track, env) : passKind ? passInfo(passKind, env).price : priceFor(track as Parameters<typeof priceFor>[0], days, env);
   // Promo-chegirma (admin bergan kod): faqat tarif obunalariga (Starter/Premium/VIP, istalgan muddat); narxni SERVER hisoblaydi
   const disc = !unlock && !passKind && !isPackTrack(track) ? activeDiscount(db, p.id, now, track) : null;
   const amount = disc ? discountedPrice(listAmount, disc.percent) : listAmount;
+  // Shu tarif uchun ochiq to'lov bo'lsa (ikki marta bosish, oynani yopib qayta ochish) — yangisini ochmaymiz, o'sha karta va summani qaytaramiz.
+  // Ilgari har bosish yangi to'lov ochardi va 3 tadan keyin odam «Ochiq to'lovlaringiz ko'p» xatosiga tushib qolardi (Railway loglari, 2026-12).
+  // Summa bir xil bo'lsa yoki chegirma o'sha ochiq to'lovga band bo'lsa (shuning uchun hozir ko'rinmaydi) qaytariladi; yangi chegirma paydo bo'lgan bo'lsa — yangi to'lov.
+  const reuse = openPaymentFor(db, p.id, track, days, listAmount, now);
+  if (reuse && (reuse.amount === amount || (!disc && reuse.promo_code))) return view(reuse, now);
+  const open = (db.prepare(`SELECT COUNT(*) AS n FROM payments WHERE player_id = ? AND status IN (${OPEN_SQL}) AND created_at > ?`).get(p.id, now - 7 * 60_000) as { n: number }).n;
+  if (open >= MAX_OPEN_PER_PLAYER) throw new ApiError(429, 'Ochiq to‘lovlaringiz ko‘p. Avval bittasini yakunlang yoki bekor qiling.');
+  const hour = (db.prepare('SELECT COUNT(*) AS n FROM payments WHERE player_id = ? AND created_at > ?').get(p.id, now - 3_600_000) as { n: number }).n;
+  if (hour >= MAX_PER_HOUR) throw new ApiError(429, 'Juda ko‘p urinish. Bir ozdan keyin qayta urinib ko‘ring.');
   const id = randomBytes(12).toString('hex');
   // Avval yozib olamiz: Hamyonning prepare chaqiruvi create javobidan oldin kelib qolishi mumkin
   tx(db, () => {

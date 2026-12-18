@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { ApiError, createDb, join } from './db';
 import { HamyonError, hamyonApi, hamyonConfigFromEnv, hamyonSign, verifySign, type Created, type HamyonApi, type HamyonStatus } from './hamyon';
-import { MAX_OPEN_PER_PLAYER, approveManually, applyResult, cancelPayment, createPayment, entitlements, extend, findByCallback, grant, markPrepared, reconcile, statusFor, markClaimed, claimedUnpaid } from './payments';
+import { MAX_OPEN_PER_PLAYER, REUSE_MIN_LEFT_S, approveManually, applyResult, cancelPayment, createPayment, entitlements, extend, findByCallback, grant, markPrepared, reconcile, statusFor, markClaimed, claimedUnpaid } from './payments';
 import { monthlyPrice, priceFor, tracksOf } from './pricing';
 
 const DAY = 86_400_000;
@@ -124,10 +124,28 @@ assert.ok(entitlements(db, b.token, T0 + 3000).subs.exam! > T0);
 // Cancel callback allaqachon to'langan to'lovni bekor qilmaydi
 assert.equal(applyResult(db, pay4.id, 'cancel', {}), 'already');
 
-// Cheklov: bir vaqtda ko'p ochiq to'lov ochib bo'lmaydi
+// Shu tarifni qayta bosish (ikki marta bosish, oynani yopib qayta ochish) yangi to'lov ochmaydi: o'sha karta va summa qaytadi
 const c = join(db, 'Gulnora', T0);
-for (let i = 0; i < MAX_OPEN_PER_PLAYER; i++) await createPayment(db, f.api, c.token, 'general', 30, T0, {});
-await assert.rejects(createPayment(db, f.api, c.token, 'general', 30, T0, {}), (e: ApiError) => e.status === 429);
+const cCalls = f.calls.create;
+const c1 = await createPayment(db, f.api, c.token, 'general', 30, T0, {});
+const c1again = await createPayment(db, f.api, c.token, 'general', 30, T0 + 400, {});
+assert.equal(c1again.id, c1.id, 'o‘sha ochiq to‘lov qaytadi');
+assert.equal(c1again.pay_amount, c1.pay_amount); assert.equal(c1again.card, c1.card);
+assert.equal(f.calls.create, cCalls + 1, 'to‘lov xizmatiga ikkinchi marta murojaat qilinmaydi');
+assert.notEqual((await createPayment(db, f.api, c.token, 'general', 90, T0 + 500, {})).id, c1.id, 'boshqa muddat — alohida to‘lov');
+// Vaqti deyarli tugagan to'lov qayta ishlatilmaydi (odam pulni o'tkazishga ulgurmaydi)
+const cLate = await createPayment(db, f.api, c.token, 'general', 30, T0 + (300 - REUSE_MIN_LEFT_S + 1) * 1000, {});
+assert.notEqual(cLate.id, c1.id);
+// Bekor qilingan to'lov ham qayta ishlatilmaydi
+{
+  const g = join(db, 'Gavhar', T0);
+  const g1 = await createPayment(db, f.api, g.token, 'all', 30, T0, {});
+  await cancelPayment(db, f.api, g.token, g1.id, T0 + 1000, 'later');
+  assert.notEqual((await createPayment(db, f.api, g.token, 'all', 30, T0 + 2000, {})).id, g1.id);
+}
+// Cheklov: bir vaqtda ko'p ochiq to'lov (har xil tariflar) ochib bo'lmaydi
+assert.equal(MAX_OPEN_PER_PLAYER, 3);
+await assert.rejects(createPayment(db, f.api, c.token, 'all', 30, T0 + 600, {}), (e: ApiError) => e.status === 429);
 // Noto'g'ri kirishlar
 await assert.rejects(createPayment(db, f.api, c.token, 'hack', 30, T0, {}), (e: ApiError) => e.status === 400);
 await assert.rejects(createPayment(db, f.api, c.token, 'general', 1, T0, {}), (e: ApiError) => e.status === 400);

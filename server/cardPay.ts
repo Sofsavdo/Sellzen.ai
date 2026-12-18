@@ -15,7 +15,12 @@ import { ensureSecretTable } from './tgSession';
 // MUHIM: xabar matni formati namunalar bilan tasdiqlanmagan — parseCardNotice ehtiyotkor (shubhali xabar → "unknown", avtomatik yetkazilmaydi).
 
 export type CardPayMode = 'off' | 'capture' | 'shadow' | 'live';
-export interface CardPayConfig { mode: CardPayMode; card: string; windowMs: number; graceMs: number; sources: string[]; strategy: Strategy; reservePct: number }
+export interface CardPayConfig { mode: CardPayMode; card: string; holder: string; windowMs: number; graceMs: number; sources: string[]; strategy: Strategy; reservePct: number }
+
+/** Karta egasining ismi (mijozga karta raqami yonida ko'rsatiladi: «pul kimga ketyapti» degan ishonchsizlikni kamaytiradi). */
+export function cleanHolder(raw: unknown): string {
+  return String(raw ?? '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+}
 
 export function cardPayConfigFromEnv(env: NodeJS.ProcessEnv = process.env): CardPayConfig {
   const raw = (env.PAY_OWN_MODE ?? 'off').trim().toLowerCase();
@@ -24,7 +29,9 @@ export function cardPayConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Card
   return {
     mode,
     card: (env.PAY_OWN_CARD ?? '').trim(),
-    windowMs: mins(env.PAY_OWN_WINDOW_MIN, 15) * 60_000, // to'lov oynasi: shu vaqtgacha summa band
+    holder: cleanHolder(env.PAY_OWN_HOLDER),
+    // to'lov oynasi: shu vaqtgacha summa band. 15 daqiqa kam edi: odamlar bank ilovasini ochib ulgurmasdan vaqt tugardi (2026-12-18)
+    windowMs: mins(env.PAY_OWN_WINDOW_MIN, 30) * 60_000,
     graceMs: mins(env.PAY_OWN_GRACE_MIN, 180) * 60_000, // oyna tugagach ham shu vaqt ichida kelgan to'lov yetkaziladi
     sources: (env.TG_NOTICE_SOURCES ?? 'CardXabarBot,HUMOcardbot').split(',').map((s) => s.trim().replace(/^@/, '')).filter(Boolean),
     strategy: (env.PAY_OWN_STRATEGY ?? '').trim().toLowerCase() === 'fill' ? 'fill' : 'spread',
@@ -42,8 +49,10 @@ export function loadCardPayConfig(db: DatabaseSync, env: NodeJS.ProcessEnv = pro
   const strategy = v.get('strategy');
   const reserve = Number(v.get('reserve_pct'));
   const win = Number(v.get('window_min'));
+  const holder = v.get('holder');
   return {
     ...base,
+    holder: holder !== undefined ? cleanHolder(holder) : base.holder,
     mode: mode === 'off' || mode === 'capture' || mode === 'shadow' || mode === 'live' ? mode : base.mode,
     strategy: strategy === 'fill' || strategy === 'spread' ? strategy : base.strategy,
     reservePct: v.has('reserve_pct') && Number.isFinite(reserve) && reserve >= 0 && reserve <= 90 ? reserve : base.reservePct,
@@ -227,6 +236,23 @@ export function shadowReport(db: DatabaseSync, since: number): { hamyonPaid: num
   const wrong = wouldRows.filter((r) => r.status !== 'success').map((r) => r.id); // biz "yetkazardik", Hamyon esa yo'q
   return { hamyonPaid: paid.length, found: paid.length - missed.length, missed, wouldDeliver: wouldRows.length, wrong };
 }
+/** Karta xabarlari to'xtab qolsa (Telegram sessiyasi uzilgan, bot xabar yubormayapti) to'lovlar jimgina yoqilmay qoladi.
+ *  Oxirgi xabardan beri `staleMs` o'tgan va shu to'xtash uchun hali ogohlantirilmagan bo'lsa — oxirgi xabar vaqtini qaytaradi.
+ *  Bir to'xtash uchun bir marta: yangi xabar kelgach qayta ishlaydi. Rejim 'off' yoki hali birorta xabar bo'lmasa — null. */
+export const NOTICE_STALE_MS = 12 * 3_600_000;
+export function staleNoticeAlert(db: DatabaseSync, cfg: CardPayConfig, now = Date.now(), staleMs = NOTICE_STALE_MS): { lastAt: number } | null {
+  if (cfg.mode === 'off') return null;
+  try {
+    const last = (db.prepare('SELECT MAX(received_at) AS t FROM card_notices').get() as { t: number | null } | undefined)?.t ?? null;
+    if (!last || now - last < staleMs) return null;
+    const sent = (db.prepare("SELECT value FROM pay_config WHERE key = 'notice_alert_for'").get() as { value: string } | undefined)?.value;
+    return Number(sent) === last ? null : { lastAt: last };
+  } catch { return null; } // jadvallar hali yo'q
+}
+export function markStaleAlerted(db: DatabaseSync, lastAt: number, now = Date.now()): void {
+  db.prepare("INSERT INTO pay_config (key, value, updated_at) VALUES ('notice_alert_for', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").run(String(lastAt), now);
+}
+
 export const pruneNotices = (db: DatabaseSync, olderThanMs: number, now = Date.now()): number => Number(db.prepare('DELETE FROM card_notices WHERE received_at < ?').run(now - olderThanMs).changes);
 
 // ---------------------------------------------------------------- bitta nusxa (lease)

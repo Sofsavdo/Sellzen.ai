@@ -120,3 +120,23 @@ export async function notifyPayment(db: DatabaseSync, api: Api, event: PayEvent,
   if (!delivered) db.prepare('DELETE FROM pay_notify WHERE payment_id = ? AND event = ?').run(paymentId, event); // keyingi urinishda qayta yuboriladi
   return delivered;
 }
+
+/** Oddiy ogohlantirish adminga (masalan, karta xabarlari to'xtagani): «💳 To'lovlar» mavzusiga, guruh bo'lmasa — adminlarning shaxsiy chatiga. */
+export async function notifyAdminText(db: DatabaseSync, api: Api, text: string, env: NodeJS.ProcessEnv = process.env): Promise<boolean> {
+  const body = (chat: number, thread?: number): Record<string, unknown> => ({ chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true, ...(thread ? { message_thread_id: thread } : {}) });
+  const group = supportGroup(env, db);
+  if (group) {
+    const thread = await payTopic(db, api, group);
+    try { await api('sendMessage', body(group, thread ?? undefined)); return true; } catch (e) { console.error('[payNotify] ogohlantirish guruhga yuborilmadi:', (e as Error).message); }
+  }
+  let delivered = false;
+  for (const chat of adminChats(db, env)) { try { await api('sendMessage', body(chat)); delivered = true; } catch (e) { console.error(`[payNotify] admin ${chat} ga yuborilmadi:`, (e as Error).message); } }
+  return delivered;
+}
+
+/** Karta xabarlari to'xtagani haqidagi ogohlantirish matni. */
+export function staleNoticeText(lastAt: number): string {
+  return ['⚠️ <b>Karta xabarlari kelmayapti</b>',
+    `Oxirgi xabar: ${tashkent(lastAt)} (Toshkent vaqti). 12 soatdan beri karta botidan birorta ham xabar kelmadi, shu sabab to‘lovlar avtomatik yoqilmayotgan bo‘lishi mumkin.`,
+    'Telegramda CardXabar/HUMOcard bot xabar yuborayotganini va admin paneldagi «O‘z karta-to‘lov» bo‘limida Telegram ulanganini tekshiring. Shu orada kelgan cheklarni qo‘lda tasdiqlang.'].join('\n');
+}

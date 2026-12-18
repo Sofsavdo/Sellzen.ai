@@ -40,15 +40,19 @@ export function PaySheet() {
   const [err, setErr] = useState('');
   const [left, setLeft] = useState(0);
   const [note, setNote] = useState('');
-  const [asking, setAsking] = useState(false); // bekor qilish sababi so'rovi (hook'lar shartli return'dan oldin turishi shart)
+  // Sabab so'rovi: 'cancel' — «Bekor qilish» bosildi, 'close' — to'lov ochiq turganda oyna yopilyapti (hook'lar shartli return'dan oldin turishi shart)
+  const [asking, setAsking] = useState<false | 'cancel' | 'close'>(false);
   const [receipt, setReceipt] = useState<File | null>(null);
   const [sending, setSending] = useState(false);
   const [admin, setAdmin] = useState<string | null>('Medik005');
   useEffect(() => { void payConfig().then((c) => { if (c.admin !== undefined) setAdmin(c.admin); }).catch(() => undefined); }, []);
   const deadline = useRef(0);
+  const starting = useRef(false); // ikki marta bosilsa ikkinchi to'lov ochilmasin
 
   const begin = useCallback(async (w: { track: PayTrack; days: number }) => {
-    setErr(''); setStage('creating'); trackUser('checkout_start');
+    if (starting.current) return;
+    starting.current = true;
+    setErr(''); setStage('creating'); setAsking(false); trackUser('checkout_start');
     const attempt = async (): Promise<PayView> => createPayment(w.track, w.days);
     try {
       let v: PayView;
@@ -58,6 +62,7 @@ export function PaySheet() {
       }
       rememberOpen(v.id); setPay(v); deadline.current = Date.now() + v.expires_in * 1000; setLeft(v.expires_in); setStage('pending');
     } catch (e) { setErr((e as Error).message); setStage('error'); }
+    finally { starting.current = false; }
   }, []);
 
   useEffect(() => {
@@ -112,8 +117,9 @@ export function PaySheet() {
   const key = pay?.track ?? want?.track;
   const langUnlock = key ? /^lang_(a1|a2)_/.exec(key) : null;
   const plan = langUnlock ? { title: langUnlock[1] === 'a1' ? L('Tilni ochish: A1') : L('Tilni ochish: A2+') } : key ? (key === 'pass_day' ? { title: L('1 kunga faollashtirish') } : key === 'pass_week' ? { title: L('7 kunga faollashtirish') } : key === 'pack_voice' || key === 'pack_voice5' ? { title: L('Qo‘shimcha paket: ovozli suhbat') } : key === 'pack_writing' ? { title: L('Qo‘shimcha paket: AI Writing baholash') } : key === 'pack_speaking' ? { title: L('Qo‘shimcha paket: AI Speaking baholash') } : (key === 'lang' ? LANG_PLAN : SALE_PLANS.find((p) => p.id === key) ?? { title: TRACK_NAME[key as keyof typeof TRACK_NAME] ?? L('Obuna') })) : null;
-  const close = () => setOpen(false);
-  const cancel = (): void => { if (pay) setAsking(true); };
+  /** To'lov ochiq turganda yopilsa — nega to'lamayotganini bir bosishda so'raymiz (ilgari 85% hech narsa demay chiqib ketardi). */
+  const close = (): void => { if (stage === 'pending' && pay && !asking) setAsking('close'); else { setAsking(false); setOpen(false); } };
+  const cancel = (): void => { if (pay) setAsking('cancel'); };
   /** Bekor qilish sababini bir bosishda so'raymiz (ixtiyoriy) — nega to'lanmayotganini bilish uchun. */
   const cancelWith = async (why?: string): Promise<void> => {
     if (!pay) return;
@@ -181,20 +187,23 @@ export function PaySheet() {
               <small><CreditCard size={14} />  {L('Karta raqami')}</small>
               <span><b>{pay.card ? groupCard(pay.card) : '—'}</b><Copy size={18} /></span>
             </button>
+            {pay.holder && <p className="pay-holder">{L('Qabul qiluvchi: {0}', [pay.holder])}</p>}
             <div className={`pay-timer ${left < 60 ? 'low' : ''}`}><Clock size={16} />  {L('Qolgan vaqt:')} <b>{mm}:{ss}</b></div>
             <ol className="pay-steps">
-              <li>{L('Bank ilovangizda shu karta raqamiga shu summani o‘tkazing.')}</li>
-              <li>{L('Obuna o‘zi yoqiladi. Hech narsa bosish shart emas.')}</li>
+              <li>{L('Karta raqami va summani nusxalang, keyin bank ilovangizda «Kartaga o‘tkazma» bo‘limini oching.')}</li>
+              <li>{pay.holder ? L('Karta raqamini va aynan shu summani kiriting. Qabul qiluvchi ismi «{0}» ekanini tekshiring.', [pay.holder]) : L('Karta raqamini va aynan shu summani kiriting.')}</li>
+              <li>{L('O‘tkazgach shu oynaga qayting: obuna 1–2 daqiqada o‘zi yoqiladi, hech narsa bosish shart emas.')}</li>
             </ol>
             <p className="evidence"><Loader2 className="spin" size={14} />  {L('To‘lovingizni kutyapmiz…')}</p>
             {asking && (
-              <div className="pay-why" role="group" aria-label={L('Nega bekor qilyapsiz?')}>
-                <b>{L('Nega bekor qilyapsiz?')}</b>
+              <div className="pay-why" role="group" aria-label={asking === 'close' ? L('Nega to‘lamayapsiz?') : L('Nega bekor qilyapsiz?')}>
+                <b>{asking === 'close' ? L('Ketishdan oldin: nega to‘lamayapsiz?') : L('Nega bekor qilyapsiz?')}</b>
                 <button className="btn sm" onClick={() => void cancelWith('trust')}>{L('Kartaga o‘tkazishga ishonchim komil emas')}</button>
                 <button className="btn sm" onClick={() => void cancelWith('price')}>{L('Narx qimmat')}</button>
                 <button className="btn sm" onClick={() => void cancelWith('method')}>{L('Boshqa to‘lov usuli kerak')}</button>
                 <button className="btn sm" onClick={() => void cancelWith('later')}>{L('Keyinroq to‘layman')}</button>
                 <button className="btn sm" onClick={() => void cancelWith('other')}>{L('Boshqa sabab')}</button>
+                {asking === 'close' && <button className="btn sm" onClick={() => { setAsking(false); setOpen(false); }}>{L('To‘lovni ochiq qoldirib yopish')}</button>}
                 <button className="btn sm" onClick={() => setAsking(false)}>{L('Davom etaman')}</button>
               </div>
             )}
