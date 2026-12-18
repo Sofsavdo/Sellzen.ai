@@ -333,6 +333,7 @@ export function AdminTelegramGroups() {
       <p className="muted">{L('Guruhdagi o‘yinlar kanalda ham ishlaydi. Kanalga barcha o‘yin tugmalari bilan post chiqadi: tugma bosilganda o‘yin shu postning o‘zida boradi, yangi xabar yozilmaydi. Faqat kanal obunachilari o‘ynaydi, oxirida «Do‘stlarga yuborish» tugmasi chiqadi. Haftalik viktorina faqat guruhda qoladi.')}</p>
       <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn sm" disabled={busy || !group.botChannelAdmin} onClick={() => void postChannelGames()}>{L('Kanalga o‘yinlar postini yuborish')}</button></div>
       {!group.botChannelAdmin && <p className="muted">{L('Avval botni kanalga admin qiling (xabar yozish va tahrirlash huquqi bilan).')}</p>}
+      <ChannelGamesAuto />
     </section>
     <section className="card">
       <h3 style={{ marginTop: 0 }}>{L('Guruhda quiz')}</h3>
@@ -367,4 +368,34 @@ export function AdminTelegramGroups() {
       </div>
     </section>
   </>;
+}
+
+interface GamesAuto { settings: { enabled: boolean; hour: number }; last: { day: string; at: number } | null }
+/** Har kuni belgilangan soatda kanalga o'yinlar posti avtomatik chiqadi (Toshkent vaqti). */
+function ChannelGamesAuto() {
+  const [d, setD] = useState<GamesAuto | null>(null);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const path = '/api/admin/telegram-groups/channel-games/auto';
+  useEffect(() => { void call<GamesAuto>(undefined, path).then(setD).catch((e) => setNote({ ok: false, text: (e as Error).message })); }, []);
+  const save = (patch: Partial<GamesAuto['settings']>) => {
+    if (!d) return;
+    setD({ ...d, settings: { ...d.settings, ...patch } }); setNote(null);
+    void call<GamesAuto>({ method: 'PUT', body: JSON.stringify(patch) }, path).then((x) => { setD(x); setNote({ ok: true, text: L('Saqlandi.') }); })
+      .catch((e) => setNote({ ok: false, text: (e as Error).message }));
+  };
+  if (!d) return note ? <p className="notice">{note.text}</p> : null;
+  return <div style={{ marginTop: 12 }}>
+    <label className="limit-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+      <span><b>{L('Har kuni avtomatik yuborish')}</b></span>
+      <input type="checkbox" role="switch" checked={d.settings.enabled} onChange={(e) => save({ enabled: e.target.checked })} />
+    </label>
+    <label className="limit-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+      <span>{L('Soat (Toshkent vaqti)')}</span>
+      <select value={d.settings.hour} onChange={(e) => save({ hour: Number(e.target.value) })}>
+        {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
+      </select>
+    </label>
+    <p className="muted">{d.last ? L('Oxirgi avtomatik post: {0}', [d.last.day]) : L('Avtomatik post hali chiqmagan.')}</p>
+    {note && <p className={note.ok ? 'notice ok' : 'notice'} role="status">{note.text}</p>}
+  </div>;
 }

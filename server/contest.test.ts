@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createDb } from './db';
-import { approveEntry, contestConfig, DEFAULT_ANNOUNCE, ensureContestTables, entryStats, handleContestUpdate, likeMarkup, listEntries, postAnnouncement, ranking, recheckTopLikers, rejectEntry, setDisqualified, updateContestConfig, validLikes, winnersText, type ContestDeps } from './contest';
+import { announceTemplate, approveEntry, contestConfig, DEFAULT_ANNOUNCE, DEFAULT_TITLE, formatWhen, startNewRound, ensureContestTables, entryStats, handleContestUpdate, likeMarkup, listEntries, postAnnouncement, ranking, recheckTopLikers, rejectEntry, setDisqualified, updateContestConfig, validLikes, winnersText, type ContestDeps } from './contest';
 
 const db = createDb(':memory:');
 ensureContestTables(db);
@@ -81,7 +81,7 @@ assert.match(String(last('sendMessage').text), /kanalga chiqdi/);
 await assert.rejects(() => approveEntry(db, d, 1, T0).then(() => { throw new Error('ikki marta'); }), /ikki marta/, 'qayta tasdiqlash yangi post chiqarmaydi');
 
 // Layklar: obunachi bosadi, qayta bossa qaytariladi, obunasiz bosa olmaydi
-const like = async (who: number, at: number) => { await handleContestUpdate(db, d, cb(who, 'kl:1', { id: -1001, type: 'channel' }), at); return String(last('answerCallbackQuery').text); };
+const like = async (who: number, at: number, entry = 1) => { await handleContestUpdate(db, d, cb(who, `kl:${entry}`, { id: -1001, type: 'channel' }), at); return String(last('answerCallbackQuery').text); };
 assert.match(await like(2, T0), /qo‘shildi/);
 assert.match(await like(2, T0 + 1), /qaytarib/);
 assert.match(await like(2, T0 + 2), /qo‘shildi/);
@@ -159,5 +159,46 @@ assert.match(JSON.stringify(last('sendPhoto').reply_markup), /Konkursda qatnashi
 assert.equal(contestConfig(db).announceMessageId, ch.messageId); assert.match(String(ch.link), /t\.me\/sellzen_ai\//);
 
 assert.throws(() => updateContestConfig(db, { announceText: 'x'.repeat(1200) }), /1000/);
+
+// Sozlamalar: faqat yoqish/o'chirish birinchi konkursning tayyor e'lonini buzmaydi
+updateContestConfig(db, { autoApprove: false }, T0);
+assert.equal(contestConfig(db).announceText, DEFAULT_ANNOUNCE);
+assert.equal(contestConfig(db).title, DEFAULT_TITLE);
+assert.equal(formatWhen(Date.UTC(2027, 2, 21, 15)), '21-mart soat 20:00');
+assert.throws(() => updateContestConfig(db, { winners: 0 }), /1 dan 50/);
+assert.throws(() => updateContestConfig(db, { topic: 'a' }), /mavzusi/);
+
+// Takroriy konkurs: yangi bosqichda ro'yxat, raqam va bir kishi-bir rasm noldan; eski rasmga layk yopiq
+const oldEntry = listEntries(db, CH).find((e) => e.status === 'approved')!;
+const R2_END = Date.UTC(2027, 2, 21, 15);
+assert.throws(() => startNewRound(db, { title: 'Navro‘z konkursi', topic: 'bahor', endsAt: T0 - 1 }, T0), /kelajakda/);
+const r2 = startNewRound(db, { title: 'Navro‘z konkursi', topic: 'bahor va ingliz tili', endsAt: R2_END, winners: 3 }, T0);
+assert.equal(r2.round, 2); assert.equal(r2.active, false); assert.equal(r2.announceMessageId, null); assert.equal(r2.posterFileId, null);
+assert.equal(r2.announceText, announceTemplate(r2));
+assert.match(r2.announceText, /Navro‘z konkursi[\s\S]*Mavzu: bahor va ingliz tili[\s\S]*21-mart soat 20:00[\s\S]*3 kishi g‘olib/);
+assert.equal(listEntries(db, CH).length, 0, 'yangi konkursda ro‘yxat bo‘sh');
+await handleContestUpdate(db, d, priv(1, { text: '/konkurs' }), T0);
+assert.match(String(last('sendMessage').text), /ochiq emas/, 'yangi konkurs yoqilmaguncha rasm qabul qilinmaydi');
+updateContestConfig(db, { active: true, autoApprove: true }, T0);
+assert.equal(contestConfig(db).announceText, announceTemplate(contestConfig(db)), 'shablon e’lon saqlanadi');
+updateContestConfig(db, { winners: 5 }, T0);
+assert.match(contestConfig(db).announceText, /5 kishi g‘olib/, 'shablon g‘oliblar soni bilan yangilanadi');
+updateContestConfig(db, { announceText: 'Mening e’lonim' }, T0);
+updateContestConfig(db, { winners: 3 }, T0);
+assert.equal(contestConfig(db).announceText, 'Mening e’lonim', 'admin yozgan matn saqlanadi');
+updateContestConfig(db, { announceText: '' }, T0);
+assert.equal(contestConfig(db).customAnnounce, false);
+await handleContestUpdate(db, d, priv(1, { text: '/konkurs' }), T0);
+assert.match(String(last('sendMessage').text), /Navro‘z konkursi[\s\S]*Mavzu: bahor va ingliz tili[\s\S]*1\/3/, 'oldingi ishtirokchi yangi konkursga qatnasha oladi');
+await handleContestUpdate(db, d, priv(1, { photo: [{ file_id: 'r2' }] }), T0);
+await handleContestUpdate(db, d, priv(1, { text: 'Aziza Karimova' }), T0);
+await handleContestUpdate(db, d, cb(1, 'kr:3'), T0);
+await handleContestUpdate(db, d, cb(1, 'ksend'), T0);
+const n2 = listEntries(db, CH);
+assert.equal(n2.length, 1); assert.equal(n2[0]!.number, 1, 'raqamlash yangi konkursda 1 dan'); assert.equal(n2[0]!.status, 'approved');
+assert.match(String(last('sendPhoto').caption), /Navro‘z konkursi: ishtirokchi №1[\s\S]*21-mart soat 20:00/);
+assert.match(await like(2, T0, oldEntry.id), /yakunlandi/, 'eski konkurs rasmiga layk bosilmaydi');
+assert.match(await like(2, T0, n2[0]!.id), /qo‘shildi/);
+assert.match(winnersText(db, CH), /Navro‘z konkursi g‘oliblari[\s\S]*Aziza Karimova/);
 console.log('contest.test: ok');
 process.exit(0);

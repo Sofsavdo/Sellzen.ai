@@ -1,6 +1,7 @@
 // Kanaldagi rasm konkursi (egasi, 2026-12-18): «Konkursda qatnashish» tugmasi botga olib keladi →
 // bot rasm, ism-familiya va viloyatni so'raydi → admin tasdiqlagach (yoki avtomatik) rasm kanalga chiqadi,
-// tagida «❤️ Layk» va «📨 Do'stlarga yuborish» tugmalari yonma-yon. Layk faqat kanal obunachisiga, har bir rasmga bittadan
+// tagida «❤️ Layk» va «📨 Do'stlarga yuborish» tugmalari yonma-yon. Konkurs takrorlanadi: admin nom, mavzu, yakun vaqti,
+// g'oliblar soni, e'lon matni va posterini o'zgartiradi, «Yangi konkurs» bilan keyingi bosqichni boshlaydi. Layk faqat kanal obunachisiga, har bir rasmga bittadan
 // (qayta bosilsa qaytarib olinadi). G'oliblar: yakuniy vaqtda eng ko'p haqiqiy layk to'plagan 10 kishi.
 //
 // Halollik qoidalari (oldindan e'lon qilinadi va admin panelda ko'rinadi):
@@ -27,6 +28,14 @@ const REJECT_PREFIX = 'kx:';
 /** Toshkent vaqti bilan 2026-12-31 20:00 (UTC 15:00): layk va qabul yopiladi. Admin paneldan o'zgaradi. */
 export const DEFAULT_ENDS_AT = Date.UTC(2026, 11, 31, 15, 0);
 export const WINNERS = 10;
+export const DEFAULT_TITLE = 'Sellzen Yangi yil konkursi';
+export const DEFAULT_TOPIC = 'Sellzen haqida kreativ rasm';
+const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+/** Toshkent vaqti bilan «31-dekabr soat 20:00». */
+export function formatWhen(ms: number): string {
+  const d = new Date(ms + 5 * HOUR);
+  return `${d.getUTCDate()}-${MONTHS[d.getUTCMonth()]} soat ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+}
 const DRAFT_TTL = 24 * HOUR;
 export const FRESH_JOIN_MS = HOUR;
 export const BURST_WINDOW_MS = 10 * MIN;
@@ -58,7 +67,34 @@ export const DEFAULT_ANNOUNCE = [
   '• Layklar 31-dekabr soat 20:00 da yopiladi. Eng ko‘p layk to‘plagan 10 kishi g‘olib.',
 ].join('\n');
 
-export interface ContestConfig { active: boolean; autoApprove: boolean; endsAt: number; announceText: string; announceMessageId: number | null; posterFileId: string | null }
+export interface ContestConfig { active: boolean; autoApprove: boolean; endsAt: number; announceText: string; announceMessageId: number | null; posterFileId: string | null; title: string; topic: string; winners: number; round: number; customAnnounce: boolean }
+
+/** Yangi konkurs uchun e'lon shabloni: nom, mavzu, g'oliblar soni va yakun vaqtidan. Sovrinlarni admin o'zi yozadi. */
+export function announceTemplate(c: { title: string; topic: string; winners: number; endsAt: number }): string {
+  return [
+    `🎨 ${c.title}!`,
+    '',
+    `Mavzu: ${c.topic}. Rasm yarating, eng ko‘p layk yig‘ing va g‘olib bo‘ling.`,
+    '',
+    '🏆 Sovrinlar:',
+    '🥇 1-o‘rin: …',
+    '🥈 2-o‘rin: …',
+    '🥉 3-o‘rin: …',
+    '',
+    '📌 Qanday qatnashiladi:',
+    '1. «Konkursda qatnashish» tugmasini bosing.',
+    '2. Botga rasmingiz, ism-familiyangiz va viloyatingizni yuboring.',
+    '3. Admin tekshirgach, rasmingiz kanalga chiqadi.',
+    '4. Do‘stlaringizni kanalga taklif qiling va layk yig‘ing.',
+    '',
+    '📏 Qoidalar:',
+    '• Layk faqat kanal obunachilariga, har bir rasmga bittadan.',
+    '• Kanaldan chiqib ketganlarning layki hisobdan chiqadi.',
+    '• Bir kishi 1 ta rasm bilan qatnashadi, rasm mavzuga mos va o‘zingizniki bo‘lsin.',
+    '• Soxta akkaunt yoki sotib olingan layk aniqlansa, ishtirokchi chetlatiladi.',
+    `• Layklar ${formatWhen(c.endsAt)} da yopiladi. Eng ko‘p layk to‘plagan ${c.winners} kishi g‘olib.`,
+  ].join('\n');
+}
 
 export function ensureContestTables(db: DatabaseSync): void {
   db.exec(`CREATE TABLE IF NOT EXISTS contest_config (
@@ -81,25 +117,64 @@ export function ensureContestTables(db: DatabaseSync): void {
   CREATE TABLE IF NOT EXISTS contest_channel_members (
     tg_id INTEGER PRIMARY KEY, joined_at INTEGER, left_at INTEGER
   );`);
+  // Takroriy konkurslar (egasi, 2026-12-18): nom, mavzu, g'oliblar soni va bosqich raqami. Eski bosqich ishtirokchilari tarixda qoladi.
+  const addCol = (table: string, col: string, def: string) => {
+    if (!(db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+  };
+  addCol('contest_config', 'title', 'TEXT');
+  addCol('contest_config', 'topic', 'TEXT');
+  addCol('contest_config', 'winners', 'INTEGER');
+  addCol('contest_config', 'round', 'INTEGER NOT NULL DEFAULT 1');
+  addCol('contest_entries', 'round', 'INTEGER NOT NULL DEFAULT 1');
+  db.exec('CREATE INDEX IF NOT EXISTS contest_entries_round ON contest_entries(round, status)');
   if (!db.prepare('SELECT 1 FROM contest_config WHERE id=1').get()) db.prepare('INSERT INTO contest_config(id, ends_at, updated_at) VALUES(1, ?, ?)').run(DEFAULT_ENDS_AT, Date.now());
 }
 
 export function contestConfig(db: DatabaseSync): ContestConfig {
   const r = db.prepare('SELECT * FROM contest_config WHERE id=1').get() as any;
-  return { active: !!r.active, autoApprove: !!r.auto_approve, endsAt: Number(r.ends_at), announceText: r.announce_text || DEFAULT_ANNOUNCE, announceMessageId: r.announce_message_id == null ? null : Number(r.announce_message_id), posterFileId: r.poster_file_id ?? null };
+  const round = Number(r.round ?? 1) || 1;
+  const base = { title: r.title || DEFAULT_TITLE, topic: r.topic || DEFAULT_TOPIC, winners: Number(r.winners ?? 0) || WINNERS, endsAt: Number(r.ends_at) };
+  const fallback = round === 1 && base.title === DEFAULT_TITLE && base.topic === DEFAULT_TOPIC && base.winners === WINNERS ? DEFAULT_ANNOUNCE : announceTemplate(base);
+  return { active: !!r.active, autoApprove: !!r.auto_approve, ...base, announceText: r.announce_text || fallback, customAnnounce: !!r.announce_text, announceMessageId: r.announce_message_id == null ? null : Number(r.announce_message_id), posterFileId: r.poster_file_id ?? null, round };
+}
+const currentRound = (db: DatabaseSync) => contestConfig(db).round;
+
+const MIN_END = Date.UTC(2026, 0, 1), MAX_END = Date.UTC(2036, 0, 1);
+function readMeta(b: Record<string, unknown>, c: { title: string; topic: string; winners: number; endsAt: number }) {
+  const title = b.title === undefined ? c.title : clean(b.title, 60);
+  const topic = b.topic === undefined ? c.topic : clean(b.topic, 120);
+  const winners = b.winners === undefined ? c.winners : Number(b.winners);
+  const endsAt = b.endsAt === undefined ? c.endsAt : Number(b.endsAt);
+  if (title.length < 3) throw new ApiError(400, 'Konkurs nomi kamida 3 harf bo‘lsin');
+  if (topic.length < 3) throw new ApiError(400, 'Konkurs mavzusi kamida 3 harf bo‘lsin');
+  if (!Number.isInteger(winners) || winners < 1 || winners > 50) throw new ApiError(400, 'G‘oliblar soni 1 dan 50 gacha bo‘lsin');
+  if (!Number.isFinite(endsAt) || endsAt < MIN_END || endsAt > MAX_END) throw new ApiError(400, 'Yakun vaqti noto‘g‘ri');
+  return { title, topic, winners, endsAt };
 }
 
 export function updateContestConfig(db: DatabaseSync, b: Record<string, unknown>, now = Date.now()): ContestConfig {
   const c = contestConfig(db);
   const active = b.active === undefined ? c.active : b.active === true;
   const autoApprove = b.autoApprove === undefined ? c.autoApprove : b.autoApprove === true;
-  const endsAt = b.endsAt === undefined ? c.endsAt : Number(b.endsAt);
-  if (!Number.isFinite(endsAt) || endsAt < Date.UTC(2026, 0, 1) || endsAt > Date.UTC(2030, 0, 1)) throw new ApiError(400, 'Yakun vaqti noto‘g‘ri');
-  let text = b.announceText === undefined ? c.announceText : String(b.announceText ?? '').replace(/\r/g, '').trim();
-  if (!text) text = DEFAULT_ANNOUNCE;
-  if (text.length > 1000) throw new ApiError(400, 'E’lon matni 1000 belgidan oshmasin (Telegram rasm tagiga 1024 belgigacha ruxsat beradi)');
-  db.prepare('UPDATE contest_config SET active=?, auto_approve=?, ends_at=?, announce_text=?, updated_at=? WHERE id=1')
-    .run(Number(active), Number(autoApprove), endsAt, text === DEFAULT_ANNOUNCE ? null : text, now);
+  const meta = readMeta(b, c);
+  // Matn o'zgartirilmagan bo'lsa (shablon), u nom/mavzu/vaqt bilan birga yangilanadi; admin yozgan matn saqlanadi.
+  let text: string | null = b.announceText === undefined ? (c.customAnnounce ? c.announceText : null) : String(b.announceText ?? '').replace(/\r/g, '').trim() || null;
+  if (text && text.length > 1000) throw new ApiError(400, 'E’lon matni 1000 belgidan oshmasin (Telegram rasm tagiga 1024 belgigacha ruxsat beradi)');
+  if (text && !c.customAnnounce && text === c.announceText) text = null;
+  db.prepare('UPDATE contest_config SET active=?, auto_approve=?, ends_at=?, announce_text=?, title=?, topic=?, winners=?, updated_at=? WHERE id=1')
+    .run(Number(active), Number(autoApprove), meta.endsAt, text, meta.title, meta.topic, meta.winners, now);
+  return contestConfig(db);
+}
+
+/** Yangi konkurs bosqichi: oldingi ishtirokchilar, layklar va g'oliblar tarixda qoladi, ro'yxat va raqamlash noldan.
+ *  Konkurs o'chiq holatda boshlanadi: admin e'lon va posterni tayyorlab, keyin yoqadi. */
+export function startNewRound(db: DatabaseSync, b: Record<string, unknown>, now = Date.now()): ContestConfig {
+  const c = contestConfig(db);
+  const meta = readMeta(b, c);
+  if (meta.endsAt <= now) throw new ApiError(400, 'Yangi konkursning yakun vaqti kelajakda bo‘lsin');
+  db.prepare('UPDATE contest_config SET round=?, active=0, ends_at=?, title=?, topic=?, winners=?, announce_text=NULL, announce_message_id=NULL, poster_file_id=NULL, updated_at=? WHERE id=1')
+    .run(c.round + 1, meta.endsAt, meta.title, meta.topic, meta.winners, now);
+  db.prepare('DELETE FROM contest_drafts').run();
   return contestConfig(db);
 }
 
@@ -137,7 +212,7 @@ export function likeMarkup(db: DatabaseSync, entryId: number, channelRef: string
   const n = validLikes(db, entryId);
   const like = { text: `❤️ ${n}`, callback_data: `${LIKE_PREFIX}${entryId}` };
   const link = messageId ? postLink(channelRef, messageId) : null;
-  const share = link ? { text: '📨 Do‘stlarga yuborish', url: `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent('Sellzen konkursida shu rasmga ❤️ bosib yordam bering!')}` } : null;
+  const share = link ? { text: '📨 Do‘stlarga yuborish', url: `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent('Konkursda shu rasmga ❤️ bosib yordam bering!')}` } : null;
   return { inline_keyboard: [share ? [like, share] : [like]] };
 }
 
@@ -187,7 +262,8 @@ async function toggleLike(db: DatabaseSync, api: TgApi, q: any, channelRef: stri
   const id = Number(String(q.data).slice(LIKE_PREFIX.length));
   const e = db.prepare('SELECT * FROM contest_entries WHERE id=?').get(id) as any;
   if (!e || e.status !== 'approved') return { text: 'Bu rasm konkursda qatnashmayapti.', alert: true };
-  if (now >= contestConfig(db).endsAt) return { text: 'Konkurs yakunlandi, layklar yopilgan.', alert: true };
+  const cfg = contestConfig(db);
+  if (Number(e.round ?? 1) !== cfg.round || now >= cfg.endsAt) return { text: 'Konkurs yakunlandi, layklar yopilgan.', alert: true };
   const tgId = Number(q.from?.id);
   if (!tgId || q.from?.is_bot) return { text: 'Layk qabul qilinmadi.' };
   const member = await isMember(api, channelRef, tgId);
@@ -205,20 +281,20 @@ async function toggleLike(db: DatabaseSync, api: TgApi, q: any, channelRef: stri
 // ---------------- Ro'yxat va g'oliblar ----------------
 export interface EntryView { id: number; number: number | null; tgId: number; username: string | null; fullName: string; region: string; status: string; reason: string | null; createdAt: number; postedAt: number | null; link: string | null; stats: EntryStats }
 export function listEntries(db: DatabaseSync, channelRef: string): EntryView[] {
-  return (db.prepare(`SELECT * FROM contest_entries ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 WHEN 'disqualified' THEN 2 ELSE 3 END, created_at DESC LIMIT 1000`).all() as any[]).map((e) => ({
+  return (db.prepare(`SELECT * FROM contest_entries WHERE round=? ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 WHEN 'disqualified' THEN 2 ELSE 3 END, created_at DESC LIMIT 1000`).all(currentRound(db)) as any[]).map((e) => ({
     id: Number(e.id), number: e.number == null ? null : Number(e.number), tgId: Number(e.tg_id), username: e.username ?? null, fullName: e.full_name, region: e.region, status: e.status, reason: e.reason ?? null,
     createdAt: Number(e.created_at), postedAt: e.posted_at == null ? null : Number(e.posted_at), link: e.message_id ? postLink(channelRef, Number(e.message_id)) : null, stats: entryStats(db, Number(e.id)),
   }));
 }
 /** Haqiqiy layk bo'yicha tartib; teng bo'lsa shu songa oldinroq yetgan (oxirgi haqiqiy layki erta bo'lgan) yuqorida. */
-export function ranking(db: DatabaseSync, channelRef: string, limit = WINNERS): EntryView[] {
+export function ranking(db: DatabaseSync, channelRef: string, limit = contestConfig(db).winners): EntryView[] {
   return listEntries(db, channelRef).filter((e) => e.status === 'approved' && e.stats.valid > 0)
     .sort((a, b) => b.stats.valid - a.stats.valid || (a.stats.lastValidAt ?? 0) - (b.stats.lastValidAt ?? 0) || a.id - b.id).slice(0, limit);
 }
 export function winnersText(db: DatabaseSync, channelRef: string): string {
   const top = ranking(db, channelRef);
   const medal = (i: number) => ['🥇', '🥈', '🥉'][i] ?? '⭐';
-  const lines = ['🏆 Sellzen Yangi yil konkursi g‘oliblari!', ''];
+  const lines = [`🏆 ${contestConfig(db).title} g‘oliblari!`, ''];
   if (!top.length) lines.push('Hozircha layk to‘plagan ishtirokchi yo‘q.');
   top.forEach((e, i) => lines.push(`${medal(i)} ${i + 1}. ${e.fullName} (${e.region}) — ${e.stats.valid} ❤️`));
   lines.push('', 'Hammaga qatnashganingiz uchun rahmat! G‘oliblar bilan admin bog‘lanadi.');
@@ -226,10 +302,8 @@ export function winnersText(db: DatabaseSync, channelRef: string): string {
 }
 
 // ---------------- Kanalga chiqarish ----------------
-export function entryCaption(e: { number: number | null; full_name: string; region: string }, endsAt: number): string {
-  const d = new Date(endsAt + 5 * HOUR);
-  const when = `${d.getUTCDate()}-dekabr soat ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
-  return [`🎨 Konkurs ishtirokchisi${e.number ? ` №${e.number}` : ''}`, `👤 ${e.full_name}`, `📍 ${e.region}`, '', `❤️ Rasmga layk bosing va do‘stlaringizga yuboring! Layklar ${when} gacha sanaladi.`, '', '#SellzenKonkurs'].join('\n');
+export function entryCaption(e: { number: number | null; full_name: string; region: string }, endsAt: number, title?: string): string {
+  return [`🎨 ${title ? `${title}: ishtirokchi` : 'Konkurs ishtirokchisi'}${e.number ? ` №${e.number}` : ''}`, `👤 ${e.full_name}`, `📍 ${e.region}`, '', `❤️ Rasmga layk bosing va do‘stlaringizga yuboring! Layklar ${formatWhen(endsAt)} gacha sanaladi.`, '', '#SellzenKonkurs'].join('\n');
 }
 
 export interface ContestDeps { api: TgApi; channelRef: () => string | null; botUsername: () => string | null; isAdmin: (tgId: number) => boolean; adminTgIds: () => number[] }
@@ -240,11 +314,13 @@ export async function approveEntry(db: DatabaseSync, d: ContestDeps, id: number,
   const e = db.prepare('SELECT * FROM contest_entries WHERE id=?').get(id) as any;
   if (!e) throw new ApiError(404, 'Ishtirokchi topilmadi');
   if (e.status === 'approved' && e.message_id) return;
+  if (Number(e.round ?? 1) !== contestConfig(db).round) throw new ApiError(409, 'Bu rasm oldingi konkursga tegishli');
   if (e.status !== 'pending' && e.status !== 'rejected') throw new ApiError(409, 'Bu ishtirokchi allaqachon ko‘rib chiqilgan');
   // Ikki admin bir vaqtda bossa ikki post chiqmasin
   if (Number(db.prepare("UPDATE contest_entries SET status='posting' WHERE id=? AND status IN ('pending','rejected')").run(id).changes) !== 1) throw new ApiError(409, 'Kanalga chiqarilmoqda');
-  const number = e.number ?? Number((db.prepare('SELECT COALESCE(MAX(number),0)+1 AS n FROM contest_entries').get() as { n: number }).n);
-  const caption = entryCaption({ number, full_name: e.full_name, region: e.region }, contestConfig(db).endsAt);
+  const cfgNow = contestConfig(db);
+  const number = e.number ?? Number((db.prepare('SELECT COALESCE(MAX(number),0)+1 AS n FROM contest_entries WHERE round=?').get(Number(e.round ?? 1)) as { n: number }).n);
+  const caption = entryCaption({ number, full_name: e.full_name, region: e.region }, cfgNow.endsAt, cfgNow.title);
   try {
     const method = e.file_kind === 'document' ? 'sendDocument' : 'sendPhoto';
     const sent = await d.api(method, { chat_id: channelRef, [e.file_kind === 'document' ? 'document' : 'photo']: e.file_id, caption, reply_markup: likeMarkup(db, id, channelRef, null) }) as { message_id?: number; chat?: { id?: number } };
@@ -257,7 +333,7 @@ export async function approveEntry(db: DatabaseSync, d: ContestDeps, id: number,
   }
   const link = postLink(channelRef, Number((db.prepare('SELECT message_id FROM contest_entries WHERE id=?').get(id) as { message_id: number }).message_id));
   await d.api('sendMessage', { chat_id: e.tg_id, text: `🎉 Rasmingiz kanalga chiqdi!${link ? `\n${link}` : ''}\n\nDo‘stlaringizni kanalga taklif qiling va layk yig‘ing. Layk faqat kanal obunachilaridan sanaladi.`,
-    ...(link ? { reply_markup: { inline_keyboard: [[{ text: '📨 Do‘stlarga yuborish', url: `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent('Sellzen konkursida rasmimga ❤️ bosib yordam bering!')}` }]] } } : {}) }).catch(() => undefined);
+    ...(link ? { reply_markup: { inline_keyboard: [[{ text: '📨 Do‘stlarga yuborish', url: `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent('Konkursda rasmimga ❤️ bosib yordam bering!')}` }]] } } : {}) }).catch(() => undefined);
 }
 
 export async function rejectEntry(db: DatabaseSync, d: ContestDeps, id: number, reason: string, now = Date.now()): Promise<void> {
@@ -307,7 +383,7 @@ const draftOf = (db: DatabaseSync, tgId: number, now: number) => {
   if (r && now - Number(r.updated_at) > DRAFT_TTL) { db.prepare('DELETE FROM contest_drafts WHERE tg_id=?').run(tgId); return undefined; }
   return r as { tg_id: number; step: string; file_id: string | null; file_kind: string | null; full_name: string | null; region: string | null } | undefined;
 };
-const openEntry = (db: DatabaseSync, tgId: number) => db.prepare("SELECT * FROM contest_entries WHERE tg_id=? AND status IN ('pending','posting','approved','disqualified') ORDER BY id DESC LIMIT 1").get(tgId) as any;
+const openEntry = (db: DatabaseSync, tgId: number) => db.prepare("SELECT * FROM contest_entries WHERE tg_id=? AND round=? AND status IN ('pending','posting','approved','disqualified') ORDER BY id DESC LIMIT 1").get(tgId, currentRound(db)) as any;
 
 async function begin(db: DatabaseSync, d: ContestDeps, chatId: number, tgId: number, now: number): Promise<void> {
   const cfg = contestConfig(db), channelRef = d.channelRef();
@@ -328,7 +404,7 @@ async function begin(db: DatabaseSync, d: ContestDeps, chatId: number, tgId: num
     return;
   }
   db.prepare("INSERT INTO contest_drafts(tg_id, step, updated_at) VALUES(?, 'photo', ?) ON CONFLICT(tg_id) DO UPDATE SET step='photo', file_id=NULL, file_kind=NULL, full_name=NULL, region=NULL, updated_at=excluded.updated_at").run(tgId, now);
-  await d.api('sendMessage', { chat_id: chatId, text: '🎨 Sellzen Yangi yil konkursi\n\n1/3. Sellzen haqidagi kreativ rasmingizni yuboring (bitta rasm).', reply_markup: cancelKb });
+  await d.api('sendMessage', { chat_id: chatId, text: `🎨 ${cfg.title}\n\nMavzu: ${cfg.topic}\n\n1/3. Mavzuga mos rasmingizni yuboring (bitta rasm).`, reply_markup: cancelKb });
 }
 
 async function notifyAdmins(db: DatabaseSync, d: ContestDeps, entryId: number): Promise<void> {
@@ -346,8 +422,8 @@ async function submit(db: DatabaseSync, d: ContestDeps, chatId: number, from: an
   const cfg = contestConfig(db);
   if (!isOpen(cfg, now)) { db.prepare('DELETE FROM contest_drafts WHERE tg_id=?').run(from.id); await d.api('sendMessage', { chat_id: chatId, text: 'Konkurs yopilgan, rasm qabul qilinmadi.' }); return; }
   if (openEntry(db, Number(from.id))) { db.prepare('DELETE FROM contest_drafts WHERE tg_id=?').run(from.id); await d.api('sendMessage', { chat_id: chatId, text: 'Siz allaqachon rasm yuborgansiz. Bir kishi bitta rasm bilan qatnashadi.' }); return; }
-  const r = db.prepare("INSERT INTO contest_entries(tg_id, username, full_name, region, file_id, file_kind, status, created_at) VALUES(?,?,?,?,?,?,'pending',?)")
-    .run(from.id, from.username ? clean(from.username, 40) : null, dr.full_name, dr.region, dr.file_id, dr.file_kind ?? 'photo', now);
+  const r = db.prepare("INSERT INTO contest_entries(tg_id, username, full_name, region, file_id, file_kind, status, created_at, round) VALUES(?,?,?,?,?,?,'pending',?,?)")
+    .run(from.id, from.username ? clean(from.username, 40) : null, dr.full_name, dr.region, dr.file_id, dr.file_kind ?? 'photo', now, cfg.round);
   db.prepare('DELETE FROM contest_drafts WHERE tg_id=?').run(from.id);
   const id = Number(r.lastInsertRowid);
   if (cfg.autoApprove) {
@@ -360,7 +436,8 @@ async function submit(db: DatabaseSync, d: ContestDeps, chatId: number, from: an
 
 async function askConfirm(db: DatabaseSync, d: ContestDeps, chatId: number, tgId: number): Promise<void> {
   const dr = db.prepare('SELECT * FROM contest_drafts WHERE tg_id=?').get(tgId) as any;
-  const caption = `${entryCaption({ number: null, full_name: dr.full_name, region: dr.region }, contestConfig(db).endsAt)}\n\n— Kanalda shunday ko‘rinadi. Yuboraymi?`;
+  const cfg = contestConfig(db);
+  const caption = `${entryCaption({ number: null, full_name: dr.full_name, region: dr.region }, cfg.endsAt, cfg.title)}\n\n— Kanalda shunday ko‘rinadi. Yuboraymi?`;
   await d.api(dr.file_kind === 'document' ? 'sendDocument' : 'sendPhoto', { chat_id: chatId, [dr.file_kind === 'document' ? 'document' : 'photo']: dr.file_id, caption,
     reply_markup: { inline_keyboard: [[{ text: '✅ Yuborish', callback_data: SEND_DATA }, { text: '❌ Bekor qilish', callback_data: CANCEL_DATA }]] } });
 }

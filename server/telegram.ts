@@ -199,12 +199,21 @@ export async function syncTelegramGroupCommands(token: string, chatRef: string, 
 }
 
 /** Fayl bilan so'rov (multipart): masalan sendPhoto rasm faylini to'g'ridan-to'g'ri yuklaydi (URL orqali Telegram yuklab ololmasligi mumkin). */
-export async function tgUpload<T = unknown>(token: string, method: string, fields: Record<string, unknown>, file: { field: string; bytes: Uint8Array; name: string; type: string }, f: Fetch = fetch): Promise<T> {
+export async function tgUpload<T = unknown>(token: string, method: string, fields: Record<string, unknown>, file: { field: string; bytes: Uint8Array; name: string; type: string }, f: Fetch = fetch, timeoutMs = 45_000): Promise<T> {
   const fd = new FormData();
   for (const [k, v] of Object.entries(fields)) if (v !== undefined) fd.append(k, typeof v === 'string' ? wellFormed(v) : safeJson(v));
   fd.append(file.field, new Blob([file.bytes], { type: file.type }), file.name);
-  const r = await netRetry(() => f(`https://api.telegram.org/bot${token}/${method}`, { method: 'POST', body: fd }));
+  // Vaqt chegarasi: 2026-12-18 da kanal e'loni rasmi bilan 2 daqiqa javobsiz osilib qolgan (admin hech qanday xato ko'rmagan)
+  const started = Date.now();
+  let r: Response;
+  try { r = await f(`https://api.telegram.org/bot${token}/${method}`, { method: 'POST', body: fd, signal: AbortSignal.timeout(timeoutMs) }) as Response; }
+  catch (e) {
+    const timedOut = (e as Error)?.name === 'TimeoutError' || (e as Error)?.name === 'AbortError';
+    console.warn('[tg-upload] %s %d KB: %s (%d ms)', method, Math.round(file.bytes.length / 1024), timedOut ? 'vaqt tugadi' : (e as Error).message, Date.now() - started);
+    throw new Error(timedOut ? `Telegram ${method}: rasm ${Math.round(timeoutMs / 1000)} soniyada yuklanmadi` : `Telegram ${method}: ${(e as Error).message}`);
+  }
   const j = (await r.json().catch(() => ({}))) as { ok?: boolean; result?: T; description?: string };
+  console.log('[tg-upload] %s %d KB: %s (%d ms)', method, Math.round(file.bytes.length / 1024), j.ok ? 'ok' : (j.description ?? r.status), Date.now() - started);
   if (!j.ok) throw new Error(`Telegram ${method}: ${j.description ?? r.status}`);
   return j.result as T;
 }
