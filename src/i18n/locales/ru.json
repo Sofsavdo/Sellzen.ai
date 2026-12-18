@@ -17860,5 +17860,6 @@
  "Kanalga yuborildi.": "Отправлено в канал.",
  "Qoralama yaratildi. Endi uni yuborishingiz mumkin.": "Черновик создан. Теперь его можно отправить.",
  "So‘rovnoma hozir kanalga yuboriladi. Davom etasizmi?": "Опрос сейчас будет отправлен в канал. Продолжить?",
- "So‘rovnomalar": "Опросы"
+ "So‘rovnomalar": "Опросы",
+ "O‘zi yuboriladi: {0}": "Отправится автоматически: {0}"
 }

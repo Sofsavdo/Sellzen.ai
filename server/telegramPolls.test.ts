@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createDb } from './db';
-import { closeDuePolls, closePoll, createPoll, deletePoll, duplicatePoll, ensureTelegramPollTables, handlePollUpdate, listPolls, pollVoters, postPoll, seedAudiencePolls, updatePoll } from './telegramPolls';
+import { closeDuePolls, closePoll, createPoll, deletePoll, duplicatePoll, ensureTelegramPollTables, handlePollUpdate, listPolls, pollVoters, postPoll, postScheduledPolls, seedAudiencePolls, updatePoll } from './telegramPolls';
 
 const db = createDb(':memory:');
 ensureTelegramPollTables(db);
@@ -80,7 +80,22 @@ assert.equal(seedAudiencePolls(db2, chat, 50_000), 6);
 const seeded = listPolls(db2, chat);
 assert.equal(seeded.length, 6); assert.equal(seeded[0]!.question, 'Yoshingiz nechada?'); assert.equal(seeded[5]!.question, 'Kurs pulini odatda kim to‘laydi?');
 assert.ok(seeded.every((x) => x.target === 'channel' && x.anonymous && x.closeHours === 12 && x.status === 'draft'));
-deletePoll(db2, seeded[0]!.id);
+assert.deepEqual(seeded.map((x) => x.scheduledAt), [0, 1, 2, 3, 4, 5].map((i) => 50_000 + 5 * 60_000 + i * 3 * 3_600_000), 'har 3 soatda bittadan');
+// Bot o'zi yuboradi: vaqti kelganda bittadan, eng eskisidan
+calls.length = 0;
+assert.equal(await postScheduledPolls(db2, api, '@sellzen_ai', 50_000 + 60_000), 0, 'vaqti kelmagan');
+const quiet = console.log; console.log = () => {};
+try {
+  assert.equal(await postScheduledPolls(db2, api, '@sellzen_ai', 50_000 + 5 * 60_000), 1);
+  assert.equal(await postScheduledPolls(db2, api, '@sellzen_ai', 50_000 + 5 * 60_000), 0, 'ikkinchisi hali erta');
+} finally { console.log = quiet; }
+assert.equal(calls.length, 1); assert.equal(calls[0]!.body.chat_id, '@sellzen_ai'); assert.equal(calls[0]!.body.question, 'Yoshingiz nechada?');
+assert.equal(listPolls(db2, chat).find((x) => x.question === 'Yoshingiz nechada?')!.closeAt, 50_000 + 5 * 60_000 + 12 * 3_600_000);
+failSend = true;
+const warn = console.warn; console.warn = () => {};
+try { assert.equal(await postScheduledPolls(db2, api, '@sellzen_ai', 50_000 + 5 * 60_000 + 3 * 3_600_000), 0); } finally { console.warn = warn; failSend = false; }
+assert.equal(listPolls(db2, chat).find((x) => x.question === 'Qayerda yashaysiz?')!.status, 'draft', 'xato bo‘lsa keyin qayta uriniladi');
+deletePoll(db2, seeded[5]!.id);
 ensureTelegramPollTables(db2);
 assert.equal(seedAudiencePolls(db2, chat, 60_000), 0, 'o‘chirilgani qaytib kelmaydi');
 assert.equal(listPolls(db2, chat).length, 5);

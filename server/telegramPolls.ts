@@ -13,7 +13,7 @@ export type PollTarget = 'group' | 'channel';
 
 export interface GroupPoll {
   id: string; chatRef: string; target: PollTarget; question: string; options: string[]; anonymous: boolean; multiple: boolean;
-  status: 'draft' | 'open' | 'closed'; closeHours: number | null; closeAt: number | null;
+  status: 'draft' | 'open' | 'closed'; closeHours: number | null; closeAt: number | null; scheduledAt: number | null;
   votes: number[]; totalVoters: number; messageId: number | null;
   createdAt: number; updatedAt: number; postedAt: number | null; closedAt: number | null;
 }
@@ -33,6 +33,7 @@ export function ensureTelegramPollTables(db: DatabaseSync): void {
   CREATE TABLE IF NOT EXISTS telegram_poll_seeds (key TEXT PRIMARY KEY, at INTEGER NOT NULL);`);
   const cols = (db.prepare('PRAGMA table_info(telegram_group_polls)').all() as { name: string }[]).map((c) => c.name);
   if (!cols.includes('target')) db.exec("ALTER TABLE telegram_group_polls ADD COLUMN target TEXT NOT NULL DEFAULT 'group'");
+  if (!cols.includes('scheduled_at')) db.exec('ALTER TABLE telegram_group_polls ADD COLUMN scheduled_at INTEGER'); // qoralama shu vaqtda o'zi yuboriladi
 }
 
 const view = (r: any): GroupPoll => {
@@ -41,7 +42,7 @@ const view = (r: any): GroupPoll => {
   try { votes = JSON.parse(r.votes); } catch { /* buzilgan qiymat */ }
   return {
     id: r.id, chatRef: r.chat_ref, target: r.target === 'channel' ? 'channel' : 'group', question: r.question, options, anonymous: !!r.anonymous, multiple: !!r.multiple,
-    status: r.status, closeHours: r.close_hours === null ? null : Number(r.close_hours), closeAt: r.close_at === null ? null : Number(r.close_at),
+    status: r.status, closeHours: r.close_hours === null ? null : Number(r.close_hours), closeAt: r.close_at === null ? null : Number(r.close_at), scheduledAt: r.scheduled_at == null ? null : Number(r.scheduled_at),
     votes: options.map((_, i) => Number(votes[i] ?? 0)), totalVoters: Number(r.total_voters ?? 0), messageId: r.message_id === null ? null : Number(r.message_id),
     createdAt: Number(r.created_at), updatedAt: Number(r.updated_at), postedAt: r.posted_at === null ? null : Number(r.posted_at), closedAt: r.closed_at === null ? null : Number(r.closed_at),
   };
@@ -157,6 +158,14 @@ function logResults(p: GroupPoll): void {
   console.log('[telegram-poll] natija %s %s | %s | ovoz berganlar: %d | %s', p.target, p.id, p.question, p.totalVoters, parts.join('; '));
 }
 
+/** Rejalashtirilgan vaqti kelgan qoralamalarni yuboradi (har chaqiruvda ko'pi bilan bittasi, eng eskisidan). Xato bo'lsa qoralama qoladi va keyingi chaqiruvda qayta uriniladi. */
+export async function postScheduledPolls(db: DatabaseSync, api: TgApi, channelRef: string | null | undefined, now = Date.now()): Promise<number> {
+  const r = db.prepare("SELECT id FROM telegram_group_polls WHERE status='draft' AND scheduled_at IS NOT NULL AND scheduled_at<=? ORDER BY scheduled_at LIMIT 1").get(now) as { id: string } | undefined;
+  if (!r) return 0;
+  try { const p = await postPoll(db, api, r.id, now, channelRef); console.log('[telegram-poll] rejadagi so‘rovnoma yuborildi: %s %s | %s', p.target, p.id, p.question); return 1; }
+  catch (e) { console.warn('[telegram-poll] rejadagi so‘rovnoma yuborilmadi: %s', (e as Error).message); return 0; }
+}
+
 /** Belgilangan vaqti o'tgan ochiq so'rovnomalarni yopadi. */
 export async function closeDuePolls(db: DatabaseSync, api: TgApi, now = Date.now()): Promise<number> {
   let n = 0;
@@ -196,16 +205,22 @@ export function pollVoters(db: DatabaseSync, id: string): { name: string; option
     .map((r) => { let options: number[] = []; try { options = JSON.parse(r.ids); } catch { /* buzilgan */ } return { name: r.name || `TG ${r.tg}`, options }; });
 }
 
-/** Auditoriya so'rovnomasi (2026-12-18): kanal uchun 6 ta tayyor qoralama, 12 soatda o'zi yopiladi. Admin «Kanalga yuborish»ni bosmaguncha hech narsa yuborilmaydi.
+/** Auditoriya so'rovnomasi (2026-12-18): kanal uchun 6 ta qoralama, bot ularni navbat bilan o'zi yuboradi (AUDIENCE_GAP), har biri 12 soatda o'zi yopiladi.
  *  Bir marta qo'shiladi: admin o'chirsa, qayta paydo bo'lmaydi. */
 // Matnlar JSON'da: bu Telegram'dagi kontent, interfeys tarjima katalogiga kirmaydi
 export const AUDIENCE_POLLS_2026_12: { question: string; options: string[] }[] = audiencePollsJson;
+
+/** Auditoriya so'rovnomalari orasidagi vaqt: birinchisi ishga tushgandan 5 daqiqa keyin, keyin har 3 soatda bittadan; har biri 12 soatda o'zi yopiladi. */
+export const AUDIENCE_FIRST_DELAY = 5 * 60_000, AUDIENCE_GAP = 3 * HOUR;
 
 export function seedAudiencePolls(db: DatabaseSync, chatRef: string, now = Date.now()): number {
   const key = 'audience-2026-12';
   if (db.prepare('SELECT 1 FROM telegram_poll_seeds WHERE key=?').get(key)) return 0;
   // Ro'yxatda yuqoridan pastga savol tartibida ko'rinsin (ro'yxat updated_at bo'yicha kamayib boradi)
-  AUDIENCE_POLLS_2026_12.forEach((q, i) => createPoll(db, chatRef, { ...q, target: 'channel', anonymous: true, multiple: false, closeHours: 12 }, now + (AUDIENCE_POLLS_2026_12.length - i)));
+  AUDIENCE_POLLS_2026_12.forEach((q, i) => {
+    const p = createPoll(db, chatRef, { ...q, target: 'channel', anonymous: true, multiple: false, closeHours: 12 }, now + (AUDIENCE_POLLS_2026_12.length - i));
+    db.prepare('UPDATE telegram_group_polls SET scheduled_at=? WHERE id=?').run(now + AUDIENCE_FIRST_DELAY + i * AUDIENCE_GAP, p.id);
+  });
   db.prepare('INSERT INTO telegram_poll_seeds(key, at) VALUES(?, ?)').run(key, now);
   return AUDIENCE_POLLS_2026_12.length;
 }

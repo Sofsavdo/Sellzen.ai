@@ -68,7 +68,7 @@ import { createGameDuel, getGameDuel, roundChallengeInfo, roundRating, setPlayNa
 import { assessmentUsage, hasLangAccess, refundAssessment, requirePaidAi, useAssessment } from './entitle';
 import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, syncTelegramGroupCommands, tgApi, tgUpload, verifyInitData, verifyWidget, webhookSecret, describeDeniedUpdate } from './telegram';
 import { checkMember, CHANNEL, handleBot, type BotDeps } from './botFlow';
-import { closeDuePolls, closePoll, createPoll, deletePoll, duplicatePoll, ensureTelegramPollTables, handlePollUpdate, listPolls, pollVoters, postPoll, seedAudiencePolls, updatePoll } from './telegramPolls';
+import { closeDuePolls, closePoll, createPoll, deletePoll, duplicatePoll, ensureTelegramPollTables, handlePollUpdate, listPolls, pollVoters, postPoll, postScheduledPolls, seedAudiencePolls, updatePoll } from './telegramPolls';
 import { raceTick } from './groupRace';
 import { dailyPreview, dailySettings, dailyStats, dailyTick, ensureDailyTables, handleDailyCallback, recordDailyClick, updateDailySettings } from './dailyPost';
 import { ensureInstagramTables, igAdminView, igConfigFromEnv, igPostNow, igTick, syncInsights, updateIgSettings } from './instagram';
@@ -159,7 +159,7 @@ ensureTelegramGroupTables(db); // Sellzen Telegram guruh moderatsiyasi va taklif
 ensureDailyTables(db); // kanal va guruhga kunlik chorlov xabari (soat 20:00)
 ensureInstagramTables(db); // Instagram: kunlik post (admin yoqsa) va profil tahlili
 ensureTelegramPollTables(db); // guruh so'rovnomalari (admin panel)
-{ const g = listTelegramGroups(db)[0]; if (g) { const n = seedAudiencePolls(db, g.chatRef); if (n) console.log('[telegram-poll] auditoriya so‘rovnomasi: %d ta qoralama qo‘shildi (kanal, 12 soat)', n); } }
+{ const g = listTelegramGroups(db)[0]; if (g) { const n = seedAudiencePolls(db, g.chatRef); if (n) console.log('[telegram-poll] auditoriya so‘rovnomasi: %d ta qoralama qo‘shildi (kanal, har 3 soatda bittadan, har biri 12 soat)', n); } }
 startAutoBackup(DB_FILE); // kunlik zaxira nusxa: <DB papkasi>/backups, 14 kun
 expireIdleSessions(db); setInterval(() => expireIdleSessions(db), 86_400_000).unref(); purgeCreatorData(db); setInterval(() => purgeCreatorData(db), 86_400_000).unref(); // creator click/barmoq izi saqlash muddati
 // Mukofotni avtomatik hisoblash: yoqilgan qoida bo'lsagina; yozuvlar faqat "kutilmoqda" (admin tasdiqlamaguncha hech narsa o'tmaydi). Har 6 soatda; kutish davri (hold) o'tgan hodisalar olinadi.
@@ -288,7 +288,12 @@ if (bot) {
   setTimeout(() => void tickGroupRewards(), 60_000).unref();
   setInterval(() => void tickGroupRewards(), 3_600_000).unref();
   // Haftalik taklif g'oliblari e'loni (admin yoqqan bo'lsa, belgilangan kun va soatda)
-  setInterval(() => { void closeDuePolls(db, (m, b) => tgApi(bot.token, m, b)).then((n) => { if (n) console.log('[telegram-poll] vaqti o‘tgan so‘rovnoma yopildi: %d', n); }).catch(() => undefined); }, 5 * 60_000).unref();
+  // So'rovnomalar: rejadagi qoralamani yuborish, vaqti o'tganini yopish (har 5 daqiqada)
+  setInterval(() => {
+    const api = (m: string, b: Record<string, unknown>) => tgApi(bot.token, m, b);
+    void postScheduledPolls(db, api, listTelegramGroups(db)[0]?.channelRef).catch(() => 0)
+      .then(() => closeDuePolls(db, api)).then((n) => { if (n) console.log('[telegram-poll] vaqti o‘tgan so‘rovnoma yopildi: %d', n); }).catch(() => undefined);
+  }, 5 * 60_000).unref();
   // «Tez tarjima» o'yini: 20 soniyasi tugagan so'zni yopib, keyingisiga o'tkazadi
   let raceBusy = false;
   setInterval(() => { if (raceBusy) return; raceBusy = true; void raceTick(db, (m, b) => tgApi(bot.token, m, b)).catch(() => undefined).finally(() => { raceBusy = false; }); }, 5_000).unref();

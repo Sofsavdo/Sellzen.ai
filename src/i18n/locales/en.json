@@ -17860,5 +17860,6 @@
  "Kanalga yuborildi.": "Sent to the channel.",
  "Qoralama yaratildi. Endi uni yuborishingiz mumkin.": "Draft created. You can now send it.",
  "So‘rovnoma hozir kanalga yuboriladi. Davom etasizmi?": "The poll will be sent to the channel now. Continue?",
- "So‘rovnomalar": "Polls"
+ "So‘rovnomalar": "Polls",
+ "O‘zi yuboriladi: {0}": "Sends automatically: {0}"
 }

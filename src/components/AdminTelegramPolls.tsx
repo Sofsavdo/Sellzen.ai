@@ -5,7 +5,7 @@ import { L } from '../i18n';
 
 interface Poll {
   id: string; target: 'group' | 'channel'; question: string; options: string[]; anonymous: boolean; multiple: boolean;
-  status: 'draft' | 'open' | 'closed'; closeHours: number | null; closeAt: number | null;
+  status: 'draft' | 'open' | 'closed'; closeHours: number | null; closeAt: number | null; scheduledAt: number | null;
   votes: number[]; totalVoters: number; createdAt: number; postedAt: number | null; closedAt: number | null;
 }
 interface Draft { id: string | null; target: 'group' | 'channel'; question: string; options: string[]; anonymous: boolean; multiple: boolean; closeHours: string }
@@ -99,7 +99,7 @@ export function AdminTelegramPolls() {
         const total = p.votes.reduce((a, b) => a + b, 0);
         return <div key={p.id} className="limit-row" style={{ display: 'grid', gap: 8, marginTop: 12 }}>
           <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}><b>{p.question}</b><span className="muted">{statusText[p.status]}</span></div>
-          <small className="muted">{p.target === 'channel' ? L('Kanal') : L('Guruh')} · {p.anonymous ? L('Anonim') : L('Ochiq ovoz')}{p.multiple ? ` · ${L('bir nechta javob')}` : ''} · {L('Yuborilgan: {0}', [when(p.postedAt)])}{p.closeAt && p.status === 'open' ? ` · ${L('Yopiladi: {0}', [when(p.closeAt)])}` : ''}{p.closedAt ? ` · ${L('Yopilgan: {0}', [when(p.closedAt)])}` : ''}</small>
+          <small className="muted">{p.target === 'channel' ? L('Kanal') : L('Guruh')} · {p.anonymous ? L('Anonim') : L('Ochiq ovoz')}{p.multiple ? ` · ${L('bir nechta javob')}` : ''} · {p.status === 'draft' && p.scheduledAt ? L('O‘zi yuboriladi: {0}', [when(p.scheduledAt)]) : L('Yuborilgan: {0}', [when(p.postedAt)])}{p.closeAt && p.status === 'open' ? ` · ${L('Yopiladi: {0}', [when(p.closeAt)])}` : ''}{p.closedAt ? ` · ${L('Yopilgan: {0}', [when(p.closedAt)])}` : ''}</small>
           {p.options.map((o, i) => { const v = p.votes[i] ?? 0, pct = total ? Math.round(v / total * 100) : 0; return <div key={i} style={{ display: 'grid', gap: 2 }}>
             <div className="row" style={{ justifyContent: 'space-between' }}><span>{o}</span><span className="muted">{p.status === 'draft' ? '' : `${v} · ${pct}%`}</span></div>
             {p.status !== 'draft' && <div className="invite-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={o}><i style={{ width: `${pct}%` }} /></div>}
