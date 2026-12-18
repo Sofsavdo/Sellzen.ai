@@ -3,7 +3,8 @@ import { ApiError, byToken, createDb, join } from './db';
 import type { HamyonApi } from './hamyon';
 import { applyResult, createPayment, grant } from './payments';
 import { addCall, voiceLeft, planMonthSeconds } from './callMinutes';
-import { assessLimit, refundAssessment, requirePaidAi, useAssessment } from './entitle';
+import { assessLimit, planOf, refundAssessment, requirePaidAi, useAssessment } from './entitle';
+import { grantFree } from './passes';
 import { packLeft, publicPacks } from './packs';
 import { applyVoicePacksV2, ensureSettings, updateSettings } from './settings';
 
@@ -60,6 +61,17 @@ const vip = mk('Vip');
 grant(db, 'Vip', 'premium', 30, T0);
 await assert.rejects(() => createPayment(db, api, vip.token, 'pack_voice', 0, T0 + 5, {}), (e) => e instanceof ApiError && e.status === 409);
 await buy(vip, 'pack_speaking', T0 + 6); assert.equal(packLeft(db, vip.id, 'speaking'), 5);
+
+// Promo/taklif kunlari yoki Kun/Hafta pass bor (oylik to'lov yo'q): ovoz paketi sotiladi (2026-12-18), Writing/Speaking — yo'q
+const pas = mk('Pass');
+grantFree(db, pas.id, 3, 10, 'promo', T0);
+assert.equal(planOf(db, pas.id, T0 + 1), 'general');
+await assert.rejects(() => createPayment(db, api, pas.token, 'pack_writing', 0, T0 + 1, {}), (e) => e instanceof ApiError && e.status === 409);
+await buy(pas, 'pack_voice5', T0 + 2); assert.equal(packLeft(db, pas.id, 'voice'), 300);
+assert.equal(voiceLeft(db, pas.id, 'general', T0 + 3), 600 + 300, 'pass daqiqasi + paket');
+addCall(db, pas.id, 500, T0 + 4); assert.equal(packLeft(db, pas.id, 'voice'), 300, 'pass daqiqasi tugamaguncha paket tegilmaydi');
+addCall(db, pas.id, 250, T0 + 5); assert.equal(packLeft(db, pas.id, 'voice'), 150, 'pass tugagach ortiqcha 150 s paketdan');
+assert.equal(voiceLeft(db, pas.id, 'general', T0 + 6), 150);
 
 // Adminda eski 35 000 saqlangan bo'lsa — ishga tushganda bir marta 18 000 ga o'tadi; boshqa narx qo'yilgan bo'lsa tegilmaydi
 const seeded = (price: number) => { const d = createDb(':memory:'); d.exec('CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value REAL NOT NULL, updated_at INTEGER NOT NULL, updated_by INTEGER)'); d.prepare("INSERT INTO app_settings (key, value, updated_at) VALUES ('PACK_VOICE_PRICE', ?, 1)").run(price); return d; };

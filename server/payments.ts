@@ -81,7 +81,8 @@ export async function createPayment(db: DatabaseSync, api: HamyonApi, token: str
     // lekin VIP'ga sotilmaydi (kunlik limit)
     if (packPrice(track, env) <= 0) throw new ApiError(400, 'Noma’lum tarif');
     const planNow = planOf(db, p.id, now), voicePack = packKindOf(track) === 'voice';
-    if ((planNow === null && !voicePack) || isPassOnly(db, p.id, now)) throw new ApiError(409, 'Paketlar faqat oylik tarifi bor o‘quvchilar uchun.');
+    // Ovoz paketi — hammaga (bepul, Kun/Hafta pass, promo/taklif kunlari ham), VIP'dan tashqari (egasi, 2026-12-18: «paketlar hamma uchun ochiq»)
+    if (!voicePack && (planNow === null || isPassOnly(db, p.id, now))) throw new ApiError(409, 'Paketlar faqat oylik tarifi bor o‘quvchilar uchun.');
     if (voicePack && planNow === 'premium') throw new ApiError(409, 'VIP tarifida ovoz kunlik yangilanadi — paket kerak emas.');
     days = 0;
   } else if (passKind) {

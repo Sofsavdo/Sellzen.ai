@@ -41,7 +41,12 @@ export function addCall(db: DatabaseSync, playerId: number, seconds: number, now
       if (over > 0) takePack(db, playerId, 'voice', over);
     }
   } catch { /* paket hisobi asosiy hisobni buzmasin */ }
-  if (isPassOnly(db, playerId, now)) spendPass(db, playerId, seconds, now); // pass daqiqasi alohida hisoblanadi
+  if (isPassOnly(db, playerId, now)) { // pass daqiqasi alohida hisoblanadi; pass daqiqasi tugagach — sotib olingan ovoz paketidan
+    const passLeft = passVoice(db, playerId, now).left;
+    spendPass(db, playerId, seconds, now);
+    const over = Math.max(0, seconds - passLeft);
+    if (over > 0) try { takePack(db, playerId, 'voice', over); } catch { /* paket hisobi asosiy hisobni buzmasin */ }
+  }
 }
 /** Obunachining shu oyda qolgan soniyalari (obuna bo'lmasa 0). */
 export function callLeft(db: DatabaseSync, playerId: number, subscribed: boolean, now = Date.now(), total = callMonthSeconds()): number {
@@ -62,6 +67,6 @@ export function voiceUsedToday(db: DatabaseSync, playerId: number, now = Date.no
 export function voiceLeft(db: DatabaseSync, playerId: number, plan: string | null, now = Date.now()): number {
   if (!plan) return packLeft(db, playerId, 'voice'); // bepul o'quvchi — faqat sotib olingan paket (2026-12-15)
   if (plan === 'premium') return Math.max(0, premiumDailySeconds() - voiceUsedToday(db, playerId, now));
-  if (plan === 'general' && isPassOnly(db, playerId, now)) return passVoice(db, playerId, now).left; // Kun/Hafta pass: cheklangan daqiqa
+  if (plan === 'general' && isPassOnly(db, playerId, now)) return passVoice(db, playerId, now).left + packLeft(db, playerId, 'voice'); // Kun/Hafta pass: cheklangan daqiqa + paket
   return callLeft(db, playerId, true, now, planMonthSeconds(plan)) + packLeft(db, playerId, 'voice'); // + sotib olingan paket
 }

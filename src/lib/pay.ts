@@ -4,6 +4,7 @@ import { applyServerPlans, getProfile } from './store';
 import type { TrackId } from './types';
 import { applyServerLimits, type PayPlanId } from '../config';
 import { L } from '../i18n';
+import { webApp } from './telegram';
 
 export interface PackInfo { track: 'pack_voice5' | 'pack_voice' | 'pack_writing' | 'pack_speaking'; kind: 'voice' | 'writing' | 'speaking'; price: number; qty: number }
 export interface PayConfig { enabled: boolean; demo: boolean; methods?: { tez: boolean; card: boolean }; admin?: string | null; packs?: PackInfo[]; promo?: { startsAt: number | null; endsAt: number | null; now: number }; limits?: import('../config').ServerLimits; periods: { days: number; label: string; note?: string | null; prices: Record<PayPlanId, number> }[] }
@@ -14,6 +15,8 @@ export type PayMethod = 'card' | 'tez';
 /** lang_a1_ru — bitta tilning A1 qismi (bir martalik), lang_a2_ru — A2+ (30 kun). */
 export type PayTrack = PayPlanId | 'pass_day' | 'pass_week' | 'pack_voice5' | 'pack_voice' | 'pack_writing' | 'pack_speaking' | `lang_${'a1' | 'a2'}_${'ko' | 'de' | 'ru' | 'tr'}`;
 export const PAY_EVENT = 'sellzen:pay';
+/** TezCheck sahifasi ochilgach: fonda to'lov holatini kuzatishni boshlash. */
+export const PAY_WATCH_EVENT = 'sellzen:pay-watch';
 const OPEN_KEY = 'bandly.pay.open';
 
 let cfg: Promise<PayConfig> | null = null;
@@ -66,11 +69,15 @@ export function openPayPage(url: string): void {
   if (wa?.openLink) { try { wa.openLink(url); return; } catch { /* quyida oddiy usul */ } }
   window.open(url, '_blank', 'noopener');
 }
-/** TezCheck to'lov sahifasiga shu oynaning o'zida o'tadi: «Orqaga» yoki to'lovdan keyin saytga qaytadi. */
-export function goToPayPage(url: string): boolean {
+/** TezCheck to'lov sahifasi. Saytda — shu oynaning o'zida ('tab': «Orqaga» yoki to'lovdan keyin saytga qaytadi).
+ *  Telegram Mini App ichida — Telegram'ning o'z brauzerida ('tg'): Mini App boshqa saytga o'zi o'tmaydi, ochiq qoladi va to'lovni kutadi
+ *  (Railway loglari, 2026-12-18: Android Telegram'da sahifa ochildi, lekin Mini App joyida qoldi). */
+export function goToPayPage(url: string): 'tab' | 'tg' | false {
   if (!/^https:\/\//.test(url)) return false;
+  const wa = webApp();
+  if (wa?.openLink) { try { wa.openLink(url); return 'tg'; } catch { /* quyida oddiy usul */ } }
   window.location.assign(url);
-  return true;
+  return 'tab';
 }
 export const payStatus = (id: string): Promise<PayView> => api<PayView>(`/api/pay/status/${id}`, { headers: hdr() });
 /** «To'ladim»: chek rasmi bilan (egasi, 2026-12-15) — chek adminga boradi, admin tekshirib obunani ochadi. */
