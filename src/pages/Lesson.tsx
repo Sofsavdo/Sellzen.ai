@@ -231,7 +231,7 @@ export default function LessonPage({ id }: { id: string }) {
             <div className="game-done">
               <h3><Flame size={18} /> {L('Mashq tugadi!')}</h3>
               <p className="muted">{L('+{0} XP · eng uzun combo ×{1}', [play.xp, play.maxCombo])}</p>
-              <button className="btn primary block" onClick={finishPractice}>{L('Gapirish mashqiga o‘tish')} <ArrowRight size={14} /></button>
+              <button className="btn primary block" onClick={finishPractice}>{!lesson.skipSpeak ? L('Gapirish mashqiga o‘tish') : lesson.writing ? L('Yozish mashqiga o‘tish') : L('Yakuniy tekshiruvga o‘tish')} <ArrowRight size={14} /></button>
             </div>
           )}
           {relearn !== null && relearnPanel()}
@@ -241,14 +241,22 @@ export default function LessonPage({ id }: { id: string }) {
       {started && step === 'speak' && (
         <section className="card">
           <LessonSpeak sentences={lesson.examples.map((e) => e.en)} onDone={() => setSpeakDone(true)} />
-          <button className="btn primary" style={{ marginTop: 14 }} disabled={!speakDone} onClick={() => setStep(lesson.writing ? 'write' : 'check')}>{lesson.writing ? L('Yozish mashqiga o‘tish') : L('Yakuniy tekshiruvga o‘tish')} <ArrowRight size={14} /></button>
+          <div className="row" style={{ marginTop: 14 }}>
+            <button className="btn primary" disabled={!speakDone} onClick={() => setStep(lesson.writing ? 'write' : 'check')}>{lesson.writing ? L('Yozish mashqiga o‘tish') : L('Yakuniy tekshiruvga o‘tish')} <ArrowRight size={14} /></button>
+            {/* Gapirish baholanmaydi: mikrofon ishlamasa (Telegram WebView, ruxsat yo'q) o'quvchi darsda qotib qolmasin (o'quvchi, 2026-12-18) */}
+            {!speakDone && <button className="btn" onClick={() => setStep(lesson.writing ? 'write' : 'check')}>{L('Mikrofonsiz davom etish')}</button>}
+          </div>
         </section>
       )}
 
       {started && step === 'write' && lesson.writing && (
         <section className="card">
           <LessonWrite task={lesson.writing} autoFocus onDone={() => setWriteDone(true)} onFail={() => setWriteFails((n) => n + 1)} />
-          <button className="btn primary" style={{ marginTop: 14 }} disabled={!writeDone && writeFails < 3} onClick={() => setStep('check')}>{!writeDone && writeFails >= 3 ? L('Baribir davom etish') : L('Yakuniy tekshiruvga o‘tish')} <ArrowRight size={14} /></button>
+          <div className="row" style={{ marginTop: 14 }}>
+            <button className="btn primary" disabled={!writeDone} onClick={() => setStep('check')}>{L('Yakuniy tekshiruvga o‘tish')} <ArrowRight size={14} /></button>
+            {/* Qoidaviy tekshiruv qattiq (IELTS: aniq iboralar talab qilinadi): bir urinishdan keyin baribir davom etish mumkin */}
+            {!writeDone && writeFails >= 1 && <button className="btn" onClick={() => setStep('check')}>{L('Baribir davom etish')}</button>}
+          </div>
         </section>
       )}
 

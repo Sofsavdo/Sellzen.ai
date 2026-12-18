@@ -8,6 +8,7 @@ import { PAY_EVENT, PAY_WATCH_EVENT, type PayMethod, type PayTrack, createPaymen
 import { JoinForm } from './JoinForm';
 import { AdminContact } from './AdminContact';
 import { L } from '../i18n';
+import { webApp } from '../lib/telegram';
 
 type Stage = 'account' | 'method' | 'creating' | 'pending' | 'success' | 'ended' | 'error' | 'receipt' | 'sent';
 
@@ -136,7 +137,10 @@ export function PaySheet() {
     window.addEventListener('pageshow', onShow);
     window.addEventListener(PAY_WATCH_EVENT, resume);
     document.addEventListener('visibilitychange', onVisible);
-    return () => { stop = true; if (watch) clearTimeout(watch); window.removeEventListener('pageshow', onShow); window.removeEventListener(PAY_WATCH_EVENT, resume); document.removeEventListener('visibilitychange', onVisible); };
+    // Telegram (Bot API 8+): Mini App yana oldinga chiqqanda — WebView'da visibilitychange har doim kelmaydi
+    const wa = webApp();
+    try { wa?.onEvent?.('activated', resume); } catch { /* eski Telegram */ }
+    return () => { stop = true; if (watch) clearTimeout(watch); window.removeEventListener('pageshow', onShow); window.removeEventListener(PAY_WATCH_EVENT, resume); document.removeEventListener('visibilitychange', onVisible); try { wa?.offEvent?.('activated', resume); } catch { /* */ } };
   }, []);
 
   // Taymer

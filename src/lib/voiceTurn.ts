@@ -7,6 +7,9 @@ import { L } from '../i18n';
 import { SpeechError, type TurnOptions, type TurnResult } from './speech';
 import { coachStatusOrNull } from './coach';
 
+/** Mikrofon ochilishini ko'pi bilan shuncha kutamiz (ruxsat oynasi chiqsa ham yetadi). */
+export const MIC_OPEN_MS = 15_000;
+
 type Mic = { stream: MediaStream; ctx: AudioContext; an: AnalyserNode; buf: Float32Array; floor: number };
 let mic: Mic | null = null;
 
@@ -46,7 +49,14 @@ async function openMic(): Promise<Mic> {
   try { ctx = new AudioContext(); void ctx.resume().catch(() => undefined); } catch { ctx = null; }
   let stream: MediaStream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    // Ba'zi Telegram (Android WebView) va ilova ichidagi brauzerlarda getUserMedia hech qachon javob bermaydi —
+    // «Tinglayapman…» qotib, dars 3-bosqichida javob berib bo'lmasdi (o'quvchi, 2026-12-18). 15 soniyadan keyin to'xtatamiz.
+    const ask = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    let late = false;
+    void ask.then((st) => { if (late) st.getTracks().forEach((t) => t.stop()); }, () => undefined);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try { stream = await Promise.race([ask, new Promise<never>((_, rej) => { timer = setTimeout(() => { late = true; rej(new DOMException('mic timeout', 'TimeoutError')); }, MIC_OPEN_MS); })]); }
+    finally { clearTimeout(timer); }
   } catch (e) {
     void ctx?.close().catch(() => undefined);
     const n = (e as DOMException).name;

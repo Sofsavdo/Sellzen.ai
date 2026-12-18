@@ -17,8 +17,14 @@ interface TgWebApp {
 declare global { interface Window { Telegram?: { WebApp?: TgWebApp }; sellzenTgAuth?: (u: unknown) => void } }
 
 const loadScript = (src: string, ms = 4000): Promise<void> => new Promise((resolve) => {
+  if (window.Telegram?.WebApp) { resolve(); return; } // index.html allaqachon yuklagan
+  const done = () => resolve(); setTimeout(done, ms);
+  // index.html <head> da boshlangan yuklash (id="tg-sdk"): ikkinchi marta yuklamaymiz, tugashini kutamiz
+  const early = document.getElementById('tg-sdk');
+  if (early?.dataset.done) { resolve(); return; }
+  if (early) { early.addEventListener('load', done); early.addEventListener('error', done); return; }
   const s = document.createElement('script'); s.src = src; s.async = true;
-  const done = () => resolve(); s.onload = done; s.onerror = done; setTimeout(done, ms);
+  s.onload = done; s.onerror = done;
   document.head.appendChild(s);
 });
 

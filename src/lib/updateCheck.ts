@@ -16,6 +16,17 @@ export async function isStale(): Promise<boolean> {
   } catch { return false; }
 }
 
+/** Ilova chizilishidan OLDIN (yuklanish ekrani ko'rinib turganda): eski nusxa bo'lsa — darhol yangilanadi.
+ *  Avval sayt chizilib, 2–3 soniyadan keyin qayta yuklanardi (egasi, 2026-12-18: «oq ekran, sayt, silkinib yana oq ekran»). */
+export async function reloadIfStale(ms = 2500): Promise<boolean> {
+  if (!import.meta.env.PROD) return false;
+  const stale = await Promise.race([isStale(), new Promise<boolean>((r) => setTimeout(() => r(false), ms))]);
+  if (!stale) return false;
+  try { if (Date.now() - Number(sessionStorage.getItem(KEY) || 0) < 5 * 60_000) return false; sessionStorage.setItem(KEY, String(Date.now())); } catch { return false; }
+  location.reload();
+  return true;
+}
+
 export function useStaleBuild(): { stale: boolean; update: () => void } {
   const [stale, setStale] = useState(false);
   useEffect(() => {
