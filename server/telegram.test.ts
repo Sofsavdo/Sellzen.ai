@@ -149,6 +149,11 @@ assert.notEqual(webhookSecret(TOKEN), webhookSecret(TOKEN + 'x'));
   assert.equal(fd.get('chat_id'), '5'); assert.equal(fd.get('caption'), 'hi');
   assert.deepEqual(JSON.parse(String(fd.get('reply_markup'))), { inline_keyboard: [[{ text: 'x', url: 'https://a' }]] });
   assert.equal((fd.get('photo') as File).name, 'w.jpg'); assert.equal(r.photo[1]!.file_id, 'big');
+  // Telegram javob bermasa, yuklash osilib qolmaydi: vaqt tugagach tushunarli xato qaytadi
+  const hang = ((_u: string, init: { signal: AbortSignal }) => new Promise((_ok, bad) => { init.signal.addEventListener('abort', () => bad(init.signal.reason)); })) as never;
+  const t0 = Date.now(), keep = setTimeout(() => undefined, 3000); // AbortSignal.timeout jarayonni ushlab turmaydi
+  await assert.rejects(tgUpload('t', 'sendPhoto', { chat_id: 5 }, { field: 'photo', bytes: new Uint8Array([1, 2]), name: 'w.jpg', type: 'image/jpeg' }, hang, 150), /soniyada yuklanmadi/);
+  assert.ok(Date.now() - t0 < 2000, 'vaqt chegarasida to‘xtadi'); clearTimeout(keep);
 }
 console.log('telegram.test: OK');
 // Profil rasmi: faqat Telegram https manzillari

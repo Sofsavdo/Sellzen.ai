@@ -1,4 +1,4 @@
-import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { resolvePersona, coachTurn, once, MAX_HISTORY, buildLivePrompt, liveKickoff } from './coach';
 import { enqueueMemoryJob, ensureMemoryTable, getMemory, memoryForPrompt, runMemoryJobs } from './coachMemory';
 import { tzDay, tzDayStart } from './day';
@@ -71,7 +71,8 @@ import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, syncT
 import { checkMember, CHANNEL, handleBot, type BotDeps } from './botFlow';
 import { closeDuePolls, closePoll, createPoll, deletePoll, duplicatePoll, ensureTelegramPollTables, handlePollUpdate, listPolls, pollVoters, postPoll, postScheduledPolls, seedAudiencePolls, updatePoll } from './telegramPolls';
 import { raceTick } from './groupRace';
-import { adminTgIds, approveEntry, contestConfig, ensureContestTables, handleContestUpdate, listEntries, postAnnouncement, postWinners, ranking, recheckTopLikers, rejectEntry, setDisqualified, updateContestConfig, type ContestDeps } from './contest';
+import { channelGamesSettings, channelGamesTick, ensureChannelGamesTables, lastChannelGamesPost, updateChannelGamesSettings } from './channelGamesDaily';
+import { adminTgIds, approveEntry, contestConfig, ensureContestTables, handleContestUpdate, listEntries, postAnnouncement, postWinners, ranking, recheckTopLikers, rejectEntry, setDisqualified, startNewRound, updateContestConfig, type ContestDeps } from './contest';
 import { dailyPreview, dailySettings, dailyStats, dailyTick, ensureDailyTables, handleDailyCallback, recordDailyClick, updateDailySettings } from './dailyPost';
 import { ensureInstagramTables, igAdminView, igConfigFromEnv, igPostNow, igTick, syncInsights, updateIgSettings } from './instagram';
 import { tierRewardText, activeInviterStats, activeTelegramReferralTerms, announceWinnersTick, buildWinnersPost, publishWinners, postGroupMenu, startGroupQuiz, startGroupRace, createGroupInvite, postChannelGames, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, groupMembership, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
@@ -159,6 +160,7 @@ function botLangOf(tgId: number): string | undefined {
 ensureSettings(db); // admin paneldagi limitlar va narxlar (Railway qiymatidan ustun)
 ensureTelegramGroupTables(db); // Sellzen Telegram guruh moderatsiyasi va taklif kampaniyasi
 ensureDailyTables(db); // kanal va guruhga kunlik chorlov xabari (soat 20:00)
+ensureChannelGamesTables(db); // kanalga har kuni o'yinlar posti (standart 10:00)
 ensureInstagramTables(db); // Instagram: kunlik post (admin yoqsa) va profil tahlili
 ensureTelegramPollTables(db); // guruh so'rovnomalari (admin panel)
 ensureContestTables(db); // kanaldagi rasm konkursi
@@ -269,6 +271,22 @@ if (bot) setupBot(bot, fetch, { onUsername: (u) => { botUsername = u; } }).then(
     console.log('Telegram bot rasmi yangilandi');
   } catch (e) { console.error('Telegram bot rasmi:', (e as Error).message); }
 }).catch((e) => console.error('Telegram bot sozlanmadi:', (e as Error).message));
+/** Kanal e'loni rasmi Telegram'ga yuklanmasa, rasm 10 daqiqaga saytdan beriladi va Telegram o'zi havoladan oladi. */
+const posterLinks = new Map<string, { bytes: Uint8Array; type: string; until: number }>();
+async function uploadOrLink(token: string, publicUrl: string | undefined, method: string, fields: Record<string, unknown>, file: { field: string; bytes: Uint8Array; name: string; type: string }): Promise<any> {
+  try { return await tgUpload(token, method, fields, file); }
+  catch (e) {
+    if (!publicUrl || method !== 'sendPhoto') throw e;
+    const now = Date.now();
+    for (const [k, v] of posterLinks) if (v.until < now) posterLinks.delete(k);
+    const key = randomBytes(16).toString('hex');
+    posterLinks.set(key, { bytes: file.bytes, type: file.type, until: now + 10 * 60_000 });
+    console.warn('[tg-upload] rasm havola orqali yuboriladi: %s', (e as Error).message.slice(0, 200));
+    const markup = typeof fields.reply_markup === 'string' ? JSON.parse(fields.reply_markup) : fields.reply_markup;
+    try { return await tgApi(token, method, { ...fields, reply_markup: markup, [file.field]: `${publicUrl}/api/contest/poster/${key}.jpg` }); }
+    finally { setTimeout(() => posterLinks.delete(key), 120_000).unref(); }
+  }
+}
 /** Kunlik xabar uchun: Telegram chaqiruvi, bot username va taklif sovg'alari qatori. */
 function dailyDeps() {
   return {
@@ -330,6 +348,17 @@ if (bot) {
     void dailyTick(db, dailyDeps(), listTelegramGroups(db)).then((n) => { if (n) console.log('[daily-post] kunlik xabar yuborildi: %d', n); })
       .catch((e) => console.warn('[daily-post]', (e as Error).message)).finally(() => { dailyBusy = false; });
   }, 5 * 60_000).unref();
+  // Kanalga har kuni o'yinlar posti (admin paneldagi soatda, standart 10:00 Toshkent vaqti)
+  let gamesBusy = false;
+  const tickGames = () => {
+    if (gamesBusy) return; gamesBusy = true;
+    void channelGamesTick(db, () => postChannelGames(db, (m, b) => tgApi(bot.token, m, b)))
+      .then((ok) => { if (ok) console.log('[channel-games] kunlik o‘yinlar posti kanalga chiqdi'); })
+      .catch((e) => console.warn('[channel-games] yuborilmadi, 5 daqiqadan keyin qayta uriniladi: %s', (e as Error).message.slice(0, 200)))
+      .finally(() => { gamesBusy = false; });
+  };
+  setTimeout(tickGames, 45_000).unref();
+  setInterval(tickGames, 5 * 60_000).unref();
   // Ishga tushganda: bot kanalga yoza oladimi (yo'q bo'lsa kunlik xabar kanalga chiqmaydi) — logda ko'rinadi
   setTimeout(() => { void dailyRights().then((r) => { for (const x of r) console.log('[daily-post] %s: kanal %s — admin: %s, yozish: %s, o‘chirish: %s', x.chatRef, x.channelRef, x.admin, x.canPost, x.canDelete); }).catch(() => undefined); }, 120_000).unref();
   // Qayta ishga tushganda qolib ketgan vaqtinchalik guruh xabarlari va eski versiya qo'ygan «yozish taqiqi» (bir marta)
@@ -472,6 +501,16 @@ const httpServer = createServer(async (req, res) => {
       const pid = byToken(db, String(req.headers['x-token'] ?? '')).id;
       recordUserEvent(db, pid, b.name);
       res.writeHead(204); return void res.end();
+    }
+    // Konkurs e'loni rasmi (faqat Telegram yuklash ishlamay qolganda, bir necha daqiqaga)
+    {
+      const pm = req.method === 'GET' ? url.pathname.match(/^\/api\/contest\/poster\/([a-f0-9]{32})\.jpg$/) : null;
+      if (pm) {
+        const p = posterLinks.get(pm[1]!);
+        if (!p || p.until < Date.now()) return send(res, 404, { error: 'not found' });
+        res.writeHead(200, { 'content-type': p.type, 'content-length': p.bytes.length, 'cache-control': 'no-store' });
+        return void res.end(p.bytes);
+      }
     }
     if (req.method === 'GET' && url.pathname === '/api/auth/config') return send(res, 200, { phone: true, google: GOOGLE_CLIENT_ID ? { clientId: GOOGLE_CLIENT_ID } : null, telegram: bot && botUsername ? { bot: botUsername, host: bot.publicUrl ? new URL(bot.publicUrl).host : null } : null }); // host — BotFather domeni (PUBLIC_URL): vidjet faqat shu manzilda ishlaydi
     if (req.method === 'POST' && (url.pathname === '/api/auth/telegram' || url.pathname === '/api/auth/telegram/webapp')) {
@@ -720,7 +759,13 @@ const httpServer = createServer(async (req, res) => {
       const view = () => ({ config: contestConfig(db), channelRef, entries: listEntries(db, channelRef), top: ranking(db, channelRef).map((e) => e.id), recheck: contestRecheck, bot: botUsername });
       if (url.pathname === '/api/admin/contest') {
         if (req.method === 'GET') return send(res, 200, view());
-        if (req.method === 'PUT') { const c = updateContestConfig(db, await readJson(req, 8192)); audit(db, me.id, 'contest.config', null, { active: c.active, autoApprove: c.autoApprove, endsAt: c.endsAt }); return send(res, 200, view()); }
+        if (req.method === 'PUT') { const c = updateContestConfig(db, await readJson(req, 8192)); audit(db, me.id, 'contest.config', null, { active: c.active, autoApprove: c.autoApprove, endsAt: c.endsAt, title: c.title, topic: c.topic, winners: c.winners }); return send(res, 200, view()); }
+      }
+      if (req.method === 'POST' && url.pathname === '/api/admin/contest/new-round') {
+        const c = startNewRound(db, await readJson(req, 8192));
+        contestRecheck = { running: false, at: null, checked: 0, left: 0 };
+        audit(db, me.id, 'contest.new_round', String(c.round), { title: c.title, topic: c.topic, endsAt: c.endsAt, winners: c.winners });
+        return send(res, 200, view());
       }
       if (!bot) throw new ApiError(503, 'Telegram bot sozlanmagan');
       const api = (m: string, b: Record<string, unknown>) => tgApi(bot.token, m, b);
@@ -762,7 +807,9 @@ const httpServer = createServer(async (req, res) => {
           toTgId = Number((db.prepare('SELECT tg_id FROM players WHERE id=?').get(me.id) as { tg_id: number | null } | undefined)?.tg_id ?? 0) || null;
           if (!toTgId) throw new ApiError(400, 'Hisobingiz Telegram bilan bog‘lanmagan, oldindan ko‘rish uchun Telegram orqali kiring');
         }
-        const r = await postAnnouncement(db, deps, (m, f, file) => tgUpload(bot.token, m, f, file), { image, toTgId });
+        console.log('[contest] e’lon: %s, rasm %s', toTgId ? 'adminga' : 'kanalga', image ? `${Math.round(image.bytes.length / 1024)} KB` : 'yo‘q');
+        const r = await postAnnouncement(db, deps, (m, f, file) => uploadOrLink(bot.token, bot.publicUrl ?? undefined, m, f, file), { image, toTgId });
+        console.log('[contest] e’lon yuborildi: %s, xabar %d', r.target, r.messageId);
         audit(db, me.id, 'contest.announce', r.target, { messageId: r.messageId });
         return send(res, 200, { ...r, ...view() });
       }
@@ -874,6 +921,12 @@ const httpServer = createServer(async (req, res) => {
       const r = await postGroupMenu(db, (m, b) => tgApi(bot.token, m, b), chatRef, body.pin === true);
       audit(db, me.id, 'telegram.group.menu', chatRef, r);
       return send(res, 200, r);
+    }
+    // Kanalga o'yinlar postining avtomatik vaqti: GET — sozlama va oxirgi post, PUT — yoqish/o'chirish va soat
+    if (url.pathname === '/api/admin/telegram-groups/channel-games/auto' && (req.method === 'GET' || req.method === 'PUT')) {
+      const me = requireRole(db, String(req.headers['x-token'] ?? ''), []);
+      if (req.method === 'PUT') { const s = updateChannelGamesSettings(db, await readJson(req, 256)); audit(db, me.id, 'telegram.channel.games_auto', null, s); }
+      return send(res, 200, { settings: channelGamesSettings(db), last: lastChannelGamesPost(db) });
     }
     // Kanalga o'yinlar posti: o'yin postning o'zida boradi, faqat kanal obunachilari o'ynaydi
     if (req.method === 'POST' && url.pathname === '/api/admin/telegram-groups/channel-games') {
