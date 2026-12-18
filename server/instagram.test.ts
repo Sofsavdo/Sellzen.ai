@@ -26,6 +26,7 @@ const img = (f: string) => existsSync(new URL(`../public/ig/${f}`, import.meta.u
 for (const f of COPY.features) assert.ok(img(f.file) && img(`s/f-${f.key}.jpg`), `imkoniyat rasmi: ${f.key}`);
 for (const f of COPY.facts) assert.ok(img(`x/${f.id}.jpg`) && img(`s/x-${f.id}.jpg`), `fakt rasmi: ${f.id}`);
 for (const q of COPY.storyQuestions) { assert.ok(img(`s/q-${q.id}.jpg`) && img(`s/a-${q.id}.jpg`), `stories savoli: ${q.id}`); assert.ok(q.correct >= 0 && q.correct < q.options.length); }
+for (const [n, list] of [['facts', COPY.facts], ['storyQuestions', COPY.storyQuestions], ['features', COPY.features]] as const) { const ids = list.map((x: { id?: string; key?: string }) => x.id ?? x.key); assert.equal(new Set(ids).size, ids.length, `${n}: takrorlangan id`); }
 for (const f of COPY.follow) assert.ok(img(`s/follow-${f.key}.jpg`), `kuzatish kartasi: ${f.key}`);
 // Instagram navbati: imkoniyat va faktlar bor, ketma-ket ikki kun bir xil emas
 assert.ok(IG_ROTATION.includes('feature') && IG_ROTATION.includes('fact'));
