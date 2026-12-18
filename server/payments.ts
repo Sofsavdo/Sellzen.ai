@@ -21,13 +21,19 @@ export interface PaymentRow {
   id: string; player_id: number; track: string; days: number; amount: number;
   hamyon_payment_id: string | null; hamyon_amount: number | null; card: string | null; status: string;
   expire_at: number | null; error: string | null; note: string | null; created_at: number; paid_at: number | null; checked_at: number | null;
-  list_amount?: number | null; promo_code?: string | null; promo_pct?: number | null;
+  list_amount?: number | null; promo_code?: string | null; promo_pct?: number | null; pay_url?: string | null;
 }
+
+export type PayMethod = 'card' | 'tez';
+/** TezCheck to'lovlari (tz_) — to'lov sahifasi orqali; qolganlari kartaga o'tkazma. */
+const TZ_LIKE = "hamyon_payment_id LIKE 'tz\\_%' ESCAPE '\\'";
+export const methodOf = (p: Pick<PaymentRow, 'hamyon_payment_id'>): PayMethod => (p.hamyon_payment_id?.startsWith('tz_') ? 'tez' : 'card');
 
 /** Mijozga ko'rsatiladigan ko'rinish (karta, aniq summa, qolgan vaqt). */
 export function view(p: PaymentRow, now = Date.now()) {
   const exp = p.expire_at ?? 0;
-  return { id: p.id, status: p.status, track: p.track, days: p.days, amount: p.amount, list_amount: p.list_amount ?? null, promo_pct: p.promo_pct ?? null, pay_amount: p.hamyon_amount, card: p.card, expire_at: exp, expires_in: exp ? Math.max(0, exp - Math.floor(now / 1000)) : 0 };
+  const method = methodOf(p);
+  return { id: p.id, status: p.status, method, track: p.track, days: p.days, amount: p.amount, list_amount: p.list_amount ?? null, promo_pct: p.promo_pct ?? null, pay_amount: p.hamyon_amount, card: method === 'tez' ? null : p.card, pay_url: method === 'tez' ? p.pay_url ?? null : null, expire_at: exp, expires_in: exp ? Math.max(0, exp - Math.floor(now / 1000)) : 0 };
 }
 
 const get = (db: DatabaseSync, id: string): PaymentRow | undefined => db.prepare('SELECT * FROM payments WHERE id = ?').get(id) as PaymentRow | undefined;
@@ -53,12 +59,14 @@ export function entitlements(db: DatabaseSync, token: string, now = Date.now()):
 export const REUSE_MIN_LEFT_S = 120;
 
 /** O'quvchining shu tarif/muddat/narx uchun hali vaqti tugamagan, kartasi berilgan ochiq to'lovi (eng yangisi). */
-export function openPaymentFor(db: DatabaseSync, playerId: number, track: string, days: number, listAmount: number, now = Date.now()): PaymentRow | undefined {
+export function openPaymentFor(db: DatabaseSync, playerId: number, track: string, days: number, listAmount: number, now = Date.now(), method: PayMethod = 'card'): PaymentRow | undefined {
+  // Usul bo'yicha: karta to'lovi uchun karta raqami, TezCheck uchun to'lov sahifasi bo'lishi shart (bir usuldan ikkinchisiga o'tilsa — yangi to'lov)
+  const byMethod = method === 'tez' ? `${TZ_LIKE} AND pay_url IS NOT NULL` : `card IS NOT NULL AND (hamyon_payment_id IS NULL OR NOT (${TZ_LIKE}))`;
   return db.prepare(`SELECT * FROM payments WHERE player_id = ? AND track = ? AND days = ? AND COALESCE(list_amount, amount) = ? AND status IN (${OPEN_SQL})
-    AND card IS NOT NULL AND hamyon_amount IS NOT NULL AND expire_at > ? ORDER BY created_at DESC LIMIT 1`).get(playerId, track, days, listAmount, Math.floor(now / 1000) + REUSE_MIN_LEFT_S) as PaymentRow | undefined;
+    AND ${byMethod} AND hamyon_amount IS NOT NULL AND expire_at > ? ORDER BY created_at DESC LIMIT 1`).get(playerId, track, days, listAmount, Math.floor(now / 1000) + REUSE_MIN_LEFT_S) as PaymentRow | undefined;
 }
 
-export async function createPayment(db: DatabaseSync, api: HamyonApi, token: string, track: string, days: number, now = Date.now(), env: NodeJS.ProcessEnv = process.env) {
+export async function createPayment(db: DatabaseSync, api: HamyonApi, token: string, track: string, days: number, now = Date.now(), env: NodeJS.ProcessEnv = process.env, method: PayMethod = 'card') {
   const p = byToken(db, token);
   const passKind = passKindOf(track);
   const unlock = parseUnlockTrack(track);
@@ -91,7 +99,7 @@ export async function createPayment(db: DatabaseSync, api: HamyonApi, token: str
   // Shu tarif uchun ochiq to'lov bo'lsa (ikki marta bosish, oynani yopib qayta ochish) — yangisini ochmaymiz, o'sha karta va summani qaytaramiz.
   // Ilgari har bosish yangi to'lov ochardi va 3 tadan keyin odam «Ochiq to'lovlaringiz ko'p» xatosiga tushib qolardi (Railway loglari, 2026-12).
   // Summa bir xil bo'lsa yoki chegirma o'sha ochiq to'lovga band bo'lsa (shuning uchun hozir ko'rinmaydi) qaytariladi; yangi chegirma paydo bo'lgan bo'lsa — yangi to'lov.
-  const reuse = openPaymentFor(db, p.id, track, days, listAmount, now);
+  const reuse = openPaymentFor(db, p.id, track, days, listAmount, now, method);
   if (reuse && (reuse.amount === amount || (!disc && reuse.promo_code))) return view(reuse, now);
   const open = (db.prepare(`SELECT COUNT(*) AS n FROM payments WHERE player_id = ? AND status IN (${OPEN_SQL}) AND created_at > ?`).get(p.id, now - 7 * 60_000) as { n: number }).n;
   if (open >= MAX_OPEN_PER_PLAYER) throw new ApiError(429, 'Ochiq to‘lovlaringiz ko‘p. Avval bittasini yakunlang yoki bekor qiling.');
@@ -104,10 +112,11 @@ export async function createPayment(db: DatabaseSync, api: HamyonApi, token: str
     if (disc) reserveDiscount(db, disc, p.id, id);
   });
   try {
-    const busy = new Set((db.prepare(`SELECT hamyon_amount FROM payments WHERE status IN (${OPEN_SQL}) AND created_at > ? AND hamyon_amount IS NOT NULL`).all(now - 7 * 60_000) as { hamyon_amount: number }[]).map((r) => r.hamyon_amount));
+    // TezCheck to'lovlari summa bo'yicha tanilmaydi — karta summalarini band qilmaydi
+    const busy = new Set((db.prepare(`SELECT hamyon_amount FROM payments WHERE status IN (${OPEN_SQL}) AND created_at > ? AND hamyon_amount IS NOT NULL AND (hamyon_payment_id IS NULL OR NOT (${TZ_LIKE}))`).all(now - 7 * 60_000) as { hamyon_amount: number }[]).map((r) => r.hamyon_amount));
     const r = await api.create(id, amount, busy);
     // Band summalar ham Hamyonning o'zida hal qilinadi (create ichida 1 so'mdan oshiriladi)
-    db.prepare('UPDATE payments SET hamyon_payment_id = ?, hamyon_amount = ?, card = ?, expire_at = ? WHERE id = ?').run(r.payment_id, r.amount, r.card, r.expire_at, id);
+    db.prepare('UPDATE payments SET hamyon_payment_id = ?, hamyon_amount = ?, card = ?, expire_at = ?, pay_url = ? WHERE id = ?').run(r.payment_id, r.amount, r.card, r.expire_at, r.pay_url ?? null, id);
   } catch (e) {
     const msg = String(e instanceof Error ? e.message : e).slice(0, 200);
     console.warn('Hamyon create xato: order=%s amount=%s: %s', id, amount, msg); // sababni Railway loglarida ko'rish uchun (kalitlar yozilmaydi)
@@ -158,6 +167,22 @@ export async function syncOne(db: DatabaseSync, api: HamyonApi, shopId: string, 
   try {
     const st = await api.status(p.hamyon_payment_id);
     if (st.shop_id !== undefined && st.shop_id !== shopId) return null;
+    if (st.status === 'paid') applyResult(db, p.id, 'paid', { paidAmount: st.amount }, now);
+    else if (st.status === 'cancel') applyResult(db, p.id, 'cancel', { reason: 'timeout' }, now);
+    return st.status;
+  } catch (e) {
+    if (!(e instanceof HamyonError)) throw e;
+    return null;
+  }
+}
+
+/** Webhook (TezCheck) kelganda: holatni provayderning o'zidan so'rab yakunlaydi. Oyna yopilib, to'lov bekor deb belgilangan
+ *  bo'lsa ham (odam to'lov sahifasida to'lab bo'lgan bo'lishi mumkin) — to'langani tasdiqlansa obuna yoqiladi. */
+export async function settleFromProvider(db: DatabaseSync, api: HamyonApi, p: PaymentRow, now = Date.now()): Promise<string | null> {
+  if (!p.hamyon_payment_id || !([...OPEN, 'cancelled', 'expired'] as readonly string[]).includes(p.status)) return null;
+  db.prepare('UPDATE payments SET checked_at = ? WHERE id = ?').run(now, p.id);
+  try {
+    const st = await api.status(p.hamyon_payment_id);
     if (st.status === 'paid') applyResult(db, p.id, 'paid', { paidAmount: st.amount }, now);
     else if (st.status === 'cancel') applyResult(db, p.id, 'cancel', { reason: 'timeout' }, now);
     return st.status;

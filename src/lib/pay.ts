@@ -6,8 +6,10 @@ import { applyServerLimits, type PayPlanId } from '../config';
 import { L } from '../i18n';
 
 export interface PackInfo { track: 'pack_voice5' | 'pack_voice' | 'pack_writing' | 'pack_speaking'; kind: 'voice' | 'writing' | 'speaking'; price: number; qty: number }
-export interface PayConfig { enabled: boolean; demo: boolean; admin?: string | null; packs?: PackInfo[]; promo?: { startsAt: number | null; endsAt: number | null; now: number }; limits?: import('../config').ServerLimits; periods: { days: number; label: string; note?: string | null; prices: Record<PayPlanId, number> }[] }
-export interface PayView { id: string; status: 'pending' | 'prepared' | 'success' | 'cancelled' | 'failed' | 'expired'; track: string; days: number; amount: number; list_amount?: number | null; promo_pct?: number | null; pay_amount: number | null; card: string | null; holder?: string; expire_at: number; expires_in: number }
+export interface PayConfig { enabled: boolean; demo: boolean; methods?: { tez: boolean; card: boolean }; admin?: string | null; packs?: PackInfo[]; promo?: { startsAt: number | null; endsAt: number | null; now: number }; limits?: import('../config').ServerLimits; periods: { days: number; label: string; note?: string | null; prices: Record<PayPlanId, number> }[] }
+export interface PayView { id: string; status: 'pending' | 'prepared' | 'success' | 'cancelled' | 'failed' | 'expired'; track: string; days: number; amount: number; list_amount?: number | null; promo_pct?: number | null; pay_amount: number | null; card: string | null; holder?: string; method?: PayMethod; pay_url?: string | null; expire_at: number; expires_in: number }
+/** card — kartaga o'tkazma; tez — TezCheck to'lov sahifasi (Click, Payme). */
+export type PayMethod = 'card' | 'tez';
 
 /** lang_a1_ru — bitta tilning A1 qismi (bir martalik), lang_a2_ru — A2+ (30 kun). */
 export type PayTrack = PayPlanId | 'pass_day' | 'pass_week' | 'pack_voice5' | 'pack_voice' | 'pack_writing' | 'pack_speaking' | `lang_${'a1' | 'a2'}_${'ko' | 'de' | 'ru' | 'tr'}`;
@@ -55,8 +57,15 @@ export async function refreshEntitlements(): Promise<void> {
   }
 }
 
-export const createPayment = (track: PayTrack, days: number): Promise<PayView> =>
-  api<PayView>('/api/pay/create', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: getAccount()?.token ?? '', track, days }) });
+export const createPayment = (track: PayTrack, days: number, method?: PayMethod): Promise<PayView> =>
+  api<PayView>('/api/pay/create', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: getAccount()?.token ?? '', track, days, method }) });
+/** To'lov sahifasini ochadi: Mini App ichida Telegram'ning tashqi brauzerida, saytda — yangi oynada. */
+export function openPayPage(url: string): void {
+  if (!/^https:\/\//.test(url)) return;
+  const wa = (window as unknown as { Telegram?: { WebApp?: { openLink?(u: string): void } } }).Telegram?.WebApp;
+  if (wa?.openLink) { try { wa.openLink(url); return; } catch { /* quyida oddiy usul */ } }
+  window.open(url, '_blank', 'noopener');
+}
 export const payStatus = (id: string): Promise<PayView> => api<PayView>(`/api/pay/status/${id}`, { headers: hdr() });
 /** «To'ladim»: chek rasmi bilan (egasi, 2026-12-15) — chek adminga boradi, admin tekshirib obunani ochadi. */
 export async function payClaim(id: string, file: File): Promise<{ ok: boolean; sent: boolean }> {
