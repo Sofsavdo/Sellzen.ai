@@ -1,10 +1,10 @@
-import { Check, Clock, Copy, CreditCard, ExternalLink, ImageUp, Loader2, Send, Wallet, X } from 'lucide-react';
+import { Check, Clock, Copy, CreditCard, ImageUp, Loader2, Send, Wallet, X } from 'lucide-react';
 import { trackUser } from '../lib/track';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LANG_PLAN, SALE_PLANS, TRACK_NAME, type PlanId } from '../config';
 import { getAccount, type Account } from '../lib/account';
 import { confetti, sfx } from '../lib/fx';
-import { PAY_EVENT, type PayMethod, type PayTrack, createPayment, fmtSum, openPayPage, openPaymentId, payCancel, payClaim, payConfig, payStatus, refreshEntitlements, rememberOpen, type PayView } from '../lib/pay';
+import { PAY_EVENT, type PayMethod, type PayTrack, createPayment, fmtSum, goToPayPage, openPaymentId, payCancel, payClaim, payConfig, payStatus, refreshEntitlements, rememberOpen, type PayView } from '../lib/pay';
 import { JoinForm } from './JoinForm';
 import { AdminContact } from './AdminContact';
 import { L } from '../i18n';
@@ -62,8 +62,13 @@ export function PaySheet() {
         // Vaqtinchalik uzilish (to'lov xizmati band / tarmoq): bir marta o'zi qayta urinadi — foydalanuvchi "xato" ko'rib ketib qolmasin
         if (/hozir javob bermayapti|aloqa yo‘q/i.test((first as Error).message)) { await new Promise((r) => setTimeout(r, 1500)); v = await attempt(); } else throw first;
       }
+      // Egasi, 2026-12-18: TezCheck — oyna ko'rsatilmaydi, to'g'ridan-to'g'ri to'lov sahifasiga o'tadi (orqaga/to'lovdan keyin saytga qaytadi)
+      if (v.method === 'tez') {
+        rememberOpen(v.id); setPay(v);
+        if (!v.pay_url || !goToPayPage(v.pay_url)) throw new Error(L('To‘lov sahifasi topilmadi. Qaytadan urinib ko‘ring.'));
+        return;
+      }
       rememberOpen(v.id); setPay(v); deadline.current = Date.now() + v.expires_in * 1000; setLeft(v.expires_in); setStage('pending');
-      if (v.method === 'tez' && v.pay_url) openPayPage(v.pay_url); // tanlagan zahoti to'lov sahifasi ochiladi
     } catch (e) { setErr((e as Error).message); setStage('error'); }
     finally { starting.current = false; }
   }, []);
@@ -85,18 +90,43 @@ export function PaySheet() {
     return () => window.removeEventListener(PAY_EVENT, on);
   }, [choose]);
 
-  // Sahifa qayta ochilganda tugallanmagan to'lovni tiklaymiz
+  // Sahifa qayta ochilganda (yoki TezCheck sahifasidan qaytilganda) tugallanmagan to'lovni tiklaymiz
   useEffect(() => {
-    const id = openPaymentId();
-    if (!id || !getAccount()) return;
-    void payConfig().then(async (c) => {
-      if (!c.enabled) return;
-      try {
-        const v = await payStatus(id);
-        if (v.status === 'pending' || v.status === 'prepared') { setPay(v); deadline.current = Date.now() + v.expires_in * 1000; setLeft(v.expires_in); setStage('pending'); setOpen(true); }
-        else { rememberOpen(null); if (v.status === 'success') void refreshEntitlements(); }
-      } catch { rememberOpen(null); }
-    });
+    let stop = false;
+    let watch: ReturnType<typeof setTimeout> | undefined;
+    const won = (v: PayView): void => { rememberOpen(null); setPay(v); setStage('success'); setOpen(true); sfx('level'); confetti(80); void refreshEntitlements(); };
+    // TezCheck: oyna ochilmaydi — fonda 3 daqiqagacha tekshiramiz, obuna yoqilsa tabrik chiqadi
+    const watchTez = (id: string, until: number): void => {
+      watch = setTimeout(async () => {
+        if (stop) return;
+        try {
+          const v = await payStatus(id);
+          if (v.status === 'success') return won(v);
+          if (v.status !== 'pending' && v.status !== 'prepared') { rememberOpen(null); return; }
+        } catch { /* tarmoq: keyingi urinish */ }
+        if (Date.now() < until) watchTez(id, until);
+      }, 4000);
+    };
+    const resume = (): void => {
+      const id = openPaymentId();
+      if (!id || !getAccount()) return;
+      if (watch) clearTimeout(watch);
+      void payConfig().then(async (c) => {
+        if (!c.enabled || stop) return;
+        try {
+          const v = await payStatus(id);
+          if (v.status === 'success') { won(v); return; }
+          if (v.status !== 'pending' && v.status !== 'prepared') { rememberOpen(null); return; }
+          if (v.method === 'tez') { watchTez(id, Date.now() + 180_000); return; }
+          setPay(v); deadline.current = Date.now() + v.expires_in * 1000; setLeft(v.expires_in); setStage('pending'); setOpen(true);
+        } catch { rememberOpen(null); }
+      });
+    };
+    resume();
+    // «Orqaga» bosilganda brauzer sahifani keshdan qaytarishi mumkin — shunda ham tekshiramiz
+    const onShow = (e: PageTransitionEvent): void => { if (e.persisted) { setOpen(false); resume(); } };
+    window.addEventListener('pageshow', onShow);
+    return () => { stop = true; if (watch) clearTimeout(watch); window.removeEventListener('pageshow', onShow); };
   }, []);
 
   // Taymer
@@ -192,35 +222,6 @@ export function PaySheet() {
           <div className="center">
             <p className="notice">{err}</p>
             <div className="row" style={{ justifyContent: 'center' }}>{want && <button className="btn primary" onClick={() => void begin(want)}>{L('Qayta urinish')}</button>}<button className="btn" onClick={() => setOpen(false)}>{L('Yopish')}</button></div>
-          </div>
-        )}
-
-        {stage === 'pending' && pay && pay.method === 'tez' && (
-          <div className="pay-body">
-            <div className="pay-amount">
-              <small>{L('To‘lov summasi')}</small>
-              <span><span><b>{fmtSum(pay.pay_amount ?? pay.amount)}</b>  {L('so‘m')}</span></span>
-            </div>
-            {!!pay.promo_pct && !!pay.list_amount && <p className="pay-disc">{L('Promo chegirma: −{0}% (asl narx {1} so‘m)', [pay.promo_pct, fmtSum(pay.list_amount)])}</p>}
-            {pay.pay_url
-              ? <button className="btn primary pay-method" onClick={() => openPayPage(pay.pay_url!)}><ExternalLink size={18} />  {L('To‘lov sahifasini ochish')}</button>
-              : <p className="notice">{L('To‘lov sahifasi topilmadi. Bekor qilib, qaytadan boshlang.')}</p>}
-            <div className={`pay-timer ${left < 60 ? 'low' : ''}`}><Clock size={16} />  {L('Qolgan vaqt:')} <b>{mm}:{ss}</b></div>
-            <p className="evidence"><Loader2 className="spin" size={14} />  {L('To‘lovingizni kutyapmiz…')}</p>
-            {asking && (
-              <div className="pay-why" role="group" aria-label={asking === 'close' ? L('Nega to‘lamayapsiz?') : L('Nega bekor qilyapsiz?')}>
-                <b>{asking === 'close' ? L('Ketishdan oldin: nega to‘lamayapsiz?') : L('Nega bekor qilyapsiz?')}</b>
-                <button className="btn sm" onClick={() => void cancelWith('trust')}>{L('To‘lov sahifasiga ishonchim komil emas')}</button>
-                <button className="btn sm" onClick={() => void cancelWith('price')}>{L('Narx qimmat')}</button>
-                <button className="btn sm" onClick={() => void cancelWith('method')}>{L('Boshqa to‘lov usuli kerak')}</button>
-                <button className="btn sm" onClick={() => void cancelWith('later')}>{L('Keyinroq to‘layman')}</button>
-                <button className="btn sm" onClick={() => void cancelWith('other')}>{L('Boshqa sabab')}</button>
-                {asking === 'close' && <button className="btn sm" onClick={() => { setAsking(false); setOpen(false); }}>{L('To‘lovni ochiq qoldirib yopish')}</button>}
-                <button className="btn sm" onClick={() => setAsking(false)}>{L('Davom etaman')}</button>
-              </div>
-            )}
-            <div className="row"><button className="btn" onClick={cancel}>{L('Bekor qilish')}</button><button className="btn" onClick={() => void claim()}>{L('To‘ladim, lekin yoqilmadi')}</button></div>
-            {adminLink}
           </div>
         )}
 
