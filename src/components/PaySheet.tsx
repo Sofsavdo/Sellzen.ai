@@ -206,11 +206,6 @@ export function PaySheet() {
               ? <button className="btn primary pay-method" onClick={() => openPayPage(pay.pay_url!)}><ExternalLink size={18} />  {L('To‘lov sahifasini ochish')}</button>
               : <p className="notice">{L('To‘lov sahifasi topilmadi. Bekor qilib, qaytadan boshlang.')}</p>}
             <div className={`pay-timer ${left < 60 ? 'low' : ''}`}><Clock size={16} />  {L('Qolgan vaqt:')} <b>{mm}:{ss}</b></div>
-            <ol className="pay-steps">
-              <li>{L('«To‘lov sahifasini ochish» tugmasini bosing va Click yoki Payme’ni tanlang.')}</li>
-              <li>{L('Karta ma’lumoti va SMS kodni faqat o‘sha to‘lov sahifasida kiriting.')}</li>
-              <li>{L('To‘lagach shu oynaga qayting: obuna 1–2 daqiqada o‘zi yoqiladi, hech narsa bosish shart emas.')}</li>
-            </ol>
             <p className="evidence"><Loader2 className="spin" size={14} />  {L('To‘lovingizni kutyapmiz…')}</p>
             {asking && (
               <div className="pay-why" role="group" aria-label={asking === 'close' ? L('Nega to‘lamayapsiz?') : L('Nega bekor qilyapsiz?')}>
