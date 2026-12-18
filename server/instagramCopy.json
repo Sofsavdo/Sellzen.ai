@@ -849,6 +849,715 @@
   "answerHint": "Javob harfini izohga yozing 👇\nTo‘g‘ri javob keyingi postda.",
   "prevAnswer": "✅ Oldingi savol javobi: {0}",
   "cta": "👉 Profilimizdagi havola orqali Sellzen botiga kiring — bepul.",
-  "ctaGame": "👉 Telegram guruhimizga havola profilda."
- }
+  "ctaGame": "👉 Telegram guruhimizga havola profilda.",
+  "follow": "🔔 Har kuni yangi foydali post — kuzatib boring.",
+  "save": "📌 Saqlab qo‘ying, keyin kerak bo‘ladi.",
+  "factHook": {
+   "mistake": "🚫 Ko‘p uchraydigan xato: «{0}»",
+   "idiom": "💬 Bugungi ibora: «{0}»",
+   "sound": "🔊 «{0}» qanday o‘qiladi?"
+  },
+  "factRight": "✅ To‘g‘risi: «{0}»",
+  "factMeaning": "Ma’nosi: {0}",
+  "factSay": "Aytilishi: {0}",
+  "factExample": "Misol: {0}",
+  "storyAnswer": "✅ Javob: {0}"
+ },
+ "features": [
+  {
+   "key": "tutor",
+   "chip": "AI USTOZ",
+   "headline": [
+    "Gapirishdan",
+    "qo‘rqmang"
+   ],
+   "sub": "AI ustoz bilan ovozli suhbat: savol beradi, tinglaydi va xatoni tushuntiradi.",
+   "hook": "Ingliz tilida gapirishga uyalasizmi?",
+   "body": "Sellzen’da AI ustoz bilan ovozli suhbat qilasiz: u savol beradi, sizni tinglaydi va xatolaringizni tushunarli tilda tushuntiradi. Xohlagan vaqtda, hech kimdan uyalmasdan mashq qiling.",
+   "hue": [
+    86,
+    52,
+    200
+   ],
+   "seed": 201,
+   "file": "f/tutor.jpg"
+  },
+  {
+   "key": "writing",
+   "chip": "WRITING",
+   "headline": [
+    "Insho yozing —",
+    "AI baholaydi"
+   ],
+   "sub": "Qayerda xato va qanday yaxshilash mumkin — hammasi aniq ko‘rinadi.",
+   "hook": "Inshongizni kim tekshirib beradi?",
+   "body": "Sellzen’da insho yozasiz, AI uni baholaydi va qayerda xato qilganingizni, qanday yaxshilash mumkinligini ko‘rsatadi. Writing’ni o‘qituvchi kutmasdan mashq qiling.",
+   "hue": [
+    40,
+    90,
+    190
+   ],
+   "seed": 202,
+   "file": "f/writing.jpg"
+  },
+  {
+   "key": "mock",
+   "chip": "MOCK TEST",
+   "headline": [
+    "Listening va Reading",
+    "mock testlar"
+   ],
+   "sub": "Haqiqiy imtihon formatida mashq qiling, natija darhol chiqadi.",
+   "hook": "Imtihon formatini oldindan sinab ko‘ring",
+   "body": "Listening va Reading bo‘yicha mock testlar imtihon formatida tuzilgan. Natijangiz darhol chiqadi va qaysi bo‘limni kuchaytirish kerakligini ko‘rasiz.",
+   "hue": [
+    30,
+    110,
+    160
+   ],
+   "seed": 203,
+   "file": "f/mock.jpg"
+  },
+  {
+   "key": "placement",
+   "chip": "DARAJA TESTI",
+   "headline": [
+    "Darajangizni",
+    "3 daqiqada biling"
+   ],
+   "sub": "Qisqa test natijasiga qarab sizga mos reja tuziladi.",
+   "hook": "Ingliz tilingiz qaysi darajada?",
+   "body": "3 daqiqalik daraja testini topshiring: natijaga qarab Sellzen sizga mos darslar rejasini tuzadi. Taxmin qilish shart emas.",
+   "hue": [
+    70,
+    60,
+    180
+   ],
+   "seed": 204,
+   "file": "f/placement.jpg"
+  },
+  {
+   "key": "plan",
+   "chip": "SHAXSIY REJA",
+   "headline": [
+    "Maqsad va sana —",
+    "tayyor reja"
+   ],
+   "sub": "Nimaga tayyorlanayotganingizni ayting: kuniga qancha vaqt kerakligini ko‘rasiz.",
+   "hook": "Imtihonga ulgurasizmi?",
+   "body": "Maqsadingiz va imtihon sanasini kiriting: Sellzen shu tempda ulgurasizmi yoki rejani o‘zgartirish kerakmi — aniq ko‘rsatadi. Reja hisobingizda saqlanadi.",
+   "hue": [
+    60,
+    80,
+    200
+   ],
+   "seed": 205,
+   "file": "f/plan.jpg"
+  },
+  {
+   "key": "games",
+   "chip": "SO‘Z O‘YINLARI",
+   "headline": [
+    "Har kuni 5 daqiqa",
+    "so‘z o‘yini"
+   ],
+   "sub": "Blits, juftliklar, imlo va tezlik o‘yinlari: o‘ynab so‘z yodlang.",
+   "hook": "So‘z yodlash zerikarlimi? O‘ynab yodlang",
+   "body": "Sellzen’da har kuni so‘z o‘yinlari bor: blits, juftliklar, imlo va tezlik o‘yinlari. 5 daqiqa o‘ynaysiz — yangi so‘zlar o‘zi esda qoladi.",
+   "hue": [
+    150,
+    60,
+    170
+   ],
+   "seed": 206,
+   "file": "f/games.jpg"
+  },
+  {
+   "key": "duel",
+   "chip": "DUEL",
+   "headline": [
+    "Do‘stingizni",
+    "duelga chaqiring"
+   ],
+   "sub": "10 so‘zlik bellashuv: kim ko‘p topsa, o‘sha yutadi.",
+   "hook": "Do‘stingizdan ko‘proq so‘z bilasizmi?",
+   "body": "Do‘stingizni 10 so‘zlik duelga chaqiring: kim ko‘p to‘g‘ri topsa, o‘sha yutadi. Ball teng bo‘lsa, tezroq tugatgan g‘olib.",
+   "hue": [
+    180,
+    60,
+    110
+   ],
+   "seed": 207,
+   "file": "f/duel.jpg"
+  },
+  {
+   "key": "league",
+   "chip": "LIGA",
+   "headline": [
+    "XP yig‘ing —",
+    "ligada ko‘tariling"
+   ],
+   "sub": "Har dars va o‘yin XP beradi. Reytingda ismingizni ko‘ring.",
+   "hook": "Bu hafta reytingda nechanchi bo‘lasiz?",
+   "body": "Har bir dars va o‘yin sizga XP beradi. XP yig‘ib ligada yuqoriga ko‘tariling va reytingda ismingizni ko‘ring.",
+   "hue": [
+    200,
+    120,
+    40
+   ],
+   "seed": 208,
+   "file": "f/league.jpg"
+  },
+  {
+   "key": "shadowing",
+   "chip": "SHADOWING",
+   "headline": [
+    "Eshiting va",
+    "takrorlang"
+   ],
+   "sub": "Talaffuz va ravonlik uchun: gapni o‘sha ohangda qaytaring.",
+   "hook": "Talaffuzni tez yaxshilash usuli",
+   "body": "Shadowing: gapni eshitasiz va darhol o‘sha ritm va ohangda takrorlaysiz. Talaffuz va ravonlikni mashq qilishning eng samarali yo‘llaridan biri — Sellzen’da bosqichma-bosqich.",
+   "hue": [
+    40,
+    130,
+    150
+   ],
+   "seed": 209,
+   "file": "f/shadowing.jpg"
+  },
+  {
+   "key": "mistakes",
+   "chip": "XATOLAR USTIDA",
+   "headline": [
+    "Xatolaringiz",
+    "yo‘qolmaydi"
+   ],
+   "sub": "Xato qilgan savollaringiz to‘planadi va qayta mashq qilasiz.",
+   "hook": "Bir xil xatoni qayta-qayta qilyapsizmi?",
+   "body": "Sellzen xato qilgan savollaringizni yig‘ib boradi. «Xatolar ustida ishlash» bo‘limida ularni qayta yechasiz — xato takrorlanmaydi.",
+   "hue": [
+    170,
+    50,
+    80
+   ],
+   "seed": 210,
+   "file": "f/mistakes.jpg"
+  },
+  {
+   "key": "certificate",
+   "chip": "SERTIFIKAT",
+   "headline": [
+    "To‘liq imtihon —",
+    "sertifikat"
+   ],
+   "sub": "Listening, Reading, Writing va Speaking’ni topshirgach beriladi.",
+   "hook": "Natijangizni sertifikat bilan tasdiqlang",
+   "body": "Sellzen’da to‘liq imtihonni (Listening, Reading, Writing, Speaking) topshirsangiz, sertifikat olasiz. Uni tekshirish ham mumkin.",
+   "hue": [
+    50,
+    70,
+    170
+   ],
+   "seed": 211,
+   "file": "f/certificate.jpg"
+  },
+  {
+   "key": "courses",
+   "chip": "KURSLAR",
+   "headline": [
+    "IELTS, CEFR, SAT",
+    "bir joyda"
+   ],
+   "sub": "Maqsadingizga mos kursni tanlang va bosqichma-bosqich o‘ting.",
+   "hook": "IELTS, CEFR yoki SAT — qaysi biri sizga kerak?",
+   "body": "Sellzen’da IELTS, CEFR va SAT kurslari bir joyda. Maqsadingizga mos kursni tanlang va darslarni bosqichma-bosqich o‘ting.",
+   "hue": [
+    90,
+    50,
+    170
+   ],
+   "seed": 212,
+   "file": "f/courses.jpg"
+  },
+  {
+   "key": "kids",
+   "chip": "BOLALAR UCHUN",
+   "headline": [
+    "Farzandingiz uchun",
+    "yumshoq ustoz"
+   ],
+   "sub": "4–10 yoshli bolalarga o‘yin va qo‘shiq bilan, faqat yumshoq so‘zlar.",
+   "hook": "Farzandingiz ingliz tilini o‘ynab o‘rgansinmi?",
+   "body": "Sellzen ustozida bolalar rejimi bor: 4–10 yoshli bolalar bilan o‘yin va qo‘shiq orqali, faqat yumshoq so‘zlar bilan gaplashadi.",
+   "hue": [
+    210,
+    90,
+    140
+   ],
+   "seed": 213,
+   "file": "f/kids.jpg"
+  }
+ ],
+ "facts": [
+  {
+   "id": "agree",
+   "type": "mistake",
+   "wrong": "I am agree",
+   "right": "I agree",
+   "note": "«agree» — fe’l. Oldidan «am» kerak emas.",
+   "example": "I agree with you."
+  },
+  {
+   "id": "information",
+   "type": "mistake",
+   "wrong": "informations",
+   "right": "information",
+   "note": "«information» sanalmaydi: oxiriga -s qo‘shilmaydi.",
+   "example": "I need some information."
+  },
+  {
+   "id": "explain",
+   "type": "mistake",
+   "wrong": "Explain me",
+   "right": "Explain to me",
+   "note": "«explain» dan keyin «to» keladi.",
+   "example": "Can you explain it to me?"
+  },
+  {
+   "id": "age",
+   "type": "mistake",
+   "wrong": "I have 20 years",
+   "right": "I am 20",
+   "note": "Yosh «be» fe’li bilan aytiladi.",
+   "example": "I am 20 years old."
+  },
+  {
+   "id": "doesnt",
+   "type": "mistake",
+   "wrong": "He don’t like it",
+   "right": "He doesn’t like it",
+   "note": "he, she, it bilan «doesn’t» ishlatiladi.",
+   "example": "She doesn’t like coffee."
+  },
+  {
+   "id": "since",
+   "type": "mistake",
+   "wrong": "I live here since 2020",
+   "right": "I have lived here since 2020",
+   "note": "«since» bilan Present Perfect ishlatiladi.",
+   "example": "I have known him since 2019."
+  },
+  {
+   "id": "homework",
+   "type": "mistake",
+   "wrong": "make homework",
+   "right": "do homework",
+   "note": "«homework» bilan «do» ishlatiladi.",
+   "example": "I do my homework after dinner."
+  },
+  {
+   "id": "married",
+   "type": "mistake",
+   "wrong": "married with",
+   "right": "married to",
+   "note": "Kimgadir uylangan/turmushga chiqqan: «married to».",
+   "example": "She is married to Tom."
+  },
+  {
+   "id": "verylike",
+   "type": "mistake",
+   "wrong": "I very like it",
+   "right": "I really like it",
+   "note": "«very» fe’l oldidan kelmaydi: «really» yoki «very much».",
+   "example": "I like it very much."
+  },
+  {
+   "id": "listen",
+   "type": "mistake",
+   "wrong": "listen music",
+   "right": "listen to music",
+   "note": "«listen» dan keyin «to» keladi.",
+   "example": "I listen to music every day."
+  },
+  {
+   "id": "discuss",
+   "type": "mistake",
+   "wrong": "discuss about",
+   "right": "discuss",
+   "note": "«discuss» dan keyin «about» kerak emas.",
+   "example": "Let’s discuss the plan."
+  },
+  {
+   "id": "advice",
+   "type": "mistake",
+   "wrong": "advices",
+   "right": "advice",
+   "note": "«advice» sanalmaydi. Bitta maslahat: «a piece of advice».",
+   "example": "Can I give you some advice?"
+  },
+  {
+   "id": "breaktheice",
+   "type": "idiom",
+   "phrase": "Break the ice",
+   "meaning": "suhbatni boshlab, noqulaylikni yo‘qotmoq",
+   "example": "He told a joke to break the ice."
+  },
+  {
+   "id": "pieceofcake",
+   "type": "idiom",
+   "phrase": "A piece of cake",
+   "meaning": "juda oson ish",
+   "example": "The test was a piece of cake."
+  },
+  {
+   "id": "undertheweather",
+   "type": "idiom",
+   "phrase": "Under the weather",
+   "meaning": "o‘zini biroz yomon his qilmoq",
+   "example": "I’m feeling a bit under the weather."
+  },
+  {
+   "id": "hitthebooks",
+   "type": "idiom",
+   "phrase": "Hit the books",
+   "meaning": "jiddiy o‘qishga kirishmoq",
+   "example": "I have an exam, I need to hit the books."
+  },
+  {
+   "id": "bluemoon",
+   "type": "idiom",
+   "phrase": "Once in a blue moon",
+   "meaning": "juda kamdan-kam",
+   "example": "I eat fast food once in a blue moon."
+  },
+  {
+   "id": "wednesday",
+   "type": "sound",
+   "phrase": "Wednesday",
+   "say": "«uenzdey»",
+   "note": "O‘rtadagi «d» va ikkinchi «e» o‘qilmaydi.",
+   "example": "See you on Wednesday!"
+  },
+  {
+   "id": "knife",
+   "type": "sound",
+   "phrase": "knife · know · knee",
+   "say": "«nayf» · «nou» · «niː»",
+   "note": "So‘z boshidagi «kn-» da «k» o‘qilmaydi.",
+   "example": "I know this word."
+  },
+  {
+   "id": "island",
+   "type": "sound",
+   "phrase": "island",
+   "say": "«aylend»",
+   "note": "«s» harfi o‘qilmaydi.",
+   "example": "Bali is a beautiful island."
+  }
+ ],
+ "storyQuestions": [
+  {
+   "id": "s0e20f231",
+   "prompt": "Yesterday I ___ to school.",
+   "options": [
+    "go",
+    "went",
+    "gone"
+   ],
+   "correct": 1,
+   "reveal": "Yesterday — o‘tgan zamon: «went».",
+   "seed": 400
+  },
+  {
+   "id": "s63366b5f",
+   "prompt": "She ___ English every day.",
+   "options": [
+    "study",
+    "studies",
+    "studying"
+   ],
+   "correct": 1,
+   "reveal": "she bilan hozirgi oddiy zamonda fe’lga -s/-es qo‘shiladi.",
+   "seed": 401
+  },
+  {
+   "id": "sed1c9265",
+   "prompt": "I’m interested ___ music.",
+   "options": [
+    "in",
+    "on",
+    "at"
+   ],
+   "correct": 0,
+   "reveal": "«interested in» — biror narsaga qiziqmoq.",
+   "seed": 402
+  },
+  {
+   "id": "s588ae809",
+   "prompt": "«Men charchadim» — inglizcha?",
+   "options": [
+    "I am tired",
+    "I tired",
+    "I am tire"
+   ],
+   "correct": 0,
+   "reveal": "Holat «be + sifat» bilan aytiladi: I am tired.",
+   "seed": 403
+  },
+  {
+   "id": "s8863ca94",
+   "prompt": "There ___ many people here.",
+   "options": [
+    "is",
+    "are",
+    "be"
+   ],
+   "correct": 1,
+   "reveal": "«many people» — ko‘plik, shuning uchun «are».",
+   "seed": 404
+  },
+  {
+   "id": "sac63c61b",
+   "prompt": "He is good ___ football.",
+   "options": [
+    "in",
+    "at",
+    "on"
+   ],
+   "correct": 1,
+   "reveal": "«good at» — biror narsani yaxshi qilmoq.",
+   "seed": 405
+  },
+  {
+   "id": "s6fa52729",
+   "prompt": "I have ___ apple.",
+   "options": [
+    "a",
+    "an",
+    "the"
+   ],
+   "correct": 1,
+   "reveal": "Unli tovush bilan boshlangan so‘z oldidan «an».",
+   "seed": 406
+  },
+  {
+   "id": "s2e64e100",
+   "prompt": "«Ertaga» — inglizcha?",
+   "options": [
+    "yesterday",
+    "tomorrow",
+    "today"
+   ],
+   "correct": 1,
+   "reveal": "tomorrow — ertaga, yesterday — kecha.",
+   "seed": 407
+  },
+  {
+   "id": "s844a9435",
+   "prompt": "Qaysi gap to‘g‘ri?",
+   "options": [
+    "He can swims",
+    "He can swim",
+    "He cans swim"
+   ],
+   "correct": 1,
+   "reveal": "«can» dan keyin fe’l o‘zgarmaydi.",
+   "seed": 408
+  },
+  {
+   "id": "s8f4f3584",
+   "prompt": "I’ve lived here ___ 5 years.",
+   "options": [
+    "since",
+    "for",
+    "from"
+   ],
+   "correct": 1,
+   "reveal": "Muddat (5 yil) bilan «for», boshlanish nuqtasi bilan «since».",
+   "seed": 409
+  },
+  {
+   "id": "s42a45545",
+   "prompt": "«Qaror qabul qilmoq» — ?",
+   "options": [
+    "make a decision",
+    "do a decision",
+    "decide a decision"
+   ],
+   "correct": 0,
+   "reveal": "To‘g‘ri birikma: make a decision.",
+   "seed": 410
+  },
+  {
+   "id": "s785a7523",
+   "prompt": "If it rains, I ___ at home.",
+   "options": [
+    "stay",
+    "will stay",
+    "stayed"
+   ],
+   "correct": 1,
+   "reveal": "First conditional: if + hozirgi zamon, keyin will.",
+   "seed": 411
+  },
+  {
+   "id": "sc8740489",
+   "prompt": "«cheap» ning teskarisi?",
+   "options": [
+    "expensive",
+    "cheaper",
+    "poor"
+   ],
+   "correct": 0,
+   "reveal": "cheap — arzon, expensive — qimmat.",
+   "seed": 412
+  },
+  {
+   "id": "s13262379",
+   "prompt": "She is ___ than her sister.",
+   "options": [
+    "tall",
+    "taller",
+    "tallest"
+   ],
+   "correct": 1,
+   "reveal": "Ikki kishini solishtirsak: taller than.",
+   "seed": 413
+  },
+  {
+   "id": "s7caa554b",
+   "prompt": "«Men uni kutyapman» — ?",
+   "options": [
+    "I’m waiting for him",
+    "I’m waiting him",
+    "I wait to him"
+   ],
+   "correct": 0,
+   "reveal": "«wait for» — kimnidir kutmoq.",
+   "seed": 414
+  },
+  {
+   "id": "s223e9e25",
+   "prompt": "How ___ water do you drink?",
+   "options": [
+    "many",
+    "much",
+    "more"
+   ],
+   "correct": 1,
+   "reveal": "Sanalmaydigan «water» bilan «much».",
+   "seed": 415
+  },
+  {
+   "id": "sb334a729",
+   "prompt": "Look! It ___.",
+   "options": [
+    "rains",
+    "is raining",
+    "rained"
+   ],
+   "correct": 1,
+   "reveal": "Hozir sodir bo‘layotgan ish: Present Continuous.",
+   "seed": 416
+  },
+  {
+   "id": "sd2b6c52e",
+   "prompt": "«Sabr» — inglizcha?",
+   "options": [
+    "patience",
+    "patient",
+    "passion"
+   ],
+   "correct": 0,
+   "reveal": "patience — sabr, patient — sabrli (yoki bemor).",
+   "seed": 417
+  },
+  {
+   "id": "s844a9435",
+   "prompt": "Qaysi gap to‘g‘ri?",
+   "options": [
+    "I didn’t went",
+    "I didn’t go",
+    "I don’t went"
+   ],
+   "correct": 1,
+   "reveal": "«didn’t» dan keyin fe’l asl shaklda: go.",
+   "seed": 418
+  },
+  {
+   "id": "s46559c02",
+   "prompt": "I ___ already finished.",
+   "options": [
+    "have",
+    "has",
+    "am"
+   ],
+   "correct": 0,
+   "reveal": "I bilan Present Perfect: I have finished.",
+   "seed": 419
+  }
+ ],
+ "follow": [
+  {
+   "key": "daily",
+   "chip": "@SELLZEN.AI",
+   "headline": [
+    "Har kuni",
+    "foydali post"
+   ],
+   "sub": "Xatolar, iboralar, savollar va mashqlar. Kuzatib boring — o‘tkazib yubormaysiz.",
+   "hue": [
+    80,
+    50,
+    190
+   ],
+   "seed": 301
+  },
+  {
+   "key": "share",
+   "chip": "ULASHING",
+   "headline": [
+    "Do‘stingizga",
+    "yuboring"
+   ],
+   "sub": "Ingliz tilini o‘rganayotgan do‘stingizga bu sahifani yuboring — birga osonroq.",
+   "hue": [
+    190,
+    70,
+    120
+   ],
+   "seed": 302
+  },
+  {
+   "key": "answer",
+   "chip": "KUN SAVOLI",
+   "headline": [
+    "Savollarimizga",
+    "javob bering"
+   ],
+   "sub": "Har kuni stories’da savol. To‘g‘ri javobni kechroq shu yerda ko‘rsatamiz.",
+   "hue": [
+    40,
+    100,
+    180
+   ],
+   "seed": 303
+  },
+  {
+   "key": "start",
+   "chip": "BEPUL",
+   "headline": [
+    "Bugun",
+    "boshlang"
+   ],
+   "sub": "Daraja testi, darslar va o‘yinlar. Bot havolasi profilda.",
+   "hue": [
+    30,
+    130,
+    120
+   ],
+   "seed": 304
+  }
+ ]
 }

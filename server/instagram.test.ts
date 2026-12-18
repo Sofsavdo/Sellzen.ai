@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { createDb } from './db';
-import { kindForDay, DAILY_KINDS } from './dailyPost';
+import { DAILY_KINDS } from './dailyPost';
 import {
   COPY, buildIgPost, currentToken, ensureInstagramTables, hookOf, igAdminView, igAnalytics, igConfigFromEnv, igPostNow, igSettings, igTick,
-  cleanToken, resolveAccount, type IgApi,
+  cleanToken, resolveAccount, type IgApi, IG_ROTATION, STORY_ORDER, buildIgStory, igKindForDay, igStoryNow, parseBreakdown, postStory, syncStories, type IgKind,
   pickQuestion, postToInstagram, refreshTokenIfDue, tokenKind, updateIgSettings, type Fetch, type IgConfig,
 } from './instagram';
 
@@ -22,6 +22,20 @@ for (const q of COPY.questions) {
   assert.equal(q.options.length, 4); assert.ok(q.correct >= 0 && q.correct < 4);
 }
 assert.equal(new Set(COPY.questions.map((q) => q.id)).size, COPY.questions.length, 'savol id lari takrorlanmaydi');
+const img = (f: string) => existsSync(new URL(`../public/ig/${f}`, import.meta.url));
+for (const f of COPY.features) assert.ok(img(f.file) && img(`s/f-${f.key}.jpg`), `imkoniyat rasmi: ${f.key}`);
+for (const f of COPY.facts) assert.ok(img(`x/${f.id}.jpg`) && img(`s/x-${f.id}.jpg`), `fakt rasmi: ${f.id}`);
+for (const q of COPY.storyQuestions) { assert.ok(img(`s/q-${q.id}.jpg`) && img(`s/a-${q.id}.jpg`), `stories savoli: ${q.id}`); assert.ok(q.correct >= 0 && q.correct < q.options.length); }
+for (const f of COPY.follow) assert.ok(img(`s/follow-${f.key}.jpg`), `kuzatish kartasi: ${f.key}`);
+// Instagram navbati: imkoniyat va faktlar bor, ketma-ket ikki kun bir xil emas
+assert.ok(IG_ROTATION.includes('feature') && IG_ROTATION.includes('fact'));
+IG_ROTATION.forEach((k, i) => assert.notEqual(k, IG_ROTATION[(i + 1) % IG_ROTATION.length], `navbat ${i}`));
+assert.equal(igKindForDay(at(0)), IG_ROTATION[Math.floor((at(0) + 5 * 3_600_000) / DAY) % IG_ROTATION.length]);
+// Stories: kuniga 5 xil (fakt, savol, imkoniyat, javob, kuzatish), hammasi 1080×1920 kartalar s/ papkasida
+const st = STORY_ORDER.map((_, i) => buildIgStory(i, at(0)));
+assert.deepEqual(st.map((x) => x.kind), ['s_fact', 's_q', 's_feature', 's_answer', 's_follow']);
+for (const x of st) { assert.ok(x.image.startsWith('s/') && img(x.image), x.image); assert.equal(x.caption, ''); assert.ok(x.hook); }
+assert.equal(st[1]!.hookId.split(':')[1], st[3]!.hookId.split(':')[1], 'javob — o‘sha kungi savolniki');
 
 // Sozlama: ulanmagan; token turi; standart — o'chiq, 20:00
 assert.equal(igConfigFromEnv({}), null);
@@ -31,18 +45,23 @@ assert.equal(tokenKind('EAAB123'), 'facebook'); assert.equal(tokenKind('IGAA123'
 
 const db = createDb(':memory:');
 ensureInstagramTables(db);
-assert.deepEqual(igSettings(db), { enabled: false, hours: [20] }, 'standart: o‘chiq');
+assert.deepEqual(igSettings(db), { enabled: false, hours: [20], stories: true, storyHours: [9, 12, 15, 18, 21] }, 'standart: o‘chiq, yoqilsa 1 post + 5 stories');
 assert.throws(() => updateIgSettings(db, { hours: [25] }), /0–23/);
-assert.deepEqual(updateIgSettings(db, { hours: [20, 10] }), { enabled: false, hours: [10, 20] });
+assert.deepEqual(updateIgSettings(db, { hours: [20, 10] }), { enabled: false, hours: [10, 20], stories: true, storyHours: [9, 12, 15, 18, 21] });
+assert.throws(() => updateIgSettings(db, { storyHours: [1, 2, 3, 4, 5, 6, 7, 8, 9] }), /8/);
+assert.deepEqual(updateIgSettings(db, { stories: false, storyHours: [21, 9] }).storyHours, [9, 21]);
+updateIgSettings(db, { stories: true, storyHours: [9, 12, 15, 18, 21] });
 updateIgSettings(db, { hours: [20] });
 
 // Post matni: hook birinchi qatorda, havola yo'q (Instagram'da bosilmaydi), hashtaglar 30 tadan kam, 2200 belgidan qisqa
-for (const k of DAILY_KINDS) {
+for (const k of [...DAILY_KINDS, 'feature', 'fact'] as IgKind[]) {
   const p = buildIgPost(k, { now: at(0), slot: 0, recentQuestions: [], prevAnswer: 'B) too — This bag is too heavy for me.' });
   assert.equal(hookOf(p.caption), p.hook, `${k}: hook birinchi qatorda`);
   assert.ok(!/https?:\/\//.test(p.caption), `${k}: havola yo‘q`);
   assert.ok(p.caption.length < 2200 && (p.caption.match(/#/g) ?? []).length < 30);
   assert.match(p.caption, /Oldingi savol javobi: B\) too/);
+  assert.ok(p.caption.includes(COPY.text.follow), `${k}: kuzatishga chorlov`);
+  assert.ok(img(p.image), `${k}: rasm bor`);
   if (p.q) { assert.match(p.caption, /A\) .*\nB\) .*\nC\) .*\nD\) /); assert.equal(p.image, `q/${p.q.id}.jpg`); }
 }
 // Savollar takrorlanmaydi; hammasi ishlatilgach eng uzoq ishlatilmagani qaytadi
@@ -72,6 +91,12 @@ function fakeMeta(opts: { failMedia?: boolean; failPublish?: boolean; insights?:
       { id: 'r9', caption: '3 ta xato\nreel', media_type: 'VIDEO', media_product_type: 'REELS', timestamp: new Date(at(-1)).toISOString(), permalink: 'https://www.instagram.com/reel/R9/' },
       { id: 's1', caption: 'story', media_type: 'IMAGE', media_product_type: 'STORY', timestamp: new Date(at(0)).toISOString() },
     ] });
+    const bd = (rs: [string, number][]) => ok({ data: [{ name: u.searchParams.get('metric'), total_value: { breakdowns: [{ results: rs.map(([k, v]) => ({ dimension_values: [k], value: v })) }] } }] });
+    if (u.pathname.endsWith('/1784/stories')) return ok({ data: [{ id: 'st1', media_type: 'IMAGE', timestamp: new Date(at(0, 9)).toISOString() }] });
+    if (u.pathname.endsWith('/collaborators')) return ok({ data: u.pathname.includes('/r9/') ? [{ username: 'partner.uz', invite_status: 'Accepted' }] : [] });
+    if (u.searchParams.get('breakdown') === 'follow_type') return bd([['FOLLOWER', 700], ['NON_FOLLOWER', 200]]);
+    if (u.searchParams.get('breakdown') === 'story_navigation_action_type') return bd([['tap_forward', 60], ['tap_exit', 40], ['tap_back', 5]]);
+    if (u.searchParams.get('metric') === 'follower_demographics') return bd(u.searchParams.get('breakdown') === 'city' ? [['Fergana', 300], ['Tashkent', 500]] : []);
     if (u.pathname.endsWith('/1784/insights')) return ok({ data: [{ name: 'reach', total_value: { value: 900 } }, { name: 'profile_views', total_value: { value: 40 } }] });
     if (u.pathname.endsWith('/insights')) {
       const metric = u.searchParams.get('metric') ?? '';
@@ -90,7 +115,7 @@ const sleep = async () => undefined;
 {
   const { f, calls } = fakeMeta();
   const r = await igTick(db, { cfg, fetch: f, sleep }, at(0));
-  assert.deepEqual(r, { posted: false, synced: true });
+  assert.deepEqual(r, { posted: false, story: false, synced: true });
   assert.ok(!calls.some((c) => c.method === 'POST'), 'o‘chiq: hech narsa nashr qilinmadi');
   const a = igAnalytics(db, at(0));
   assert.equal(a.account?.username, 'sellzen.uz'); assert.equal(a.followers.now, 1200);
@@ -99,6 +124,17 @@ const sleep = async () => undefined;
   assert.equal(a.media[0]!.saveRate, 4, 'saqlash ulushi: 20/500 = 4%');
   assert.equal(a.days[0]?.reach, 900);
   assert.equal(a.hooks[0]?.hook, 'Ingliz tiling qaysi darajada?');
+  // Collab, qamrov manbai, auditoriya, format va manba kesimlari
+  assert.deepEqual(a.media.find((m) => m.mediaId === 'r9')?.collab, ['partner.uz']);
+  assert.equal(a.collabApi, 'ok');
+  assert.deepEqual(a.reachSplit, { followers: 700, nonFollowers: 200, nonFollowerPct: 22.22 });
+  assert.equal(a.demographics?.city?.[0]?.key, 'Tashkent');
+  assert.deepEqual(a.sources.map((x) => x.key).sort(), ['collab', 'manual']);
+  assert.deepEqual(a.formats.map((x) => x.key).sort(), ['IMAGE', 'REELS']);
+  assert.equal(a.summary.posts, 2);
+  const codes = a.tips.map((t) => t.code);
+  assert.ok(codes.includes('no_data') && codes.includes('non_followers_low') && codes.includes('story_none'), codes.join(','));
+  assert.deepEqual(parseBreakdown({}), []);
 }
 
 // Yoqilgan: 20:00 da bitta post, xuddi shu soatda qayta tekshiruvda ikkinchisi chiqmaydi
@@ -109,7 +145,7 @@ updateIgSettings(db, { enabled: true });
   assert.equal(r.posted, true);
   const create = calls.find((c) => c.method === 'POST' && c.url.endsWith('/1784/media'))!;
   const body = new URLSearchParams(create.body);
-  const kind = kindForDay(at(0), 0, 1);
+  const kind = igKindForDay(at(0), 0, 1);
   const expected = buildIgPost(kind, { now: at(0), slot: 0, recentQuestions: [] });
   assert.equal(body.get('image_url'), `https://sellzen.uz/ig/${expected.image}`);
   assert.equal(hookOf(body.get('caption')), expected.hook);
@@ -117,6 +153,29 @@ updateIgSettings(db, { enabled: true });
   assert.equal((await igTick(db, { cfg, fetch: f, sleep }, at(0, 20, 12))).posted, false, 'bir soatda bitta post');
   assert.equal(calls.filter((c) => c.url.endsWith('/media_publish')).length, 1);
   assert.equal((await igTick(db, { cfg, fetch: f, sleep }, at(0, 15))).posted, false, 'boshqa soatda chiqmaydi');
+}
+
+// Stories: yoqilganda 09:00 da bitta stories (matnsiz, media_type=STORIES), qayta tekshiruvda takrorlanmaydi; o'chirilsa chiqmaydi
+{
+  const { f, calls } = fakeMeta();
+  const r = await igTick(db, { cfg, fetch: f, sleep }, at(1, 9, 3));
+  assert.equal(r.story, true); assert.equal(r.posted, false);
+  const create = new URLSearchParams(calls.find((c) => c.method === 'POST' && c.url.endsWith('/1784/media'))!.body);
+  assert.equal(create.get('media_type'), 'STORIES'); assert.equal(create.get('caption'), null);
+  assert.equal(create.get('image_url'), `https://sellzen.uz/ig/${buildIgStory(0, at(1, 9)).image}`);
+  assert.equal((db.prepare("SELECT surface FROM ig_posts WHERE slot_key=?").get(`s:2026-12-18#0`) as any)?.surface, 'story');
+  assert.equal((await igTick(db, { cfg, fetch: f, sleep }, at(1, 9, 30))).story, false, 'bir soatda bitta stories');
+  updateIgSettings(db, { stories: false });
+  assert.equal((await igTick(db, { cfg, fetch: f, sleep }, at(1, 12, 3))).story, false, 'stories o‘chiq');
+  updateIgSettings(db, { stories: true });
+  const n = await igStoryNow(db, { cfg, fetch: f, sleep }, at(1, 13));
+  assert.equal(n.posted, true);
+  assert.equal((db.prepare('SELECT kind FROM ig_posts WHERE id=?').get(n.id!) as any).kind, buildIgStory(STORY_ORDER.indexOf('s_feature'), at(1, 13)).kind, '13:00 dan keyingi slot — 15:00 (imkoniyat)');
+  // Stories tahlili: qamrov va chiqib ketish ulushi
+  await syncStories(db, { cfg, fetch: f, sleep }, at(1, 14));
+  const s1 = igAnalytics(db, at(1, 14)).stories.find((x) => x.mediaId === 'st1')!;
+  assert.deepEqual([s1.reach, s1.tapForward, s1.exits, s1.exitRate], [500, 60, 40, 8]);
+  assert.ok(igAdminView(db, cfg, at(1, 14)).storyPreview.length === 5);
 }
 
 // Xato: rasm rad etilsa — «failed», 3 martagacha qayta urinadi; nashr javobi kelmasa — «unknown», qayta urinilmaydi (ikki marta chiqmasin)

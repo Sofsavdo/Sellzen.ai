@@ -74,7 +74,7 @@ import { raceTick } from './groupRace';
 import { channelGamesSettings, channelGamesTick, ensureChannelGamesTables, lastChannelGamesPost, updateChannelGamesSettings } from './channelGamesDaily';
 import { adminTgIds, approveEntry, contestConfig, ensureContestTables, handleContestUpdate, listEntries, postAnnouncement, postWinners, ranking, recheckTopLikers, rejectEntry, setDisqualified, startNewRound, updateContestConfig, type ContestDeps } from './contest';
 import { dailyPreview, dailySettings, dailyStats, dailyTick, ensureDailyTables, handleDailyCallback, recordDailyClick, updateDailySettings } from './dailyPost';
-import { ensureInstagramTables, igAdminView, igConfigFromEnv, igPostNow, igTick, syncInsights, tokenInfo, updateIgSettings } from './instagram';
+import { ensureInstagramTables, igAdminView, igConfigFromEnv, igPostNow, igStoryNow, igTick, syncInsights, syncStories, tokenInfo, updateIgSettings } from './instagram';
 import { tierRewardText, activeInviterStats, activeTelegramReferralTerms, announceWinnersTick, buildWinnersPost, publishWinners, postGroupMenu, startGroupQuiz, startGroupRace, createGroupInvite, postChannelGames, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, groupMembership, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
 import { packLeft, publicPacks, takePack } from './packs';
 import { ensureTasteTable, tasteView, tasteVoiceLeft } from './taste';
@@ -315,7 +315,7 @@ async function dailyRights(): Promise<{ chatRef: string; channelRef: string; adm
   setInterval(() => {
     const cfg = igConfigFromEnv();
     if (!cfg || igBusy) return; igBusy = true;
-    void igTick(db, { cfg }).then((r) => { if (r.posted) console.log('[instagram] posted'); })
+    void igTick(db, { cfg }).then((r) => { if (r.posted) console.log('[instagram] posted'); if (r.story) console.log('[instagram] story posted'); })
       .catch((e) => console.warn('[instagram]', (e as Error).message)).finally(() => { igBusy = false; });
   }, 5 * 60_000).unref();
 }
@@ -865,14 +865,14 @@ const httpServer = createServer(async (req, res) => {
       const rights = await dailyRights().then((r) => r.find((x) => x.chatRef === chatRef) ?? null).catch(() => null);
       return send(res, 200, { settings: dailySettings(db, chatRef), preview: dailyPreview(db, chatRef, botUsername, Date.now(), dailyDeps().rewardLine(chatRef)), stats: dailyStats(db, chatRef), rights });
     }
-    // Instagram: GET — ulanish, navbatdagi post namunasi, tahlil; PUT — yoqish va soatlar; POST sync — hozir tekshirish; POST post — hozir bitta post
+    // Instagram: GET — ulanish, navbatdagi post va stories namunasi, tahlil; PUT — yoqish va soatlar; POST sync — hozir tekshirish; POST post / story — hozir bitta
     if (url.pathname.startsWith('/api/admin/instagram')) {
       const me = requireRole(db, String(req.headers['x-token'] ?? ''), []);
       const cfg = igConfigFromEnv();
       const act = url.pathname.slice('/api/admin/instagram'.length);
       if (act === '/sync' && req.method === 'POST') {
         if (!cfg) throw new ApiError(400, 'INSTAGRAM_ACCESS_TOKEN sozlanmagan');
-        try { await syncInsights(db, { cfg }); } catch (e) {
+        try { await syncInsights(db, { cfg }); await syncStories(db, { cfg }).catch((e) => console.warn('[instagram] admin story sync failed: %s', (e as Error).message.slice(0, 300))); } catch (e) {
           console.warn('[instagram] admin sync failed (%s): %s', tokenInfo(cfg.token), (e as Error).message.slice(0, 300));
           throw new ApiError(400, `Instagram: ${(e as Error).message.slice(0, 300)}`);
         }
@@ -880,6 +880,11 @@ const httpServer = createServer(async (req, res) => {
         if (!cfg) throw new ApiError(400, 'INSTAGRAM_ACCESS_TOKEN sozlanmagan');
         const r = await igPostNow(db, { cfg });
         audit(db, me.id, 'instagram.post', r.mediaId ?? null, { ok: r.posted, error: r.error ?? null });
+        if (!r.posted) throw new ApiError(400, `Instagram: ${(r.error ?? '').slice(0, 300)}`);
+      } else if (act === '/story' && req.method === 'POST') {
+        if (!cfg) throw new ApiError(400, 'INSTAGRAM_ACCESS_TOKEN sozlanmagan');
+        const r = await igStoryNow(db, { cfg });
+        audit(db, me.id, 'instagram.story', r.mediaId ?? null, { ok: r.posted, error: r.error ?? null });
         if (!r.posted) throw new ApiError(400, `Instagram: ${(r.error ?? '').slice(0, 300)}`);
       } else if (act === '' && req.method === 'PUT') {
         const s = updateIgSettings(db, await readJson(req, 512));
