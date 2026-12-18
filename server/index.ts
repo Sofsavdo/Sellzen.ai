@@ -872,12 +872,12 @@ const httpServer = createServer(async (req, res) => {
       const act = url.pathname.slice('/api/admin/instagram'.length);
       if (act === '/sync' && req.method === 'POST') {
         if (!cfg) throw new ApiError(400, 'INSTAGRAM_ACCESS_TOKEN sozlanmagan');
-        try { await syncInsights(db, { cfg }); } catch (e) { throw new ApiError(502, `Instagram: ${(e as Error).message.slice(0, 200)}`); }
+        try { await syncInsights(db, { cfg }); } catch (e) { throw new ApiError(400, `Instagram: ${(e as Error).message.slice(0, 300)}`); }
       } else if (act === '/post' && req.method === 'POST') {
         if (!cfg) throw new ApiError(400, 'INSTAGRAM_ACCESS_TOKEN sozlanmagan');
         const r = await igPostNow(db, { cfg });
         audit(db, me.id, 'instagram.post', r.mediaId ?? null, { ok: r.posted, error: r.error ?? null });
-        if (!r.posted) throw new ApiError(502, `Instagram: ${(r.error ?? '').slice(0, 200)}`);
+        if (!r.posted) throw new ApiError(400, `Instagram: ${(r.error ?? '').slice(0, 300)}`);
       } else if (act === '' && req.method === 'PUT') {
         const s = updateIgSettings(db, await readJson(req, 512));
         audit(db, me.id, 'instagram.settings', null, s);

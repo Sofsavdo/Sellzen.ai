@@ -75,6 +75,8 @@ export function AdminInstagram() {
         ? <p className="notice">{L('Instagram ulanmagan: Railway’da INSTAGRAM_ACCESS_TOKEN o‘zgaruvchisini qo‘ying, keyin bu sahifani yangilang.')}</p>
         : <p>{a.account ? <><b>@{a.account.username}</b> · {L('Obunachilar: {0}', [n(a.followers.now)])} · {L('Postlar: {0}', [n(a.account.mediaCount)])}</> : L('Token qo‘yilgan, akkaunt hali tekshirilmagan.')}</p>}
       {v.lastError && <p className="notice">{L('Oxirgi xato ({0}): {1}', [tashTime(v.lastError.at), v.lastError.message])}</p>}
+      {v.configured && !a.account && <p className="muted">{L('Token turi: {0}', [v.tokenKind === 'facebook' ? 'Facebook (EAA…)' : 'Instagram (IG…)'])}
+        {v.tokenKind === 'facebook' && <> {L('Bu Facebook tokeni. Meta ilovasining Instagram bo‘limida yaratilgan, IG bilan boshlanadigan tokenni qo‘ying yoki Railway’da INSTAGRAM_USER_ID qo‘shing.')}</>}</p>}
       {v.bioLink && <p className="muted" style={{ fontSize: 13 }}>{L('Profil (bio) havolasi: {0}. Shu havola orqali kelganlar «Analitika» dagi manbalarda instagram bo‘lib ko‘rinadi.', [v.bioLink])}</p>}
       {v.configured && <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn" disabled={busy} onClick={() => void run(() => call({ method: 'POST' }, '/sync'), L('Instagram ma’lumotlari yangilandi.'))}>{L('Tekshirish va yangilash')}</button></div>}
     </section>

@@ -29,7 +29,7 @@ export interface IgConfig { token: string; userId?: string; publicUrl: string; v
 export type TokenKind = 'instagram' | 'facebook';
 
 export function igConfigFromEnv(env: Record<string, string | undefined> = process.env): IgConfig | null {
-  const token = (env.INSTAGRAM_ACCESS_TOKEN ?? '').trim();
+  const token = cleanToken(env.INSTAGRAM_ACCESS_TOKEN ?? '');
   if (!token) return null;
   return {
     token, userId: (env.INSTAGRAM_USER_ID ?? '').trim() || undefined,
@@ -37,6 +37,9 @@ export function igConfigFromEnv(env: Record<string, string | undefined> = proces
     version: (env.INSTAGRAM_API_VERSION ?? 'v23.0').trim(),
   };
 }
+/** Railway'ga nusxalashda qo'shilib qoladigan narsalar: qo'shtirnoq, «Bearer », «access_token=», bo'shliq va qator uzilishi. */
+export const cleanToken = (raw: string): string => raw.trim().replace(/^["'`]+|["'`]+$/g, '').trim()
+  .replace(/^bearer\s+/i, '').replace(/^access_token=/i, '').replace(/\s+/g, '');
 /** «EAA…» — Facebook Login (Page) tokeni, graph.facebook.com; qolgani — Instagram Login tokeni, graph.instagram.com. */
 export const tokenKind = (token: string): TokenKind => token.startsWith('EAA') ? 'facebook' : 'instagram';
 const hostFor = (kind: TokenKind, version: string) => `https://graph.${kind === 'facebook' ? 'facebook' : 'instagram'}.com/${version}`;
@@ -108,13 +111,24 @@ export async function resolveAccount(db: DatabaseSync, api: IgApi, cfg: Pick<IgC
   if (!id) {
     if (tokenKind(token) === 'instagram') {
       const me = await api('GET', '/me', { fields: 'user_id,username' });
-      id = String(me.user_id ?? me.id ?? '');
+      id = String(me?.user_id ?? me?.id ?? '');
+      if (!id) throw new IgError('Instagram token: /me returned no account id. Set INSTAGRAM_USER_ID in Railway.');
     } else {
-      const pages = await api('GET', '/me/accounts', { fields: 'name,instagram_business_account{id,username}', limit: 50 });
-      id = String((pages?.data ?? []).find((p: any) => p?.instagram_business_account?.id)?.instagram_business_account?.id ?? '');
+      // Foydalanuvchi tokeni: sahifalar ro'yxatidan ulangan Instagram. Sahifa tokeni: /me — sahifaning o'zi.
+      let pages: any[] = [];
+      try {
+        const r = await api('GET', '/me/accounts', { fields: 'name,instagram_business_account{id,username},connected_instagram_account{id,username}', limit: 100 });
+        pages = Array.isArray(r?.data) ? r.data : [];
+      } catch { pages = []; }
+      const linked = (p: any) => p?.instagram_business_account?.id ?? p?.connected_instagram_account?.id;
+      id = String(linked(pages.find(linked)) ?? '');
+      if (!id) {
+        const me = await api('GET', '/me', { fields: 'instagram_business_account{id},connected_instagram_account{id}' }).catch(() => null);
+        id = String(linked(me) ?? '');
+      }
+      if (!id) throw new IgError(`Facebook token (EAA…): ${pages.length} page(s) visible, none has a linked Instagram professional account. Use the Instagram Login token (starts with IG) or set INSTAGRAM_USER_ID in Railway.`);
     }
   }
-  if (!id) throw new IgError('No Instagram professional account found for this token (is it linked to the Facebook page?)');
   const info = await api('GET', `/${id}`, { fields: 'username,followers_count,media_count' });
   const acc: IgAccount = { id, username: String(info.username ?? ''), followers: num(info.followers_count), mediaCount: num(info.media_count) };
   setState(db, 'account', acc, now);

@@ -4,6 +4,7 @@ import { createDb } from './db';
 import { kindForDay, DAILY_KINDS } from './dailyPost';
 import {
   COPY, buildIgPost, currentToken, ensureInstagramTables, hookOf, igAdminView, igAnalytics, igConfigFromEnv, igPostNow, igSettings, igTick,
+  cleanToken, resolveAccount, type IgApi,
   pickQuestion, postToInstagram, refreshTokenIfDue, tokenKind, updateIgSettings, type Fetch, type IgConfig,
 } from './instagram';
 
@@ -201,6 +202,31 @@ updateIgSettings(db, { enabled: true });
   const fb: IgConfig = { token: 'EAAxyz', publicUrl: 'https://sellzen.uz', version: 'v23.0' };
   assert.equal((await postToInstagram(db3, { cfg: fb, fetch: f, sleep }, 'fb#1', 'blitz', 0, at(0))).posted, true);
   assert.ok(calls.every((c) => c.startsWith('https://graph.facebook.com/v23.0/')));
+}
+
+// Token nusxalashdagi ortiqcha belgilar; Facebook tokenida sahifa topilmasa aniq xato, INSTAGRAM_USER_ID bilan ishlaydi
+assert.equal(cleanToken(' "IGAA12\n34" '), 'IGAA1234');
+assert.equal(cleanToken('Bearer EAAB12'), 'EAAB12');
+assert.equal(igConfigFromEnv({ INSTAGRAM_ACCESS_TOKEN: "'EAAx'" })!.token, 'EAAx');
+{
+  const dbA = createDb(':memory:'); ensureInstagramTables(dbA);
+  const seen: string[] = [];
+  const noPages: IgApi = async (_m, path, params) => {
+    seen.push(`${path}?${params?.fields ?? ''}`);
+    if (path === '/me/accounts') return { data: [{ name: 'Sellzen' }] };
+    if (path === '/me') return { id: 'fbuser' };
+    return { username: 'sellzen.ai', followers_count: 10, media_count: 2 };
+  };
+  await assert.rejects(resolveAccount(dbA, noPages, {}, 'EAAx'), /Facebook token \(EAA…\): 1 page\(s\) visible.*INSTAGRAM_USER_ID/);
+  const acc = await resolveAccount(dbA, noPages, { userId: '17841464446018244' }, 'EAAx');
+  assert.deepEqual(acc, { id: '17841464446018244', username: 'sellzen.ai', followers: 10, mediaCount: 2 });
+  const linked: IgApi = async (_m, path) => path === '/me/accounts'
+    ? { data: [{ name: 'A' }, { name: 'B', connected_instagram_account: { id: '178' } }] } : { username: 'x' };
+  assert.equal((await resolveAccount(dbA, linked, {}, 'EAAx', Date.now(), true)).id, '178');
+  const pageTok: IgApi = async (_m, path) => { if (path === '/me/accounts') throw new Error('nonexisting field'); return path === '/me' ? { instagram_business_account: { id: '179' } } : { username: 'y' }; };
+  assert.equal((await resolveAccount(dbA, pageTok, {}, 'EAAx', Date.now(), true)).id, '179');
+  const igMe: IgApi = async (_m, path) => path === '/me' ? { id: '180', username: 'z' } : { username: 'z' };
+  assert.equal((await resolveAccount(dbA, igMe, {}, 'IGAAx', Date.now(), true)).id, '180');
 }
 
 console.log('instagram: OK');
