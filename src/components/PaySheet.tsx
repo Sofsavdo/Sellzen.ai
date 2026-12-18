@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { LANG_PLAN, SALE_PLANS, TRACK_NAME, type PlanId } from '../config';
 import { getAccount, type Account } from '../lib/account';
 import { confetti, sfx } from '../lib/fx';
-import { PAY_EVENT, type PayMethod, type PayTrack, createPayment, fmtSum, goToPayPage, openPaymentId, payCancel, payClaim, payConfig, payStatus, refreshEntitlements, rememberOpen, type PayView } from '../lib/pay';
+import { PAY_EVENT, PAY_WATCH_EVENT, type PayMethod, type PayTrack, createPayment, fmtSum, goToPayPage, openPaymentId, payCancel, payClaim, payConfig, payStatus, refreshEntitlements, rememberOpen, type PayView } from '../lib/pay';
 import { JoinForm } from './JoinForm';
 import { AdminContact } from './AdminContact';
 import { L } from '../i18n';
@@ -65,7 +65,11 @@ export function PaySheet() {
       // Egasi, 2026-12-18: TezCheck — oyna ko'rsatilmaydi, to'g'ridan-to'g'ri to'lov sahifasiga o'tadi (orqaga/to'lovdan keyin saytga qaytadi)
       if (v.method === 'tez') {
         rememberOpen(v.id); setPay(v);
-        if (!v.pay_url || !goToPayPage(v.pay_url)) throw new Error(L('To‘lov sahifasi topilmadi. Qaytadan urinib ko‘ring.'));
+        const went = v.pay_url ? goToPayPage(v.pay_url) : false;
+        if (!went) throw new Error(L('To‘lov sahifasi topilmadi. Qaytadan urinib ko‘ring.'));
+        // Telegram'da sahifa alohida ochiladi — oynani yopib, fonda to'lovni kutamiz. Saytda sahifa almashmasa (kamdan-kam) — xuddi shunday.
+        const wait = (): void => { setOpen(false); window.dispatchEvent(new Event(PAY_WATCH_EVENT)); };
+        if (went === 'tg') wait(); else setTimeout(() => { if (document.visibilityState === 'visible') wait(); }, 3000);
         return;
       }
       rememberOpen(v.id); setPay(v); deadline.current = Date.now() + v.expires_in * 1000; setLeft(v.expires_in); setStage('pending');
@@ -95,29 +99,31 @@ export function PaySheet() {
     let stop = false;
     let watch: ReturnType<typeof setTimeout> | undefined;
     const won = (v: PayView): void => { rememberOpen(null); setPay(v); setStage('success'); setOpen(true); sfx('level'); confetti(80); void refreshEntitlements(); };
-    // TezCheck: oyna ochilmaydi — fonda 3 daqiqagacha tekshiramiz, obuna yoqilsa tabrik chiqadi
-    const watchTez = (id: string, until: number): void => {
+    // TezCheck: oyna ochilmaydi — fonda 10 daqiqagacha tekshiramiz, obuna yoqilsa tabrik chiqadi
+    let gen = 0; // har resume() yangi kuzatuv: eskisi to'xtaydi (ikki parallel tsikl bo'lmasin)
+    const watchTez = (id: string, until: number, g = gen): void => {
       watch = setTimeout(async () => {
-        if (stop) return;
+        if (stop || g !== gen) return;
         try {
           const v = await payStatus(id);
           if (v.status === 'success') return won(v);
           if (v.status !== 'pending' && v.status !== 'prepared') { rememberOpen(null); return; }
         } catch { /* tarmoq: keyingi urinish */ }
-        if (Date.now() < until) watchTez(id, until);
+        if (Date.now() < until && g === gen) watchTez(id, until, g);
       }, 4000);
     };
     const resume = (): void => {
       const id = openPaymentId();
       if (!id || !getAccount()) return;
       if (watch) clearTimeout(watch);
+      const g = ++gen;
       void payConfig().then(async (c) => {
-        if (!c.enabled || stop) return;
+        if (!c.enabled || stop || g !== gen) return;
         try {
           const v = await payStatus(id);
           if (v.status === 'success') { won(v); return; }
           if (v.status !== 'pending' && v.status !== 'prepared') { rememberOpen(null); return; }
-          if (v.method === 'tez') { watchTez(id, Date.now() + 180_000); return; }
+          if (v.method === 'tez') { watchTez(id, Date.now() + 600_000, g); return; }
           setPay(v); deadline.current = Date.now() + v.expires_in * 1000; setLeft(v.expires_in); setStage('pending'); setOpen(true);
         } catch { rememberOpen(null); }
       });
@@ -125,8 +131,12 @@ export function PaySheet() {
     resume();
     // «Orqaga» bosilganda brauzer sahifani keshdan qaytarishi mumkin — shunda ham tekshiramiz
     const onShow = (e: PageTransitionEvent): void => { if (e.persisted) { setOpen(false); resume(); } };
+    // Telegram'ning brauzeridan Mini App'ga qaytilganda (yoki to'lov sahifasi alohida ochilganda) — darhol tekshiramiz
+    const onVisible = (): void => { if (document.visibilityState === 'visible') resume(); };
     window.addEventListener('pageshow', onShow);
-    return () => { stop = true; if (watch) clearTimeout(watch); window.removeEventListener('pageshow', onShow); };
+    window.addEventListener(PAY_WATCH_EVENT, resume);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { stop = true; if (watch) clearTimeout(watch); window.removeEventListener('pageshow', onShow); window.removeEventListener(PAY_WATCH_EVENT, resume); document.removeEventListener('visibilitychange', onVisible); };
   }, []);
 
   // Taymer
