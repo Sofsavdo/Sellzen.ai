@@ -922,7 +922,6 @@
  "Avval qahvani yoqtirmasdim, hozir esa yaxshi ko‘raman.": "I didn’t use to like coffee, but now I love it.",
  "Avval qisqa va oddiy matnlar, keyin imtihon formati.": "Short, simple texts first, then the exam format.",
  "Avval qiyalik, keyin kesishma.": "First the slope, then the intercept.",
- "Avval qoralama saqlanadi, keyin «Guruhga yuborish» bilan e’lon qilinadi. Telegram yuborilgan so‘rovnomaning savoli va variantlarini o‘zgartirishga ruxsat bermaydi: bunday holda nusxa olib, yangisini yuboring.": "The draft is saved first, then published with «Send to group». Telegram doesn't allow editing the question and options of a sent poll: in that case, make a copy and send a new one.",
  "Avval raqam, ism va sanalarni belgilang. Bular eng oson ballar.": "Mark numbers, names and dates first. These are the easiest points.",
  "Avval sababini yozing (masalan: to‘lov kvitansiyasi, kompensatsiya).": "Write the reason first (e.g. payment receipt, compensation).",
  "Avval savol turini aniqlang (Insho turlari bo‘limi).": "First identify the question type (Essay types section).",
@@ -3332,7 +3331,6 @@
  "Guruh sozlamasi topilmadi.": "Group settings not found.",
  "Guruh sozlanmagan": "Group not set up",
  "Guruh sozlanmagan.": "Group not set up.",
- "Guruh so‘rovnomalari": "Group polls",
  "Guruh topilmadi": "Group not found",
  "Guruh topilmadi. Kodni tekshiring.": "Group not found. Check the code.",
  "Guruh to‘lgan": "The group is full",
@@ -8261,7 +8259,6 @@
  "Qoralama saqlandi, lekin {0} ta xato bor — e’lon qilishdan oldin tuzating.": "Draft saved, but there are {0} {0:error|errors} — fix them before publishing.",
  "Qoralama saqlandi.": "Draft saved.",
  "Qoralama saqlash": "Save draft",
- "Qoralama yaratildi. Endi uni guruhga yuborishingiz mumkin.": "Draft created. You can now send it to the group.",
  "Qornim juda och — kun bo‘yi hech narsa yemadim.": "I'm starving — I haven't eaten anything all day.",
  "Qornim juda och. Tushlik qilaylik.": "I’m very hungry. Let’s have lunch.",
  "Qornim och. Biror narsa yeylik.": "I'm hungry. Let's eat something.",
@@ -17858,5 +17855,11 @@
  "🧠 IQ test topshirish": "🧠 Take the IQ test",
  "🧩 Emoji topishmoq": "🧩 Emoji riddle",
  "🧩 Miyangizni charxlang: IQ test. Natijangizni ulashing va do‘stlaringizni «mendan o‘ta olasanmi?» deb chaqiring.": "🧩 Sharpen your mind: the IQ test. Share your result and challenge your friends: «can you beat me?»",
- "🧾 To‘lov cheki: {0} · {1} so‘m · ID {2}": "🧾 Payment receipt: {0} · {1} sum · ID {2}"
+ "🧾 To‘lov cheki: {0} · {1} so‘m · ID {2}": "🧾 Payment receipt: {0} · {1} sum · ID {2}",
+ "Avval qoralama saqlanadi, keyin guruhga yoki kanalga yuboriladi. Kanalda so‘rovnoma doim anonim bo‘ladi. Telegram yuborilgan so‘rovnomaning savoli va variantlarini o‘zgartirishga ruxsat bermaydi: bunday holda nusxa olib, yangisini yuboring.": "The draft is saved first, then sent to the group or the channel. In the channel a poll is always anonymous. Telegram doesn't allow editing the question and options of a sent poll: in that case, make a copy and send a new one.",
+ "Kanalga yuborildi.": "Sent to the channel.",
+ "Qoralama yaratildi. Endi uni yuborishingiz mumkin.": "Draft created. You can now send it.",
+ "So‘rovnoma hozir kanalga yuboriladi. Davom etasizmi?": "The poll will be sent to the channel now. Continue?",
+ "So‘rovnomalar": "Polls",
+ "O‘zi yuboriladi: {0}": "Sends automatically: {0}"
 }

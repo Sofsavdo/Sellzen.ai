@@ -922,7 +922,6 @@
  "Avval qahvani yoqtirmasdim, hozir esa yaxshi ko‘raman.": "Пештар қаҳваро дӯст намедоштам, ҳоло хеле дӯст медорам.",
  "Avval qisqa va oddiy matnlar, keyin imtihon formati.": "Аввал матнҳои кӯтоҳ ва содда, баъд формати имтиҳон.",
  "Avval qiyalik, keyin kesishma.": "Аввал нишебӣ, баъд нуқтаи буриш.",
- "Avval qoralama saqlanadi, keyin «Guruhga yuborish» bilan e’lon qilinadi. Telegram yuborilgan so‘rovnomaning savoli va variantlarini o‘zgartirishga ruxsat bermaydi: bunday holda nusxa olib, yangisini yuboring.": "Аввал сиёҳнавис нигоҳ дошта мешавад, баъд бо «Ба гурӯҳ фиристодан» нашр мешавад. Telegram иҷозат намедиҳад, ки савол ва вариантҳои пурсиши фиристодашуда тағйир дода шаванд: дар ин ҳолат нусха гирифта, нави онро фиристед.",
  "Avval raqam, ism va sanalarni belgilang. Bular eng oson ballar.": "Аввал рақамҳо, номҳо ва санаҳоро қайд кунед. Инҳо осонтарин балҳо мебошанд.",
  "Avval sababini yozing (masalan: to‘lov kvitansiyasi, kompensatsiya).": "Аввал сабабро нависед (масалан: квитансияи пардохт, ҷуброн).",
  "Avval savol turini aniqlang (Insho turlari bo‘limi).": "Аввал навъи саволро муайян кунед (бахши «Навъҳои иншо»).",
@@ -3332,7 +3331,6 @@
  "Guruh sozlamasi topilmadi.": "Настройки группы не найдены.",
  "Guruh sozlanmagan": "Гурӯҳ танзим нашудааст",
  "Guruh sozlanmagan.": "Гурӯҳ танзим нашудааст.",
- "Guruh so‘rovnomalari": "Пурсишҳои гурӯҳ",
  "Guruh topilmadi": "Гурӯҳ ёфт нашуд",
  "Guruh topilmadi. Kodni tekshiring.": "Гурӯҳ ёфт нашуд. Рамзро санҷед.",
  "Guruh to‘lgan": "Гурӯҳ пур аст",
@@ -8261,7 +8259,6 @@
  "Qoralama saqlandi, lekin {0} ta xato bor — e’lon qilishdan oldin tuzating.": "Лоиҳа нигоҳ дошта шуд, вале {0} хато ҳаст — пеш аз нашр ислоҳ кунед.",
  "Qoralama saqlandi.": "Лоиҳа нигоҳ дошта шуд.",
  "Qoralama saqlash": "Нигоҳ доштани лоиҳа",
- "Qoralama yaratildi. Endi uni guruhga yuborishingiz mumkin.": "Сиёҳнавис сохта шуд. Акнун метавонед онро ба гурӯҳ фиристед.",
  "Qornim juda och — kun bo‘yi hech narsa yemadim.": "Хеле гуруснаам — тамоми рӯз ҳеҷ чиз нахӯрдам.",
  "Qornim juda och. Tushlik qilaylik.": "Ман хеле гурусна ҳастам. Биёед хӯроки нисфирӯзӣ хӯрем.",
  "Qornim och. Biror narsa yeylik.": "Гурусна ҳастам. Биё чизе хӯрем.",
@@ -17858,5 +17855,11 @@
  "🧠 IQ test topshirish": "🧠 Супоридани тести IQ",
  "🧩 Emoji topishmoq": "🧩 Чистони эмодзӣ",
  "🧩 Miyangizni charxlang: IQ test. Natijangizni ulashing va do‘stlaringizni «mendan o‘ta olasanmi?» deb chaqiring.": "🧩 Зеҳнатонро тез кунед: тести IQ. Натиҷаатонро мубодила кунед ва дӯстонро даъват кунед: «аз ман гузашта метавонӣ?»",
- "🧾 To‘lov cheki: {0} · {1} so‘m · ID {2}": "🧾 Чеки пардохт: {0} · {1} сўм · ID {2}"
+ "🧾 To‘lov cheki: {0} · {1} so‘m · ID {2}": "🧾 Чеки пардохт: {0} · {1} сўм · ID {2}",
+ "Avval qoralama saqlanadi, keyin guruhga yoki kanalga yuboriladi. Kanalda so‘rovnoma doim anonim bo‘ladi. Telegram yuborilgan so‘rovnomaning savoli va variantlarini o‘zgartirishga ruxsat bermaydi: bunday holda nusxa olib, yangisini yuboring.": "Аввал сиёҳнавис нигоҳ дошта мешавад, баъд ба гурӯҳ ё канал фиристода мешавад. Дар канал пурсиш ҳамеша беном аст. Telegram иҷозат намедиҳад, ки савол ва вариантҳои пурсиши фиристодашуда тағйир дода шаванд: дар ин ҳолат нусха гирифта, нави онро фиристед.",
+ "Kanalga yuborildi.": "Ба канал фиристода шуд.",
+ "Qoralama yaratildi. Endi uni yuborishingiz mumkin.": "Сиёҳнавис сохта шуд. Акнун метавонед онро фиристед.",
+ "So‘rovnoma hozir kanalga yuboriladi. Davom etasizmi?": "Пурсиш ҳозир ба канал фиристода мешавад. Идома медиҳед?",
+ "So‘rovnomalar": "Пурсишҳо",
+ "O‘zi yuboriladi: {0}": "Худкор фиристода мешавад: {0}"
 }
