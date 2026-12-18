@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createDb } from './db';
 import { buildChoice } from './games/pools';
 import { RACE_GAP_MS, RACE_START, RACE_WORDS, ROUND_MS, activeRace, answerRace, raceTick, startRace, weeklyRaceTop } from './groupRace';
-import { ensureTelegramGroupTables, groupMenuKeyboard, handleTelegramGroupUpdate, updateTelegramGroup } from './telegramGroups';
+import { ensureTelegramGroupTables, groupMenuKeyboard, handleTelegramGroupUpdate, postChannelGames, updateTelegramGroup } from './telegramGroups';
 
 const db = createDb(':memory:');
 ensureTelegramGroupTables(db);
@@ -118,5 +118,60 @@ assert.match(String(calls.find((c) => c.method === 'answerCallbackQuery')!.body.
   await handleTelegramGroupUpdate(db4, api4, { callback_query: { id: 's3', data: `wr:${game!.id}:0:0`, from: { id: 33, first_name: 'G' }, message: { message_id: game!.message_id, chat } } });
   assert.equal(Number((db4.prepare('SELECT COUNT(*) AS n FROM telegram_group_race_answers').get() as { n: number }).n), 0, 'obunasiz javob yozilmaydi');
   assert.match(String(c4.find((c) => c.method === 'answerCallbackQuery')!.body.text), /obuna/);
+}
+// Kanal o'yinlari: o'yinlar posti, o'yin postning o'zida, faqat obunachilar, oxirida «Do'stlarga yuborish»
+{
+  const db5 = createDb(':memory:');
+  ensureTelegramGroupTables(db5);
+  updateTelegramGroup(db5, { chatRef: '@SellzenAi', channelRef: '@Sellzen_AI', enabled: true, requireSubscription: false });
+  const c5: { method: string; body: Record<string, any> }[] = [];
+  const members5 = new Set([41, 42, 43, 44]);
+  const api5 = async (method: string, body: Record<string, any>) => {
+    c5.push({ method, body });
+    if (method === 'getChatAdministrators') return [];
+    if (method === 'getChatMember') return { status: members5.has(Number(body.user_id)) ? 'member' : 'left' };
+    return method === 'sendMessage' ? { message_id: 700, chat: { id: -1002 } } : true;
+  };
+  const post = await postChannelGames(db5, api5);
+  assert.equal(post.channelRef, '@sellzen_ai'); assert.equal(post.messageId, 700);
+  assert.equal(c5[0]!.body.chat_id, '@sellzen_ai');
+  assert.ok(c5[0]!.body.reply_markup.inline_keyboard.flat().some((b: any) => b.callback_data === RACE_START), 'barcha o‘yin tugmalari');
+  const chat = { id: -1002, username: 'Sellzen_AI', type: 'channel' };
+  const press = (id: string, from: number, data: string, message_id = 700) => handleTelegramGroupUpdate(db5, api5, { callback_query: { id, data, from: { id: from, first_name: `U${from}` }, message: { message_id, chat } } });
+  const lastAck = () => String([...c5].reverse().find((c) => c.method === 'answerCallbackQuery')!.body.text);
+  // Obunasiz kishi boshlay olmaydi
+  await press('k0', 99, RACE_START);
+  assert.match(lastAck(), /obuna bo‘ling/);
+  assert.equal(activeRace(db5, 'ch:@sellzen_ai'), undefined);
+  // Obunachi boshlaydi: yangi xabar emas, o'sha post tahrirlanadi
+  c5.length = 0;
+  await press('k1', 41, RACE_START);
+  const game = activeRace(db5, 'ch:@sellzen_ai');
+  assert.ok(game, 'kanalda o‘yin boshlandi');
+  assert.equal(Number(game!.message_id), 700);
+  assert.equal(c5.some((c) => c.method === 'sendMessage'), false, 'kanalga yangi post yozilmaydi');
+  assert.match(String(c5.find((c) => c.method === 'editMessageText')!.body.text), /1\/8/);
+  // Javoblar: uch kishi topsa keyingi savol; obunasiz javob yozilmaydi
+  const row = db5.prepare('SELECT * FROM telegram_group_races WHERE id=?').get(game!.id) as any;
+  const correct = row.qs ? JSON.parse(row.qs)[0].correct : buildChoice(Number(row.seed), 'en', ['A1', 'A2'], Number(row.words)).key[0]!.correct;
+  {
+    await press('a0', 99, `wr:${game!.id}:0:${correct}`);
+    assert.match(lastAck(), /obuna/);
+    for (const u of [41, 42, 43]) await press(`a${u}`, u, `wr:${game!.id}:0:${correct}`);
+    assert.equal(activeRace(db5, 'ch:@sellzen_ai')!.idx, 1, '3 kishi topdi — keyingi savol');
+  }
+  // Ikkinchi o'yin shu vaqtda boshlanmaydi; tugagach oddiy a'zo 3 daqiqa kutadi
+  await press('k2', 44, RACE_START);
+  assert.match(lastAck(), /kanaldagi/);
+  const t = Date.now();
+  await raceTick(db5, api5, t + 10 * 60_000); // qotib qolgan raundlar yopiladi
+  for (let i = 0; i < 10 && activeRace(db5, 'ch:@sellzen_ai'); i++) await raceTick(db5, api5, t + (11 + i) * 60_000);
+  assert.equal(activeRace(db5, 'ch:@sellzen_ai'), undefined, 'o‘yin tugadi');
+  const fin = [...c5].reverse().find((c) => c.method === 'editMessageText')!.body;
+  assert.match(String(fin.text), /tugadi/);
+  const kb = fin.reply_markup.inline_keyboard.flat();
+  assert.ok(kb.some((b: any) => /Yana o‘ynash/.test(b.text)));
+  assert.ok(kb.some((b: any) => /Do‘stlarga yuborish/.test(b.text) && /t\.me%2Fsellzen_ai%2F700/.test(b.url)), 'kanalda taklif o‘rniga ulashish tugmasi');
+  assert.equal(kb.some((b: any) => b.callback_data === 'ginv:'), false);
 }
 console.log('groupRace: OK');

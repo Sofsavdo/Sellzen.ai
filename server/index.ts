@@ -71,9 +71,10 @@ import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, syncT
 import { checkMember, CHANNEL, handleBot, type BotDeps } from './botFlow';
 import { closeDuePolls, closePoll, createPoll, deletePoll, duplicatePoll, ensureTelegramPollTables, handlePollUpdate, listPolls, pollVoters, postPoll, postScheduledPolls, seedAudiencePolls, updatePoll } from './telegramPolls';
 import { raceTick } from './groupRace';
+import { adminTgIds, approveEntry, contestConfig, ensureContestTables, handleContestUpdate, listEntries, postAnnouncement, postWinners, ranking, recheckTopLikers, rejectEntry, setDisqualified, updateContestConfig, type ContestDeps } from './contest';
 import { dailyPreview, dailySettings, dailyStats, dailyTick, ensureDailyTables, handleDailyCallback, recordDailyClick, updateDailySettings } from './dailyPost';
 import { ensureInstagramTables, igAdminView, igConfigFromEnv, igPostNow, igTick, syncInsights, updateIgSettings } from './instagram';
-import { tierRewardText, activeInviterStats, activeTelegramReferralTerms, announceWinnersTick, buildWinnersPost, publishWinners, postGroupMenu, startGroupQuiz, startGroupRace, createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, groupMembership, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
+import { tierRewardText, activeInviterStats, activeTelegramReferralTerms, announceWinnersTick, buildWinnersPost, publishWinners, postGroupMenu, startGroupQuiz, startGroupRace, createGroupInvite, postChannelGames, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, groupMembership, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
 import { packLeft, publicPacks, takePack } from './packs';
 import { ensureTasteTable, tasteView, tasteVoiceLeft } from './taste';
 import { ensurePayNotifyTable, notifyAdminText, notifyBuyer, notifyPayment, staleNoticeText, trackLabel, type PayEvent } from './payNotify';
@@ -160,10 +161,14 @@ ensureTelegramGroupTables(db); // Sellzen Telegram guruh moderatsiyasi va taklif
 ensureDailyTables(db); // kanal va guruhga kunlik chorlov xabari (soat 20:00)
 ensureInstagramTables(db); // Instagram: kunlik post (admin yoqsa) va profil tahlili
 ensureTelegramPollTables(db); // guruh so'rovnomalari (admin panel)
+ensureContestTables(db); // kanaldagi rasm konkursi
 { const g = listTelegramGroups(db)[0]; if (g) { const n = seedAudiencePolls(db, g.chatRef); if (n) console.log('[telegram-poll] auditoriya so‘rovnomasi: %d ta qoralama qo‘shildi (kanal, har 3 soatda bittadan, har biri 12 soat)', n); } }
 startAutoBackup(DB_FILE); // kunlik zaxira nusxa: <DB papkasi>/backups, 14 kun
 expireIdleSessions(db); setInterval(() => expireIdleSessions(db), 86_400_000).unref(); purgeCreatorData(db); setInterval(() => purgeCreatorData(db), 86_400_000).unref(); // creator click/barmoq izi saqlash muddati
 // Mukofotni avtomatik hisoblash: yoqilgan qoida bo'lsagina; yozuvlar faqat "kutilmoqda" (admin tasdiqlamaguncha hech narsa o'tmaydi). Har 6 soatda; kutish davri (hold) o'tgan hodisalar olinadi.
+const contestChannel = () => listTelegramGroups(db)[0]?.channelRef || CHANNEL;
+const contestDeps = (api: (m: string, b: Record<string, unknown>) => Promise<any>): ContestDeps => ({ api, channelRef: contestChannel, botUsername: () => botUsername, isAdmin: (id) => isAdminTg(db, id), adminTgIds: () => adminTgIds(db) });
+let contestRecheck: { running: boolean; at: number | null; checked: number; left: number } = { running: false, at: null, checked: 0, left: 0 };
 const supportDeps = (): SupportDeps => ({ api: (m, b) => tgApi(bot!.token, m, b), upload: (m, f, file) => tgUpload(bot!.token, m, f, file), chats: () => adminChats(db), group: () => supportGroup(process.env, db), dms: () => adminChats(db, {}), publicUrl: bot?.publicUrl });
 const accrueTick = (): void => { try { accrueRewards(db); } catch (e) { console.error('[creator.accrue]', (e as Error).message); } try { const n = reconcileElchi(db); if (n) console.log('[elchi.reconcile]', n); } catch (e) { console.error('[elchi.reconcile]', (e as Error).message); } };
 setTimeout(accrueTick, 30_000).unref(); setInterval(accrueTick, 6 * 3_600_000).unref(); // 180 kun ishlatilmagan sessiyalar
@@ -665,6 +670,7 @@ const httpServer = createServer(async (req, res) => {
       void (async () => {
         if (handlePollUpdate(db, upd)) return; // guruh so'rovnomasi natijalari
         if (await handleDailyCallback(db, api, upd)) return; // kunlik savolga javob (kanal yoki guruh)
+        if (await handleContestUpdate(db, contestDeps(api), upd)) return; // rasm konkursi: bot suhbati, layklar, admin tasdig'i
         const groupHandled = await handleTelegramGroupUpdate(db, api, upd, botUsername);
         if (!groupHandled) await handleBot(upd, botDeps);
       })().catch((e) => console.error('[bot]', (e as Error).message));
@@ -706,6 +712,74 @@ const httpServer = createServer(async (req, res) => {
         audit(db, me.id, 'telegram.group.update', group.chatRef, { enabled: group.enabled, requireSubscription: group.requireSubscription, rewardEnabled: group.rewardEnabled });
         return send(res, 200, { groups: listTelegramGroups(db) });
       }
+    }
+    // Kanal konkursi: sozlama, ishtirokchilar (halollik belgilari bilan), tasdiqlash/rad/chetlatish, e'lon, yakuniy tekshiruv, g'oliblar
+    if (url.pathname === '/api/admin/contest' || url.pathname.startsWith('/api/admin/contest/')) {
+      const me = requireRole(db, String(req.headers['x-token'] ?? ''), []);
+      const channelRef = contestChannel();
+      const view = () => ({ config: contestConfig(db), channelRef, entries: listEntries(db, channelRef), top: ranking(db, channelRef).map((e) => e.id), recheck: contestRecheck, bot: botUsername });
+      if (url.pathname === '/api/admin/contest') {
+        if (req.method === 'GET') return send(res, 200, view());
+        if (req.method === 'PUT') { const c = updateContestConfig(db, await readJson(req, 8192)); audit(db, me.id, 'contest.config', null, { active: c.active, autoApprove: c.autoApprove, endsAt: c.endsAt }); return send(res, 200, view()); }
+      }
+      if (!bot) throw new ApiError(503, 'Telegram bot sozlanmagan');
+      const api = (m: string, b: Record<string, unknown>) => tgApi(bot.token, m, b);
+      const deps = contestDeps(api);
+      const pm = url.pathname.match(/^\/api\/admin\/contest\/photo\/(\d+)$/);
+      if (pm && req.method === 'GET') {
+        const e = db.prepare('SELECT file_id FROM contest_entries WHERE id=?').get(Number(pm[1])) as { file_id: string } | undefined;
+        if (!e) throw new ApiError(404, 'Topilmadi');
+        const info = await tgApi<{ file_path?: string }>(bot.token, 'getFile', { file_id: e.file_id });
+        if (!info.file_path) throw new ApiError(404, 'Topilmadi');
+        const r = await fetch(`https://api.telegram.org/file/bot${bot.token}/${info.file_path}`);
+        if (!r.ok) throw new ApiError(404, 'Topilmadi');
+        const ext = info.file_path.split('.').pop()?.toLowerCase() ?? '';
+        res.writeHead(200, { 'content-type': ({ png: 'image/png', webp: 'image/webp' } as Record<string, string>)[ext] ?? 'image/jpeg', 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff' });
+        return void res.end(Buffer.from(await r.arrayBuffer()));
+      }
+      const em = url.pathname.match(/^\/api\/admin\/contest\/entries\/(\d+)\/(approve|reject|disqualify|restore)$/);
+      if (em && req.method === 'POST') {
+        const id = Number(em[1]), act = em[2]!;
+        const body = await readJson(req, 2048);
+        if (act === 'approve') await approveEntry(db, deps, id);
+        else if (act === 'reject') await rejectEntry(db, deps, id, String(body.reason ?? ''));
+        else await setDisqualified(db, deps, id, act === 'disqualify', String(body.reason ?? ''));
+        audit(db, me.id, `contest.entry.${act}`, String(id), {});
+        return send(res, 200, view());
+      }
+      if (req.method === 'POST' && url.pathname === '/api/admin/contest/announce') {
+        const body = await readJson(req, 12_000_000);
+        let image: { bytes: Uint8Array; type: string } | null = null;
+        if (typeof body.imageBase64 === 'string' && body.imageBase64) {
+          const type = String(body.mime ?? 'image/jpeg');
+          if (!/^image\/(jpeg|png|webp)$/.test(type)) throw new ApiError(400, 'Faqat JPG, PNG yoki WEBP rasm');
+          const bytes = Buffer.from(body.imageBase64.replace(/^data:[^,]*,/, ''), 'base64');
+          if (bytes.length < 100 || bytes.length > 9_000_000) throw new ApiError(400, 'Rasm hajmi 9 MB dan oshmasin');
+          image = { bytes, type };
+        }
+        let toTgId: number | null = null;
+        if (body.toMe === true) {
+          toTgId = Number((db.prepare('SELECT tg_id FROM players WHERE id=?').get(me.id) as { tg_id: number | null } | undefined)?.tg_id ?? 0) || null;
+          if (!toTgId) throw new ApiError(400, 'Hisobingiz Telegram bilan bog‘lanmagan, oldindan ko‘rish uchun Telegram orqali kiring');
+        }
+        const r = await postAnnouncement(db, deps, (m, f, file) => tgUpload(bot.token, m, f, file), { image, toTgId });
+        audit(db, me.id, 'contest.announce', r.target, { messageId: r.messageId });
+        return send(res, 200, { ...r, ...view() });
+      }
+      if (req.method === 'POST' && url.pathname === '/api/admin/contest/recheck') {
+        if (!contestRecheck.running) {
+          contestRecheck = { running: true, at: Date.now(), checked: 0, left: 0 };
+          void recheckTopLikers(db, api, channelRef).then((r) => { contestRecheck = { running: false, at: Date.now(), ...r }; }).catch(() => { contestRecheck = { ...contestRecheck, running: false }; });
+          audit(db, me.id, 'contest.recheck', null, {});
+        }
+        return send(res, 200, view());
+      }
+      if (req.method === 'POST' && url.pathname === '/api/admin/contest/winners') {
+        const r = await postWinners(db, deps);
+        audit(db, me.id, 'contest.winners', String(r.messageId), {});
+        return send(res, 200, { ...r, ...view() });
+      }
+      throw new ApiError(404, 'Topilmadi');
     }
     // Guruh so'rovnomalari: ro'yxat/yaratish, tahrirlash/o'chirish, yuborish, yopish, nusxa, ovoz berganlar (anonim bo'lmasa)
     if (url.pathname === '/api/admin/telegram-polls' || url.pathname.startsWith('/api/admin/telegram-polls/')) {
@@ -799,6 +873,14 @@ const httpServer = createServer(async (req, res) => {
       const body = await readJson(req, 1024);
       const r = await postGroupMenu(db, (m, b) => tgApi(bot.token, m, b), chatRef, body.pin === true);
       audit(db, me.id, 'telegram.group.menu', chatRef, r);
+      return send(res, 200, r);
+    }
+    // Kanalga o'yinlar posti: o'yin postning o'zida boradi, faqat kanal obunachilari o'ynaydi
+    if (req.method === 'POST' && url.pathname === '/api/admin/telegram-groups/channel-games') {
+      const me = requireRole(db, String(req.headers['x-token'] ?? ''), []);
+      if (!bot) throw new ApiError(503, 'Telegram bot sozlanmagan');
+      const r = await postChannelGames(db, (m, b) => tgApi(bot.token, m, b));
+      audit(db, me.id, 'telegram.channel.games', r.channelRef, { messageId: r.messageId });
       return send(res, 200, r);
     }
     if (req.method === 'POST' && url.pathname === '/api/admin/telegram-groups/webhook') {

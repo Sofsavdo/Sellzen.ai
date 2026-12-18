@@ -207,6 +207,15 @@ export function AdminTelegramGroups() {
     } catch (e) { setMessage({ ok: false, text: (e as Error).message }); }
     finally { setBusy(false); }
   };
+  const postChannelGames = async () => {
+    if (!window.confirm(L('{0} kanaliga barcha o‘yinlar tugmali post chiqadi. O‘yin shu postning o‘zida boradi, faqat kanal obunachilari o‘ynay oladi. Davom etasizmi?', [group?.channelRef ?? '']))) return;
+    setBusy(true); setMessage(null);
+    try {
+      await call<{ messageId: number }>({ method: 'POST' }, '/api/admin/telegram-groups/channel-games');
+      setMessage({ ok: true, text: L('O‘yinlar posti kanalga chiqdi.') });
+    } catch (e) { setMessage({ ok: false, text: (e as Error).message }); }
+    finally { setBusy(false); }
+  };
   const setQ = (i: number, patch: Partial<QuizQ>) => setQuiz(quiz.map((q, j) => j === i ? { ...q, ...patch } : q));
   const postMenu = async () => {
     if (!window.confirm(L('Guruhga «Do‘stni taklif qilish» tugmali xabar yuboriladi. Davom etasizmi?'))) return;
@@ -318,6 +327,12 @@ export function AdminTelegramGroups() {
       <h3 style={{ marginTop: 0 }}>{L('Tez tarjima o‘yini')}</h3>
       <p className="muted">{L('Bot guruhga inglizcha so‘z yuboradi, a’zolar tarjimani 4 ta tugmadan tanlaydi. Birinchi 3 ta to‘g‘ri javob 3, 2 va 1 ball oladi, 3 kishi topsa yoki 20 soniya o‘tsa keyingi so‘z chiqadi. Hammasi bitta xabarda yangilanadi, oxirida o‘yin va hafta reytingi ko‘rinadi. A’zolar ham guruhdagi «Tez tarjima o‘yini» tugmasi bilan boshlay oladi (oldingi o‘yindan 10 daqiqa o‘tgach).')}</p>
       <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn sm" disabled={busy} onClick={() => void startRaceGame()}>{L('O‘yinni boshlash')}</button></div>
+    </section>
+    <section className="card">
+      <h3 style={{ marginTop: 0 }}>{L('Kanalda o‘yinlar')}</h3>
+      <p className="muted">{L('Guruhdagi o‘yinlar kanalda ham ishlaydi. Kanalga barcha o‘yin tugmalari bilan post chiqadi: tugma bosilganda o‘yin shu postning o‘zida boradi, yangi xabar yozilmaydi. Faqat kanal obunachilari o‘ynaydi, oxirida «Do‘stlarga yuborish» tugmasi chiqadi. Haftalik viktorina faqat guruhda qoladi.')}</p>
+      <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn sm" disabled={busy || !group.botChannelAdmin} onClick={() => void postChannelGames()}>{L('Kanalga o‘yinlar postini yuborish')}</button></div>
+      {!group.botChannelAdmin && <p className="muted">{L('Avval botni kanalga admin qiling (xabar yozish va tahrirlash huquqi bilan).')}</p>}
     </section>
     <section className="card">
       <h3 style={{ marginTop: 0 }}>{L('Guruhda quiz')}</h3>

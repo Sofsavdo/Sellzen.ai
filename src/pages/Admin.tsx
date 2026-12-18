@@ -17,6 +17,7 @@ import { PromoCodesPanel } from '../components/AdminPromoCodes';
 import { BroadcastPanel } from '../components/AdminBroadcast';
 import { AdminTelegramGroups } from '../components/AdminTelegramGroups';
 import { AdminTelegramPolls } from '../components/AdminTelegramPolls';
+import { AdminContest } from '../components/AdminContest';
 import { AdminInstagram } from '../components/AdminInstagram';
 import { AdminTable } from '../components/AdminTable';
 import { L, LANG_NAMES, LANGS } from '../i18n';
@@ -159,7 +160,7 @@ export default function Admin() {
       {tab !== 'stats' && <div className="admin-title"><div><h2><CurIcon size={22} aria-hidden="true" /> {cur[1]}</h2><p>{TAB_SUB[tab]}</p></div></div>}
     </>
   );
-  if (tab !== 'stats') return <div className="admin-page">{tabs}{tab === 'limits' ? <><LimitsPanel /><PromoCodesPanel /><BroadcastPanel /></> : tab === 'telegram' ? <><AdminTelegramGroups /><AdminTelegramPolls /></> : tab === 'social' ? <AdminInstagram /> : tab === 'flow' ? <FlowPanel /> : tab === 'online' ? <OnlinePanel /> : tab === 'activity' ? <ActivityPanel /> : tab === 'finance' ? <FinancePanel /> : tab === 'leads' ? <LeadsPanel /> : tab === 'users' ? <UsersPanel /> : tab === 'payments' ? <><PaymentsPanel /><OwnPayPanel /></> : tab === 'staff' ? <><StaffPanel /><AuditPanel /></> : tab === 'inbox' ? <SupportInbox /> : tab === 'creators' ? <CreatorAdmin /> : <CertAdmin />}</div>;
+  if (tab !== 'stats') return <div className="admin-page">{tabs}{tab === 'limits' ? <><LimitsPanel /><PromoCodesPanel /><BroadcastPanel /></> : tab === 'telegram' ? <><AdminContest /><AdminTelegramGroups /><AdminTelegramPolls /></> : tab === 'social' ? <AdminInstagram /> : tab === 'flow' ? <FlowPanel /> : tab === 'online' ? <OnlinePanel /> : tab === 'activity' ? <ActivityPanel /> : tab === 'finance' ? <FinancePanel /> : tab === 'leads' ? <LeadsPanel /> : tab === 'users' ? <UsersPanel /> : tab === 'payments' ? <><PaymentsPanel /><OwnPayPanel /></> : tab === 'staff' ? <><StaffPanel /><AuditPanel /></> : tab === 'inbox' ? <SupportInbox /> : tab === 'creators' ? <CreatorAdmin /> : <CertAdmin />}</div>;
 
   const head = (
     <section className="card page-head t-sky">

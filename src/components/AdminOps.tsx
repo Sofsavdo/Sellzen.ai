@@ -243,6 +243,9 @@ const ACTION_UZ: Record<string, string> = {
   'telegram.group.daily': L('Guruh: kunlik post sozlandi'), 'telegram.group.menu': L('Guruh: menyu sozlandi'), 'telegram.group.quiz': L('Guruh: viktorina sozlandi'),
   'telegram.group.race': L('Guruh: musobaqa sozlandi'), 'telegram.group.update': L('Guruh sozlamalari o‘zgartirildi'), 'telegram.group.winners': L('Guruh: g‘oliblar e’lon qilindi'),
   'telegram.poll.create': L('So‘rovnoma yaratildi'), 'telegram.poll.update': L('So‘rovnoma o‘zgartirildi'), 'telegram.poll.delete': L('So‘rovnoma o‘chirildi'), 'telegram.poll.post': L('So‘rovnoma guruhga yuborildi'), 'telegram.poll.close': L('So‘rovnoma yopildi'), 'telegram.poll.duplicate': L('So‘rovnoma nusxalandi'),
+  'telegram.channel.games': L('Kanalga o‘yinlar posti yuborildi'),
+  'contest.config': L('Konkurs sozlamalari o‘zgartirildi'), 'contest.announce': L('Konkurs e’loni yuborildi'), 'contest.recheck': L('Konkurs: yakuniy tekshiruv'), 'contest.winners': L('Konkurs g‘oliblari e’lon qilindi'),
+  'contest.entry.approve': L('Konkurs rasmi kanalga chiqarildi'), 'contest.entry.reject': L('Konkurs rasmi rad etildi'), 'contest.entry.disqualify': L('Konkurs ishtirokchisi chetlatildi'), 'contest.entry.restore': L('Konkurs ishtirokchisi tiklandi'),
   'telegram.webhook.refresh': L('Telegram bot ulanishi yangilandi'),
 };
 /** Jurnal tafsiloti (JSON) — qisqa «kalit: qiymat» ko'rinishida; uzun bo'lsa qirqiladi */
