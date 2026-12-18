@@ -74,7 +74,7 @@ import { raceTick } from './groupRace';
 import { channelGamesSettings, channelGamesTick, ensureChannelGamesTables, lastChannelGamesPost, updateChannelGamesSettings } from './channelGamesDaily';
 import { adminTgIds, approveEntry, contestConfig, ensureContestTables, handleContestUpdate, listEntries, postAnnouncement, postWinners, ranking, recheckTopLikers, rejectEntry, setDisqualified, startNewRound, updateContestConfig, type ContestDeps } from './contest';
 import { dailyPreview, dailySettings, dailyStats, dailyTick, ensureDailyTables, handleDailyCallback, recordDailyClick, updateDailySettings } from './dailyPost';
-import { ensureInstagramTables, igAdminView, igConfigFromEnv, igPostNow, igTick, syncInsights, updateIgSettings } from './instagram';
+import { ensureInstagramTables, igAdminView, igConfigFromEnv, igPostNow, igTick, syncInsights, tokenInfo, updateIgSettings } from './instagram';
 import { tierRewardText, activeInviterStats, activeTelegramReferralTerms, announceWinnersTick, buildWinnersPost, publishWinners, postGroupMenu, startGroupQuiz, startGroupRace, createGroupInvite, postChannelGames, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, groupMembership, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
 import { packLeft, publicPacks, takePack } from './packs';
 import { ensureTasteTable, tasteView, tasteVoiceLeft } from './taste';
@@ -872,7 +872,10 @@ const httpServer = createServer(async (req, res) => {
       const act = url.pathname.slice('/api/admin/instagram'.length);
       if (act === '/sync' && req.method === 'POST') {
         if (!cfg) throw new ApiError(400, 'INSTAGRAM_ACCESS_TOKEN sozlanmagan');
-        try { await syncInsights(db, { cfg }); } catch (e) { throw new ApiError(400, `Instagram: ${(e as Error).message.slice(0, 300)}`); }
+        try { await syncInsights(db, { cfg }); } catch (e) {
+          console.warn('[instagram] admin sync failed (%s): %s', tokenInfo(cfg.token), (e as Error).message.slice(0, 300));
+          throw new ApiError(400, `Instagram: ${(e as Error).message.slice(0, 300)}`);
+        }
       } else if (act === '/post' && req.method === 'POST') {
         if (!cfg) throw new ApiError(400, 'INSTAGRAM_ACCESS_TOKEN sozlanmagan');
         const r = await igPostNow(db, { cfg });

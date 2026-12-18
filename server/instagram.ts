@@ -42,6 +42,8 @@ export const cleanToken = (raw: string): string => raw.trim().replace(/^["'`]+|[
   .replace(/^bearer\s+/i, '').replace(/^access_token=/i, '').replace(/\s+/g, '');
 /** «EAA…» — Facebook Login (Page) tokeni, graph.facebook.com; qolgani — Instagram Login tokeni, graph.instagram.com. */
 export const tokenKind = (token: string): TokenKind => token.startsWith('EAA') ? 'facebook' : 'instagram';
+/** Loglar uchun: token turi va uzunligi, qiymatining o'zi emas. */
+export const tokenInfo = (token: string): string => `${tokenKind(token)} token, ${token.length} chars`;
 const hostFor = (kind: TokenKind, version: string) => `https://graph.${kind === 'facebook' ? 'facebook' : 'instagram'}.com/${version}`;
 
 export class IgError extends Error { constructor(message: string, readonly code?: number) { super(message); } }
@@ -338,7 +340,10 @@ export async function igTick(db: DatabaseSync, d: IgDeps, now = Date.now()): Pro
   const last = getState(db, 'last_sync');
   if (!last || now - last.at >= SYNC_EVERY) {
     try { await syncInsights(db, d, now); synced = true; }
-    catch (e) { setState(db, 'last_sync', { error: true }, now); setState(db, 'last_error', { where: 'sync', message: (e as Error).message.slice(0, 300) }, now); }
+    catch (e) {
+      setState(db, 'last_sync', { error: true }, now); setState(db, 'last_error', { where: 'sync', message: (e as Error).message.slice(0, 300) }, now);
+      console.warn('[instagram] sync failed (%s): %s', tokenInfo(d.cfg.token), (e as Error).message.slice(0, 300));
+    }
   }
   return { posted, synced };
 }
