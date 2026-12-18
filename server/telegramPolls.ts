@@ -213,13 +213,29 @@ export const AUDIENCE_POLLS_2026_12: { question: string; options: string[] }[] =
 /** Auditoriya so'rovnomalari orasidagi vaqt: birinchisi ishga tushgandan 5 daqiqa keyin, keyin har 3 soatda bittadan; har biri 12 soatda o'zi yopiladi. */
 export const AUDIENCE_FIRST_DELAY = 5 * 60_000, AUDIENCE_GAP = 3 * HOUR;
 
+/** Toshkent vaqti (UTC+5) bo'yicha 23:00–08:00 tun: shu oraliqqa tushgan so'rovnoma ertalab 08:00 ga suriladi (foydalanuvchi tanlovi, 2026-12-18). */
+const TASHKENT_OFFSET = 5 * HOUR, NIGHT_FROM = 23, NIGHT_TO = 8;
+export function audienceSchedule(now: number, count: number): number[] {
+  const out: number[] = []; let t = now + AUDIENCE_FIRST_DELAY;
+  for (let i = 0; i < count; i++) {
+    const local = t + TASHKENT_OFFSET, h = new Date(local).getUTCHours();
+    if (h >= NIGHT_FROM || h < NIGHT_TO) {
+      const day = Math.floor(local / (24 * HOUR)) * 24 * HOUR + (h >= NIGHT_FROM ? 24 * HOUR : 0);
+      t = day + NIGHT_TO * HOUR - TASHKENT_OFFSET;
+    }
+    out.push(t); t += AUDIENCE_GAP;
+  }
+  return out;
+}
+
 export function seedAudiencePolls(db: DatabaseSync, chatRef: string, now = Date.now()): number {
   const key = 'audience-2026-12';
   if (db.prepare('SELECT 1 FROM telegram_poll_seeds WHERE key=?').get(key)) return 0;
+  const times = audienceSchedule(now, AUDIENCE_POLLS_2026_12.length);
   // Ro'yxatda yuqoridan pastga savol tartibida ko'rinsin (ro'yxat updated_at bo'yicha kamayib boradi)
   AUDIENCE_POLLS_2026_12.forEach((q, i) => {
     const p = createPoll(db, chatRef, { ...q, target: 'channel', anonymous: true, multiple: false, closeHours: 12 }, now + (AUDIENCE_POLLS_2026_12.length - i));
-    db.prepare('UPDATE telegram_group_polls SET scheduled_at=? WHERE id=?').run(now + AUDIENCE_FIRST_DELAY + i * AUDIENCE_GAP, p.id);
+    db.prepare('UPDATE telegram_group_polls SET scheduled_at=? WHERE id=?').run(times[i], p.id);
   });
   db.prepare('INSERT INTO telegram_poll_seeds(key, at) VALUES(?, ?)').run(key, now);
   return AUDIENCE_POLLS_2026_12.length;
