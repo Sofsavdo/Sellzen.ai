@@ -3,7 +3,7 @@ import { track as trackEvent } from './track';
 import { applyServerPlans, getProfile } from './store';
 import type { TrackId } from './types';
 import { applyServerLimits, type PayPlanId } from '../config';
-import { L } from '../i18n';
+import { L, getLang } from '../i18n';
 import { webApp } from './telegram';
 
 export interface PackInfo { track: 'pack_voice5' | 'pack_voice' | 'pack_writing' | 'pack_speaking'; kind: 'voice' | 'writing' | 'speaking'; price: number; qty: number }
@@ -72,10 +72,16 @@ export function openPayPage(url: string): void {
 /** TezCheck to'lov sahifasi. Saytda — shu oynaning o'zida ('tab': «Orqaga» yoki to'lovdan keyin saytga qaytadi).
  *  Telegram Mini App ichida — Telegram'ning o'z brauzerida ('tg'): Mini App boshqa saytga o'zi o'tmaydi, ochiq qoladi va to'lovni kutadi
  *  (Railway loglari, 2026-12-18: Android Telegram'da sahifa ochildi, lekin Mini App joyida qoldi). */
+/** Telegram'dan: sahifa sellzen.uz/pay-go.html orqali ochiladi — u shu brauzerga belgi qo'yadi va to'lovdan qaytganda
+ *  sayt «Telegramga qaytish» oynasini ko'rsatadi (egasi, 2026-12-18: to'lovdan keyin bot emas, sayt ochilib qolardi). */
+export function tgPayLink(url: string, origin = location.origin): string {
+  if (!/^https:\/\/([a-z0-9-]+\.)*tezcheck\.uz\//i.test(url)) return url;
+  return `${origin}/pay-go.html?u=${encodeURIComponent(url)}&l=${encodeURIComponent(getLang())}`;
+}
 export function goToPayPage(url: string): 'tab' | 'tg' | false {
   if (!/^https:\/\//.test(url)) return false;
   const wa = webApp();
-  if (wa?.openLink) { try { wa.openLink(url); return 'tg'; } catch { /* quyida oddiy usul */ } }
+  if (wa?.openLink) { try { wa.openLink(tgPayLink(url)); return 'tg'; } catch { /* quyida oddiy usul */ } }
   window.location.assign(url);
   return 'tab';
 }

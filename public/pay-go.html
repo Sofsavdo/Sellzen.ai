@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Sellzen</title>
+<style>html,body{margin:0;height:100%;background:#eef0f7;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}@media (prefers-color-scheme:dark){html,body{background:#0d0e1c}}</style>
+<script>
+// Telegram Mini App'dan to'lovga o'tish oralig'i (Telegram'ning o'z brauzerida ochiladi).
+// To'lovdan keyin TezCheck saytga shu brauzerda qaytaradi: belgi qo'yamiz — sayt «Telegramga qaytish» oynasini ko'rsatadi.
+(function () {
+  var q = new URLSearchParams(location.search);
+  var u = q.get('u') || '';
+  if (!/^https:\/\/([a-z0-9-]+\.)*tezcheck\.uz\//i.test(u)) { location.replace('/'); return; }
+  var l = q.get('l') || '';
+  try { localStorage.setItem('sz.tgpay', JSON.stringify({ at: Date.now(), l: /^[a-z]{2}$/.test(l) ? l : '' })); } catch (e) { /* xotira yopiq: to'lov baribir ochiladi */ }
+  location.replace(u);
+})();
+</script>
+</head>
+<body></body>
+</html>

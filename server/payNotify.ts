@@ -140,3 +140,24 @@ export function staleNoticeText(lastAt: number): string {
     `Oxirgi xabar: ${tashkent(lastAt)} (Toshkent vaqti). 12 soatdan beri karta botidan birorta ham xabar kelmadi, shu sabab to‘lovlar avtomatik yoqilmayotgan bo‘lishi mumkin.`,
     'Telegramda CardXabar/HUMOcard bot xabar yuborayotganini va admin paneldagi «O‘z karta-to‘lov» bo‘limida Telegram ulanganini tekshiring. Shu orada kelgan cheklarni qo‘lda tasdiqlang.'].join('\n');
 }
+
+/** To'lov tushganda o'quvchining o'ziga bot orqali xabar (egasi, 2026-12-18: «to'lov amalga oshgani haqida xabar chiqmadi»).
+ *  TezCheck sahifasi Telegram ichki brauzerida ochiladi va qaytish saytga tushadi — o'quvchi botdagi shu xabar va tugma orqali
+ *  Mini App'ga qaytadi. Telegram ulanmagan hisobga yuborilmaydi. Bir to'lovga bir marta. true — yuborildi. */
+export async function notifyBuyer(db: DatabaseSync, api: Api, paymentId: string, o: { tr: (tgId: number) => (s: string) => string; appUrl: (tgId: number) => string | null }, now = Date.now()): Promise<boolean> {
+  ensurePayNotifyTable(db);
+  const r = db.prepare('SELECT p.track, p.days, p.status, pl.tg_id FROM payments p JOIN players pl ON pl.id = p.player_id WHERE p.id = ?').get(paymentId) as { track: string; days: number; status: string; tg_id: number | null } | undefined;
+  if (!r || r.status !== 'success' || !r.tg_id) return false;
+  if (Number(db.prepare('INSERT OR IGNORE INTO pay_notify (payment_id, event, at) VALUES (?, ?, ?)').run(paymentId, 'buyer', now).changes) === 0) return false;
+  const tr = o.tr(r.tg_id);
+  const url = o.appUrl(r.tg_id);
+  const text = [`✅ <b>${esc(tr('To‘lov qabul qilindi'))}</b>`, esc(trackLabel(r.track, r.days)), '', esc(tr('Hammasi ochildi. Davom etish uchun pastdagi tugmani bosing.'))].join('\n');
+  try {
+    await api('sendMessage', { chat_id: r.tg_id, text, parse_mode: 'HTML', disable_web_page_preview: true, ...(url ? { reply_markup: { inline_keyboard: [[{ text: `🚀 ${tr('Sellzen’ni ochish')}`, web_app: { url } }]] } } : {}) });
+    return true;
+  } catch (e) {
+    // Bot bloklangan yoki o'quvchi botni hech ochmagan — to'lov oqimiga ta'sir qilmaydi, qayta urinilmaydi
+    console.warn('[payNotify] buyer notice not sent:', (e as Error).message);
+    return false;
+  }
+}

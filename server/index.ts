@@ -76,7 +76,7 @@ import { ensureInstagramTables, igAdminView, igConfigFromEnv, igPostNow, igTick,
 import { tierRewardText, activeInviterStats, activeTelegramReferralTerms, announceWinnersTick, buildWinnersPost, publishWinners, postGroupMenu, startGroupQuiz, startGroupRace, createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, groupMembership, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
 import { packLeft, publicPacks, takePack } from './packs';
 import { ensureTasteTable, tasteView, tasteVoiceLeft } from './taste';
-import { ensurePayNotifyTable, notifyAdminText, notifyPayment, staleNoticeText, trackLabel, type PayEvent } from './payNotify';
+import { ensurePayNotifyTable, notifyAdminText, notifyBuyer, notifyPayment, staleNoticeText, trackLabel, type PayEvent } from './payNotify';
 import { botProfile } from './botProfile';
 import { isAdminTg, statNumbers, statText } from './botStats';
 import { adminChats, adminFileOf, adminReply, adminThread, resendUndelivered, askAssistant, ensureSupportTables, fileOf, handleAdminReply, handleGroupSetup, handleTopicMessage, listThreads, setDone, supportGroup, waitingCount, listMessages, sendToAdmins, supportUsername, unreadCount, type SupportDeps } from './support';
@@ -228,7 +228,16 @@ const payNotice = (event: PayEvent, id: string): void => {
   if (!bot) return;
   void notifyPayment(db, (m, b) => tgApi(bot.token, m, b), event, id).catch((e) => console.error('[payNotify]', (e as Error).message));
 };
-onPaymentPaid((id) => payNotice('paid', id));
+/** To'lov tushdi → o'quvchining o'ziga ham bot xabari (Mini App'ga qaytish tugmasi bilan). */
+const buyerNotice = (id: string): void => {
+  if (!bot) return;
+  const pub = bot.publicUrl;
+  void notifyBuyer(db, (m, b) => tgApi(bot.token, m, b), id, {
+    tr: (tgId) => { const lang = botLangOf(tgId) || 'uz'; return (t: string) => trServer(db, lang, t); },
+    appUrl: (tgId) => (pub ? appUrl(pub, '/', undefined, botLangOf(tgId)) : null),
+  }).catch((e) => console.error('[payNotify]', (e as Error).message));
+};
+onPaymentPaid((id) => { payNotice('paid', id); buyerNotice(id); });
 /** O'z kartamizga to'lovda karta egasining ismi (admin paneldagi sozlama) mijozga ko'rsatiladi. */
 const withHolder = <T extends { id: string }>(v: T): T & { holder?: string } => {
   const holder = getCardCfg().holder;

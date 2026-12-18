@@ -47,6 +47,9 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
   }
 }
 
+// Eski keshlangan nusxa tekshiruvi yuklanish bilan parallel boshlanadi; natijasi chizishdan oldin kutiladi
+const staleCheck = import('./lib/updateCheck').then((m) => m.reloadIfStale()).catch(() => false);
+
 // Avval til lug'ati, keyin ilova modullari: modul darajasidagi matnlar ham tanlangan tilda hosil bo'ladi
 void initI18n().then(async () => {
   // Faqat ilova allaqachon ishlatadigan ma'lumot modullari (javob kalitlari bor modullar bu ro'yxatga KIRMAYDI)
@@ -66,6 +69,7 @@ void initI18n().then(async () => {
   ]);
   // Telegram Mini App bo'lsa — avval Telegram skripti va avtomatik kirish; keyin hisob progressi (boshqa qurilmada yangilangan bo'lsa)
   await Promise.all([bootTelegram().then(() => pullIfNewer()), loadRemoteContent(), loadStudioTests()]).catch(() => undefined);
+  if (await staleCheck) return; // sahifa yangilanmoqda — eski nusxani chizmaymiz
   startSync();
   void import('./lib/freeQuota').then((m) => m.syncFree());
   startCloud();

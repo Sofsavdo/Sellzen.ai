@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createDb } from './db';
 import { ensureSupportTables } from './support';
-import { ensurePayNotifyTable, notifyPayment, trackLabel } from './payNotify';
+import { ensurePayNotifyTable, notifyBuyer, notifyPayment, trackLabel } from './payNotify';
 
 const db = createDb(); ensureSupportTables(db); ensurePayNotifyTable(db);
 const player = (nick: string, tg: number | null, user: string | null, role: string | null = null) =>
@@ -64,3 +64,20 @@ fail = () => false; assert.equal(await notifyPayment(db, api, 'paid', 'aaaaaaaa0
 assert.ok(trackLabel('pass_day', 1).length > 0 && trackLabel('premium', 30).length > 0);
 void send; void admin;
 console.log('payNotify.test: ok');
+
+// 7) o'quvchining o'ziga «to'lov qabul qilindi» — faqat muvaffaqiyatli, Telegram ulangan, bir marta, Mini App tugmasi bilan
+{
+  const o = { tr: () => (x: string) => x, appUrl: () => 'https://sellzen.uz/?tg=1&r=%2F' };
+  calls.length = 0; fail = () => false;
+  assert.equal(await notifyBuyer(db, api, 'aaaaaaaa01', o), false, 'hali to‘lanmagan');
+  db.prepare("UPDATE payments SET status = 'success' WHERE id = ?").run('aaaaaaaa01');
+  assert.equal(await notifyBuyer(db, api, 'aaaaaaaa01', o), true);
+  assert.equal(calls.length, 1); assert.equal(calls[0]!.b.chat_id, 222);
+  assert.ok(String(calls[0]!.b.text).includes('To‘lov qabul qilindi'));
+  assert.ok(JSON.stringify(calls[0]!.b.reply_markup).includes('"web_app":{"url":"https://sellzen.uz/?tg=1&r=%2F"}'));
+  assert.equal(await notifyBuyer(db, api, 'aaaaaaaa01', o), false, 'takror yuborilmaydi'); assert.equal(calls.length, 1);
+  db.prepare("UPDATE payments SET status = 'success' WHERE id = ?").run('aaaaaaaa03');
+  assert.equal(await notifyBuyer(db, api, 'aaaaaaaa03', o), false, 'Telegram ulanmagan'); assert.equal(calls.length, 1);
+  db.prepare("UPDATE payments SET status = 'success' WHERE id = ?").run('aaaaaaaa02');
+  fail = () => true; assert.equal(await notifyBuyer(db, api, 'aaaaaaaa02', o), false, 'bot bloklangan — xato tashlanmaydi'); fail = () => false;
+}

@@ -35,7 +35,60 @@
     <link rel="alternate" hreflang="x-default" href="https://sellzen.uz/" />
     <!-- JS yoqilgan foydalanuvchida oldindan yozilgan matn ko'rinmaydi (ilova yuklanguncha miltillamasin); JS'siz qidiruv botlari uni o'qiydi -->
     <script>document.documentElement.classList.add('js')</script>
-    <style>.js .seo-pre{visibility:hidden}</style>
+    <style>.js .seo-pre{visibility:hidden}
+      html,body{background:#eef0f7}@media (prefers-color-scheme:dark){html,body{background:#0d0e1c}}
+      .boot-splash{display:none}
+      .js .boot-splash{display:flex;position:fixed;inset:0;z-index:5;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:#eef0f7}
+      @media (prefers-color-scheme:dark){.js .boot-splash{background:#0d0e1c}}
+      .boot-splash img{width:72px;height:72px;border-radius:20px;box-shadow:0 14px 34px -14px rgba(20,22,43,.35)}
+      .boot-splash i{width:26px;height:26px;border-radius:50%;border:3px solid rgba(123,97,255,.22);border-top-color:#7b61ff;animation:bootspin .8s linear infinite}
+      @keyframes bootspin{to{transform:rotate(360deg)}}
+      .sz-payret{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:flex-end;justify-content:center;background:rgba(13,14,28,.55);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+      .sz-payret>div{width:100%;max-width:460px;margin:12px;padding:24px 20px 18px;border-radius:24px;background:#fff;color:#14162b;text-align:center;box-sizing:border-box}
+      @media (prefers-color-scheme:dark){.sz-payret>div{background:#171931;color:#f2f3fb}}
+      .sz-payret b{display:block;font-size:19px;margin:6px 0 8px}.sz-payret p{margin:0 0 18px;font-size:15px;line-height:1.45;opacity:.8}
+      .sz-payret a,.sz-payret button{display:block;width:100%;box-sizing:border-box;padding:14px;border-radius:999px;font:600 16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-decoration:none;border:0;cursor:pointer}
+      .sz-payret a{background:#7b61ff;color:#fff;margin-bottom:8px}.sz-payret button{background:transparent;color:inherit;opacity:.75}
+    </style>
+    <script>
+      // Telegram Mini App: Telegram skripti darhol yuklanadi va ready() erta chaqiriladi — ochilishda oq ekran kamroq turadi
+      (function () {
+        var fromTg = false;
+        try { fromTg = /[?&]tg=1(&|$)/.test(location.search) || location.hash.indexOf('tgWebAppData') >= 0 || sessionStorage.getItem('bandly.tg') === '1'; } catch (e) { /* */ }
+        if (fromTg) {
+          var s = document.createElement('script'); s.id = 'tg-sdk'; s.async = true; s.src = 'https://telegram.org/js/telegram-web-app.js';
+          s.onerror = function () { s.setAttribute('data-done', '1'); };
+          s.onload = function () { s.setAttribute('data-done', '1'); var w = window.Telegram && window.Telegram.WebApp; if (w && w.initData) { try { w.ready(); w.expand(); } catch (e) { /* */ } } };
+          document.head.appendChild(s);
+          return;
+        }
+        // Telegram'dan to'lovga o'tilgan (pay-go.html belgi qo'ygan) va to'lov sahifasidan shu brauzerga qaytilgan: botga qaytish taklifi
+        var f = null;
+        try { f = JSON.parse(localStorage.getItem('sz.tgpay') || 'null'); } catch (e) { /* */ }
+        if (!f || !(Date.now() - Number(f.at) < 60 * 60 * 1000) || window.TelegramWebviewProxy) return;
+        try { localStorage.removeItem('sz.tgpay'); } catch (e) { /* */ }
+        var T = {
+          uz: ['To‘lov sahifasidan qaytdingiz', 'To‘lov o‘tgan bo‘lsa, Telegram botga xabar keladi va hammasi ochiladi.', 'Telegramga qaytish', 'Saytda davom etish'],
+          ru: ['Вы вернулись со страницы оплаты', 'Если оплата прошла, бот в Telegram пришлёт сообщение, и всё откроется.', 'Вернуться в Telegram', 'Продолжить на сайте'],
+          en: ['You are back from the payment page', 'If the payment went through, the Telegram bot will message you and everything will unlock.', 'Back to Telegram', 'Continue on the website'],
+          kk: ['Төлем бетінен оралдыңыз', 'Төлем өтсе, Telegram боты хабар жібереді және бәрі ашылады.', 'Telegram-ға оралу', 'Сайтта жалғастыру'],
+          ky: ['Төлөм барагынан кайттыңыз', 'Төлөм өтсө, Telegram бот билдирүү жөнөтөт жана баары ачылат.', 'Telegram’га кайтуу', 'Сайтта улантуу'],
+          tg: ['Шумо аз саҳифаи пардохт баргаштед', 'Агар пардохт гузашта бошад, боти Telegram паём мефиристад ва ҳама кушода мешавад.', 'Бозгашт ба Telegram', 'Дар сайт идома додан']
+        };
+        var lang = f.l; try { lang = lang || localStorage.getItem('bandly.lang') || ''; } catch (e) { /* */ }
+        var t = T[lang] || T[(navigator.language || '').slice(0, 2)] || T.uz;
+        var show = function () {
+          var o = document.createElement('div'); o.className = 'sz-payret'; o.setAttribute('role', 'dialog');
+          var box = document.createElement('div');
+          var b = document.createElement('b'); b.textContent = t[0];
+          var p = document.createElement('p'); p.textContent = t[1];
+          var a = document.createElement('a'); a.href = 'https://t.me/Sellzenbot'; a.textContent = t[2];
+          var c = document.createElement('button'); c.type = 'button'; c.textContent = t[3]; c.onclick = function () { o.remove(); };
+          box.appendChild(b); box.appendChild(p); box.appendChild(a); box.appendChild(c); o.appendChild(box); document.body.appendChild(o);
+        };
+        if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
+      })();
+    </script>
     <meta name="robots" content="index, follow, max-image-preview:large" />
     <script type="application/ld+json">{"@context":"https://schema.org","@graph":[
       {"@type":"WebSite","@id":"https://sellzen.uz/#website","url":"https://sellzen.uz/","name":"Sellzen","inLanguage":["uz","ru","en","kk","ky","tg"],"publisher":{"@id":"https://sellzen.uz/#org"}},
@@ -44,7 +97,7 @@
     ]}</script>
   </head>
   <body>
-    <div id="root"><main class="seo-pre" style="max-width:720px;margin:0 auto;padding:32px 20px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#14162b;line-height:1.55">
+    <div id="root"><div class="boot-splash" aria-hidden="true"><img src="/brand/icon-192.png" alt="" width="72" height="72" /><i></i></div><main class="seo-pre" style="max-width:720px;margin:0 auto;padding:32px 20px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#14162b;line-height:1.55">
       <h1 style="font-size:28px;margin:0 0 10px">Sellzen — ingliz tilini o‘rganish va IELTS, CEFR, SAT tayyorgarligi</h1>
       <p>Sellzen — O‘zbekiston va Markaziy Osiyo o‘quvchilari uchun ingliz tili platformasi: noldan (Starter, A1) C2 gacha 396 ta dars, bepul IELTS va CEFR Multilevel mock testlar, Writing va Speaking AI baholash hamda ovozli AI ustoz. Interfeys o‘zbek, rus, ingliz, qozoq, qirg‘iz va tojik tillarida.</p>
       <h2 style="font-size:20px">Nimalar bor</h2>
