@@ -1,0 +1,66 @@
+[
+  {
+    "question": "Yoshingiz nechada?",
+    "options": [
+      "12 yoshgacha",
+      "13–15 yosh",
+      "16–17 yosh",
+      "18–22 yosh",
+      "23–30 yosh",
+      "30 dan katta"
+    ]
+  },
+  {
+    "question": "Qayerda yashaysiz?",
+    "options": [
+      "Toshkent shahri",
+      "Toshkent viloyati",
+      "Farg‘ona, Andijon, Namangan",
+      "Samarqand, Buxoro, Navoiy",
+      "Qashqadaryo, Surxondaryo",
+      "Jizzax, Sirdaryo",
+      "Xorazm, Qoraqalpog‘iston",
+      "Chet elda"
+    ]
+  },
+  {
+    "question": "Ingliz tili darajangiz qanday?",
+    "options": [
+      "Endi boshlayapman (A0–A1)",
+      "Oddiy gaplar tuza olaman (A2)",
+      "O‘rta (B1)",
+      "Yaxshi (B2)",
+      "Juda yaxshi (C1+)",
+      "Bilmayman"
+    ]
+  },
+  {
+    "question": "Ingliz tilini asosan nima uchun o‘rganyapsiz?",
+    "options": [
+      "Maktabdagi baholar",
+      "IELTS",
+      "Milliy sertifikat (CEFR)",
+      "Chet elda o‘qish yoki ishlash",
+      "Ish va kasb uchun",
+      "O‘zim uchun"
+    ]
+  },
+  {
+    "question": "Yaxshi kurs uchun oyiga qancha to‘lashga tayyorsiz?",
+    "options": [
+      "Faqat bepul",
+      "30 ming so‘mgacha",
+      "30–70 ming so‘m",
+      "70–130 ming so‘m",
+      "130 mingdan ko‘p"
+    ]
+  },
+  {
+    "question": "Kurs pulini odatda kim to‘laydi?",
+    "options": [
+      "O‘zim",
+      "Ota-onam",
+      "Hozircha hech kim"
+    ]
+  }
+]

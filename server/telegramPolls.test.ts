@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createDb } from './db';
-import { closeDuePolls, closePoll, createPoll, deletePoll, duplicatePoll, ensureTelegramPollTables, handlePollUpdate, listPolls, pollVoters, postPoll, updatePoll } from './telegramPolls';
+import { closeDuePolls, closePoll, createPoll, deletePoll, duplicatePoll, ensureTelegramPollTables, handlePollUpdate, listPolls, pollVoters, postPoll, seedAudiencePolls, updatePoll } from './telegramPolls';
 
 const db = createDb(':memory:');
 ensureTelegramPollTables(db);
@@ -57,4 +57,31 @@ const copy = duplicatePoll(db, p.id, 9000);
 assert.equal(copy.status, 'draft'); assert.equal(copy.question, 'Qaysi mavzu kerak?'); assert.notEqual(copy.id, p.id);
 deletePoll(db, p.id);
 assert.deepEqual(listPolls(db, chat).map((x) => x.id), [copy.id]);
+
+// Kanalga yuborish: doim anonim, bog'langan kanalga ketadi, natija logga yoziladi
+const ch = createPoll(db, chat, { target: 'channel', question: 'Yoshingiz?', options: ['A', 'B', 'C'], anonymous: false, closeHours: 12 }, 10_000);
+assert.equal(ch.target, 'channel'); assert.equal(ch.anonymous, true, 'kanalda anonim');
+await assert.rejects(() => postPoll(db, api, ch.id, 11_000), /Kanal sozlanmagan/);
+assert.equal(listPolls(db, chat).find((x) => x.id === ch.id)!.status, 'draft');
+calls.length = 0;
+const chOpen = await postPoll(db, api, ch.id, 11_000, '@sellzen_ai');
+assert.equal(chOpen.status, 'open'); assert.equal(chOpen.closeAt, 11_000 + 12 * 3_600_000);
+assert.equal(calls[0]!.body.chat_id, '@sellzen_ai'); assert.equal(calls[0]!.body.is_anonymous, true);
+assert.throws(() => updatePoll(db, ch.id, { target: 'group' }), /ruxsat bermaydi/, 'yuborilgandan keyin joyi o‘zgarmaydi');
+const logs: string[] = []; const origLog = console.log; console.log = (...a: unknown[]) => { logs.push(a.map(String).join(' ')); };
+try { assert.equal(await closeDuePolls(db, api, 11_000 + 12 * 3_600_000), 1); } finally { console.log = origLog; }
+assert.equal(calls.at(-1)!.body.chat_id, '-100555', 'yuborilgan chatda yopiladi');
+assert.ok(logs.some((l) => l.includes('[telegram-poll] natija') && l.includes('channel') && l.includes('Yoshingiz?') && l.includes('A = 3 (75%)')), logs.join('\n'));
+assert.equal(duplicatePoll(db, ch.id).target, 'channel', 'nusxa joyini saqlaydi');
+
+// Auditoriya qoralamalari: bir marta, savol tartibida, kanal + 12 soat
+const db2 = createDb(':memory:'); ensureTelegramPollTables(db2);
+assert.equal(seedAudiencePolls(db2, chat, 50_000), 6);
+const seeded = listPolls(db2, chat);
+assert.equal(seeded.length, 6); assert.equal(seeded[0]!.question, 'Yoshingiz nechada?'); assert.equal(seeded[5]!.question, 'Kurs pulini odatda kim to‘laydi?');
+assert.ok(seeded.every((x) => x.target === 'channel' && x.anonymous && x.closeHours === 12 && x.status === 'draft'));
+deletePoll(db2, seeded[0]!.id);
+ensureTelegramPollTables(db2);
+assert.equal(seedAudiencePolls(db2, chat, 60_000), 0, 'o‘chirilgani qaytib kelmaydi');
+assert.equal(listPolls(db2, chat).length, 5);
 console.log('telegramPolls.test: OK');

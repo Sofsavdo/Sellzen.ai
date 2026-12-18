@@ -922,7 +922,6 @@
  "Avval qahvani yoqtirmasdim, hozir esa yaxshi ko‘raman.": "Раньше я не любил кофе, а теперь обожаю.",
  "Avval qisqa va oddiy matnlar, keyin imtihon formati.": "Сначала короткие и простые тексты, затем формат экзамена.",
  "Avval qiyalik, keyin kesishma.": "Сначала наклон, затем пересечение с осью.",
- "Avval qoralama saqlanadi, keyin «Guruhga yuborish» bilan e’lon qilinadi. Telegram yuborilgan so‘rovnomaning savoli va variantlarini o‘zgartirishga ruxsat bermaydi: bunday holda nusxa olib, yangisini yuboring.": "Сначала сохраняется черновик, затем он публикуется кнопкой «Отправить в группу». Telegram не позволяет менять вопрос и варианты отправленного опроса: в этом случае сделайте копию и отправьте новый.",
  "Avval raqam, ism va sanalarni belgilang. Bular eng oson ballar.": "Сначала отмечайте числа, имена и даты. Это самые лёгкие баллы.",
  "Avval sababini yozing (masalan: to‘lov kvitansiyasi, kompensatsiya).": "Сначала укажите причину (например: квитанция об оплате, компенсация).",
  "Avval savol turini aniqlang (Insho turlari bo‘limi).": "Сначала определите тип вопроса (раздел «Типы эссе»).",
@@ -3332,7 +3331,6 @@
  "Guruh sozlamasi topilmadi.": "Настройки группы не найдены.",
  "Guruh sozlanmagan": "Группа не настроена",
  "Guruh sozlanmagan.": "Группа не настроена.",
- "Guruh so‘rovnomalari": "Опросы группы",
  "Guruh topilmadi": "Группа не найдена",
  "Guruh topilmadi. Kodni tekshiring.": "Группа не найдена. Проверьте код.",
  "Guruh to‘lgan": "Группа заполнена",
@@ -8261,7 +8259,6 @@
  "Qoralama saqlandi, lekin {0} ta xato bor — e’lon qilishdan oldin tuzating.": "Черновик сохранён, но есть {0} {0:ошибка|ошибки|ошибок} — исправьте их до публикации.",
  "Qoralama saqlandi.": "Черновик сохранён.",
  "Qoralama saqlash": "Сохранить черновик",
- "Qoralama yaratildi. Endi uni guruhga yuborishingiz mumkin.": "Черновик создан. Теперь его можно отправить в группу.",
  "Qornim juda och — kun bo‘yi hech narsa yemadim.": "Я ужасно голоден(дна) — весь день ничего не ел(а).",
  "Qornim juda och. Tushlik qilaylik.": "Я очень голоден. Давайте пообедаем.",
  "Qornim och. Biror narsa yeylik.": "Я голоден. Давай что-нибудь съедим.",
@@ -17858,5 +17855,10 @@
  "🧠 IQ test topshirish": "🧠 Пройти тест IQ",
  "🧩 Emoji topishmoq": "🧩 Эмодзи-загадка",
  "🧩 Miyangizni charxlang: IQ test. Natijangizni ulashing va do‘stlaringizni «mendan o‘ta olasanmi?» deb chaqiring.": "🧩 Разомните мозг: тест IQ. Поделитесь результатом и бросьте друзьям вызов: «сможешь меня обойти?»",
- "🧾 To‘lov cheki: {0} · {1} so‘m · ID {2}": "🧾 Чек об оплате: {0} · {1} сум · ID {2}"
+ "🧾 To‘lov cheki: {0} · {1} so‘m · ID {2}": "🧾 Чек об оплате: {0} · {1} сум · ID {2}",
+ "Avval qoralama saqlanadi, keyin guruhga yoki kanalga yuboriladi. Kanalda so‘rovnoma doim anonim bo‘ladi. Telegram yuborilgan so‘rovnomaning savoli va variantlarini o‘zgartirishga ruxsat bermaydi: bunday holda nusxa olib, yangisini yuboring.": "Сначала сохраняется черновик, затем он отправляется в группу или канал. В канале опрос всегда анонимный. Telegram не позволяет менять вопрос и варианты отправленного опроса: в этом случае сделайте копию и отправьте новый.",
+ "Kanalga yuborildi.": "Отправлено в канал.",
+ "Qoralama yaratildi. Endi uni yuborishingiz mumkin.": "Черновик создан. Теперь его можно отправить.",
+ "So‘rovnoma hozir kanalga yuboriladi. Davom etasizmi?": "Опрос сейчас будет отправлен в канал. Продолжить?",
+ "So‘rovnomalar": "Опросы"
 }

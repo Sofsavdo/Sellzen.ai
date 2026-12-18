@@ -922,7 +922,6 @@
  "Avval qahvani yoqtirmasdim, hozir esa yaxshi ko‘raman.": "Мурда кофени жактырчу эмесмин, азыр абдан жакшы көрөм.",
  "Avval qisqa va oddiy matnlar, keyin imtihon formati.": "Адегенде кыска жана жөнөкөй тексттер, андан кийин сынак форматы.",
  "Avval qiyalik, keyin kesishma.": "Адегенде эңкейиш, андан кийин кесилиш.",
- "Avval qoralama saqlanadi, keyin «Guruhga yuborish» bilan e’lon qilinadi. Telegram yuborilgan so‘rovnomaning savoli va variantlarini o‘zgartirishga ruxsat bermaydi: bunday holda nusxa olib, yangisini yuboring.": "Адегенде долбоор сакталат, анан «Топко жөнөтүү» менен жарыяланат. Telegram жөнөтүлгөн сурамжылоонун суроосун жана варианттарын өзгөртүүгө уруксат бербейт: мындай учурда көчүрмө алып, жаңысын жөнөтүңүз.",
  "Avval raqam, ism va sanalarni belgilang. Bular eng oson ballar.": "Адегенде сандарды, ысымдарды жана даталарды белгилеңиз. Булар — эң жеңил баллдар.",
  "Avval sababini yozing (masalan: to‘lov kvitansiyasi, kompensatsiya).": "Адегенде себебин жазыңыз (мисалы: төлөм квитанциясы, компенсация).",
  "Avval savol turini aniqlang (Insho turlari bo‘limi).": "Адегенде суроонун түрүн аныктаңыз («Эссе түрлөрү» бөлүмү).",
@@ -3332,7 +3331,6 @@
  "Guruh sozlamasi topilmadi.": "Настройки группы не найдены.",
  "Guruh sozlanmagan": "Топ жөндөлгөн эмес",
  "Guruh sozlanmagan.": "Топ жөндөлгөн эмес.",
- "Guruh so‘rovnomalari": "Топтун сурамжылоолору",
  "Guruh topilmadi": "Топ табылган жок",
  "Guruh topilmadi. Kodni tekshiring.": "Топ табылган жок. Кодду текшериңиз.",
  "Guruh to‘lgan": "Топ толук",
@@ -8261,7 +8259,6 @@
  "Qoralama saqlandi, lekin {0} ta xato bor — e’lon qilishdan oldin tuzating.": "Долбоор сакталды, бирок {0} ката бар — жарыялоодон мурун оңдоңуз.",
  "Qoralama saqlandi.": "Долбоор сакталды.",
  "Qoralama saqlash": "Долбоорду сактоо",
- "Qoralama yaratildi. Endi uni guruhga yuborishingiz mumkin.": "Долбоор түзүлдү. Эми аны топко жөнөтө аласыз.",
  "Qornim juda och — kun bo‘yi hech narsa yemadim.": "Курсагым абдан ачты — күн бою эч нерсе жеген жокмун.",
  "Qornim juda och. Tushlik qilaylik.": "Абдан ачмын. Түшкү тамак ичели.",
  "Qornim och. Biror narsa yeylik.": "Карным ачты. Бир нерсе жейли.",
@@ -17858,5 +17855,10 @@
  "🧠 IQ test topshirish": "🧠 IQ тест тапшыруу",
  "🧩 Emoji topishmoq": "🧩 Эмодзи табышмак",
  "🧩 Miyangizni charxlang: IQ test. Natijangizni ulashing va do‘stlaringizni «mendan o‘ta olasanmi?» deb chaqiring.": "🧩 Мээңизди курчутуңуз: IQ тест. Жыйынтыгыңыз менен бөлүшүп, досторуңузду «менден ашып кете аласыңбы?» деп чакырыңыз.",
- "🧾 To‘lov cheki: {0} · {1} so‘m · ID {2}": "🧾 Төлөм чеги: {0} · {1} сум · ID {2}"
+ "🧾 To‘lov cheki: {0} · {1} so‘m · ID {2}": "🧾 Төлөм чеги: {0} · {1} сум · ID {2}",
+ "Avval qoralama saqlanadi, keyin guruhga yoki kanalga yuboriladi. Kanalda so‘rovnoma doim anonim bo‘ladi. Telegram yuborilgan so‘rovnomaning savoli va variantlarini o‘zgartirishga ruxsat bermaydi: bunday holda nusxa olib, yangisini yuboring.": "Адегенде долбоор сакталат, анан топко же каналга жөнөтүлөт. Каналда сурамжылоо дайыма аноним болот. Telegram жөнөтүлгөн сурамжылоонун суроосун жана варианттарын өзгөртүүгө уруксат бербейт: мындай учурда көчүрмө алып, жаңысын жөнөтүңүз.",
+ "Kanalga yuborildi.": "Каналга жөнөтүлдү.",
+ "Qoralama yaratildi. Endi uni yuborishingiz mumkin.": "Долбоор түзүлдү. Эми аны жөнөтө аласыз.",
+ "So‘rovnoma hozir kanalga yuboriladi. Davom etasizmi?": "Сурамжылоо азыр каналга жөнөтүлөт. Улантасызбы?",
+ "So‘rovnomalar": "Сурамжылоолор"
 }
