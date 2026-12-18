@@ -97,6 +97,7 @@ assert.equal((db.prepare('SELECT COUNT(*) AS n FROM invite_rewards WHERE inviter
   const env = { PLAN_PRICE_GENERAL: '69000', PLAN_PRICE_ALL: '129000', PLAN_PRICE_PREMIUM: '499000' };
   const pay = await createPayment(db, fake(), X.token, 'all', 30, t1 + 5000, env);
   assert.equal(pay.amount, 25_800, 'Premium 129 000 → 25 800'); assert.equal(pay.list_amount, 129_000); assert.equal(pay.promo_pct, 80); assert.equal(pay.pay_amount, 25_800);
+  assert.equal((await createPayment(db, fake(), X.token, 'all', 30, t1 + 5500, env)).id, pay.id, 'ikki marta bosilsa — chegirmali o‘sha to‘lov qaytadi');
   // chegirma ochiq to'lovga band: ikkinchi to'lov asl narxda
   assert.equal(activeDiscount(db, X.id, t1 + 6000), null, 'band qilingan');
   const full = await createPayment(db, fake(), X.token, 'general', 30, t1 + 6000, env);

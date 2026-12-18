@@ -9,7 +9,7 @@ interface Card { id: string; number: string; numberFmt: string; label: string; e
 interface Notice { id: number; source: string; at: number; direction: string | null; amount: number | null; outcome: string | null; text: string }
 interface Overview {
   ready: boolean;
-  config: { mode: string; strategy: string; reservePct: number; windowMin: number; sources: string[]; legacyCard: string };
+  config: { mode: string; strategy: string; reservePct: number; holder?: string; windowMin: number; sources: string[]; legacyCard: string };
   telegram: { configured: boolean; apiReady: boolean; source: 'env' | 'admin' | null; canStore: boolean; state: string; since: number; error: string; lastNoticeAt: number };
   cards: Card[]; notices: Notice[];
   shadow: { hamyonPaid: number; found: number; missed: string[]; wouldDeliver: number; wrong: string[] };
@@ -105,9 +105,9 @@ function TgConnect({ tg, onChange, onMsg }: { tg: Overview['telegram']; onChange
 export function OwnPayPanel() {
   const [ov, setOv] = useState<Overview | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [cfg, setCfg] = useState({ mode: 'off', strategy: 'spread', reservePct: '10', windowMin: '15' });
+  const [cfg, setCfg] = useState({ mode: 'off', strategy: 'spread', reservePct: '10', windowMin: '30', holder: '' });
   const [nc, setNc] = useState({ number: '', label: '', dailyLimit: '', monthlyLimit: '' });
-  const apply = (o: Overview): void => { setOv(o); setCfg({ mode: o.config.mode, strategy: o.config.strategy, reservePct: String(o.config.reservePct), windowMin: String(o.config.windowMin) }); };
+  const apply = (o: Overview): void => { setOv(o); setCfg({ mode: o.config.mode, strategy: o.config.strategy, reservePct: String(o.config.reservePct), windowMin: String(o.config.windowMin), holder: o.config.holder ?? '' }); };
   const run = async (path: string, method: string, body?: unknown, ok?: string): Promise<void> => {
     try { apply(await call<Overview>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) })); setMsg(ok ? { ok: true, text: ok } : null); } catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
   };
@@ -117,7 +117,7 @@ export function OwnPayPanel() {
   const tg = ov.telegram;
   const reload = (): void => { void call<Overview>('/api/admin/pay/own').then(apply).catch(() => undefined); };
   const tgText = !tg.apiReady ? L('sozlanmagan (Railway: TG_API_ID, TG_API_HASH, TG_SESSION)') : TG[tg.state] ?? tg.state;
-  const cfgDirty = cfg.mode !== ov.config.mode || cfg.strategy !== ov.config.strategy || cfg.reservePct !== String(ov.config.reservePct) || cfg.windowMin !== String(ov.config.windowMin);
+  const cfgDirty = cfg.mode !== ov.config.mode || cfg.strategy !== ov.config.strategy || cfg.reservePct !== String(ov.config.reservePct) || cfg.windowMin !== String(ov.config.windowMin) || cfg.holder !== (ov.config.holder ?? '');
   return (
     <section className="card">
       <h3 style={{ marginTop: 0 }}>{L('O‘z karta-to‘lov (Hamyon’siz)')}</h3>
@@ -131,7 +131,8 @@ export function OwnPayPanel() {
         <label style={{ fontSize: 13 }}>{L('Karta tanlash usuli')}<br /><select value={cfg.strategy} onChange={(e) => setCfg({ ...cfg, strategy: e.target.value })} style={inputStyle}><option value="spread">{L('Barobar taqsimlash')}</option><option value="fill">{L('Birinchisi to‘lguncha')}</option></select></label>
         <label style={{ fontSize: 13 }}>{L('Limit zaxirasi, %')}<br /><input style={{ ...inputStyle, width: 70 }} inputMode="numeric" value={cfg.reservePct} onChange={(e) => setCfg({ ...cfg, reservePct: e.target.value })} /></label>
         <label style={{ fontSize: 13 }}>{L('To‘lov oynasi, daqiqa')}<br /><input style={{ ...inputStyle, width: 70 }} inputMode="numeric" value={cfg.windowMin} onChange={(e) => setCfg({ ...cfg, windowMin: e.target.value })} /></label>
-        <button type="button" className="btn sm primary" disabled={!cfgDirty} onClick={() => { void run('/api/admin/pay/own/config', 'PUT', { mode: cfg.mode, strategy: cfg.strategy, reservePct: Number(cfg.reservePct), windowMin: Number(cfg.windowMin) }, L('Saqlandi.')); }}><Save size={14} /> {L('Saqlash')}</button>
+        <label style={{ fontSize: 13 }}>{L('Karta egasi ismi (mijozga ko‘rinadi)')}<br /><input style={{ ...inputStyle, width: 180 }} maxLength={60} placeholder={L('Masalan: Ali V.')} value={cfg.holder} onChange={(e) => setCfg({ ...cfg, holder: e.target.value })} /></label>
+        <button type="button" className="btn sm primary" disabled={!cfgDirty} onClick={() => { void run('/api/admin/pay/own/config', 'PUT', { mode: cfg.mode, strategy: cfg.strategy, reservePct: Number(cfg.reservePct), windowMin: Number(cfg.windowMin), holder: cfg.holder }, L('Saqlandi.')); }}><Save size={14} /> {L('Saqlash')}</button>
       </div>
       <p className="muted" style={{ fontSize: 12.5 }}>{L('Zaxira: kartaga boshqa tushumlar ham kelishi mumkin, shuning uchun limitning oxirigacha olib borilmaydi. Limit 0 — cheklovsiz.')}</p>
 

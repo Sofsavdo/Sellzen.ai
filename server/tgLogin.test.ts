@@ -126,7 +126,7 @@ const fake = (script: { signIn?: 'ok' | 'password' | Error; password?: Error | n
   const db = mk();
   let session: string | null = null; let starts = 0, stops = 0;
   const feed = (): NoticeFeed => ({ async start() { starts++; }, async poll() { /* */ }, async stop() { stops++; } });
-  const w = startCardWatch({ db, cfg: { mode: 'capture', card: '', windowMs: 1, graceMs: 1, sources: ['x'], strategy: 'spread', reservePct: 0 }, creds: () => (session ? { apiId: 1, apiHash: 'h', session } : null) }, feed);
+  const w = startCardWatch({ db, cfg: { mode: 'capture', card: '', holder: '', windowMs: 1, graceMs: 1, sources: ['x'], strategy: 'spread', reservePct: 0 }, creds: () => (session ? { apiId: 1, apiHash: 'h', session } : null) }, feed);
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(starts, 0); assert.equal(watchState.state, 'unconfigured');
   await w.stop();

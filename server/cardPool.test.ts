@@ -9,7 +9,7 @@ import type { HamyonApi } from './hamyon';
 const T0 = Date.UTC(2026, 0, 15, 10); // 15-yanvar, Toshkent 15:00
 const MIN = 60_000, DAY = 86_400_000;
 const C1 = '8600123456789012', C2 = '5614681742449584', C3 = '9860111122223333';
-const base = (over: Partial<CardPayConfig> = {}): CardPayConfig => ({ mode: 'live', card: '', windowMs: 15 * MIN, graceMs: 180 * MIN, sources: ['CardXabarBot'], strategy: 'spread', reservePct: 10, ...over });
+const base = (over: Partial<CardPayConfig> = {}): CardPayConfig => ({ mode: 'live', card: '', holder: '', windowMs: 15 * MIN, graceMs: 180 * MIN, sources: ['CardXabarBot'], strategy: 'spread', reservePct: 10, ...over });
 const mk = () => { const db = createDb(':memory:'); ensureCardPayTables(db); return db; };
 let n = 0;
 const player = (db: ReturnType<typeof mk>) => join(db, `User${++n}`, T0).token;
@@ -153,6 +153,10 @@ assert.equal(monthStart(T0), Date.UTC(2026, 0, 1) - 5 * 3_600_000, 'oy boshi —
   assert.throws(() => setConfig(db, { mode: 'xyz' }, null, T0, {}), /rejim/);
   assert.throws(() => setConfig(db, { reservePct: 95 }, null, T0, {}), /Zaxira/);
   assert.throws(() => setConfig(db, { windowMin: 0 }, null, T0, {}), /oynasi/);
+  setConfig(db, { holder: '  Gayratjon  M. ' }, null, T0, {});
+  assert.equal(loadCardPayConfig(db, {}).holder, 'Gayratjon M.', 'karta egasi ismi admin paneldan saqlanadi');
+  setConfig(db, { holder: '' }, null, T0, {});
+  assert.equal(loadCardPayConfig(db, { PAY_OWN_HOLDER: 'Env' }).holder, '', 'bo‘sh qilinsa — ism ko‘rsatilmaydi');
   assert.throws(() => setConfig(db, { strategy: 'x' }, null, T0, {}), /usuli/);
   // live: karta bo'lmasa yoqilmaydi
   assert.throws(() => setConfig(db, { mode: 'live' }, null, T0, {}), /karta/);

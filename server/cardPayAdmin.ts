@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { ApiError } from './db';
 import { audit } from './certificates';
 import { cardUsage, deleteCard, fmtCardNumber, listCards, pickCard, saveCard, type PayCard } from './cardPool';
-import { loadCardPayConfig, poolOf, recentNotices, shadowReport, type CardPayConfig } from './cardPay';
+import { cleanHolder, loadCardPayConfig, poolOf, recentNotices, shadowReport, type CardPayConfig } from './cardPay';
 import { watchState } from './cardWatch';
 
 // Admin paneldagi "O'z karta-to'lov" bo'limi uchun: sozlama, kartalar (limit va yuklama), Telegram holati, xabarlar, shadow hisoboti.
@@ -18,7 +18,7 @@ export function overview(db: DatabaseSync, creds: TgInfo, now = Date.now(), env:
     return { ...c, numberFmt: fmtCardNumber(c.number), usedDay: u.day, usedMonth: u.month, reserved: u.reserved, full: u.day + u.reserved >= eff(c.dailyLimit) || u.month + u.reserved >= eff(c.monthlyLimit) };
   });
   return {
-    config: { mode: cfg.mode, strategy: cfg.strategy, reservePct: cfg.reservePct, windowMin: Math.round(cfg.windowMs / 60_000), sources: cfg.sources, legacyCard: !cards.length && /\d{16}/.test(cfg.card.replace(/\D/g, '')) ? fmtCardNumber(cfg.card.replace(/\D/g, '')) : '' },
+    config: { mode: cfg.mode, strategy: cfg.strategy, reservePct: cfg.reservePct, holder: cfg.holder, windowMin: Math.round(cfg.windowMs / 60_000), sources: cfg.sources, legacyCard: !cards.length && /\d{16}/.test(cfg.card.replace(/\D/g, '')) ? fmtCardNumber(cfg.card.replace(/\D/g, '')) : '' },
     telegram: { configured: creds.configured, apiReady: creds.apiReady, source: creds.source, canStore: creds.canStore, state: watchState.state, since: watchState.since, error: watchState.error, lastNoticeAt: watchState.lastNoticeAt },
     ready: pickCard(db, 69_000, poolOf(cfg), now) !== null, // yangi to'lov uchun sig'adigan karta bormi (yo'q bo'lsa to'lov Hamyonga o'tadi)
     cards,
@@ -39,6 +39,7 @@ export function setConfig(db: DatabaseSync, body: Record<string, unknown>, actor
   if (body.strategy !== undefined) { if (body.strategy !== 'spread' && body.strategy !== 'fill') throw new ApiError(400, 'Noma’lum tanlash usuli'); put('strategy', String(body.strategy)); }
   if (body.reservePct !== undefined) { const n = Number(body.reservePct); if (!Number.isInteger(n) || n < 0 || n > 90) throw new ApiError(400, 'Zaxira foizi 0–90 oralig‘ida bo‘lsin'); put('reserve_pct', String(n)); }
   if (body.windowMin !== undefined) { const n = Number(body.windowMin); if (!Number.isInteger(n) || n < 1 || n > 1440) throw new ApiError(400, 'To‘lov oynasi 1–1440 daqiqa'); put('window_min', String(n)); }
+  if (body.holder !== undefined) put('holder', cleanHolder(body.holder)); // bo'sh — ism ko'rsatilmaydi
   audit(db, actorId, 'pay.config', null, body, now);
   return loadCardPayConfig(db, env);
 }

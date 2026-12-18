@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { serveStatic } from './static';
 import { dirname } from 'node:path';
 import { hamyonApi, hamyonConfigFromEnv, verifySign } from './hamyon';
-import { ensureCardPayTables, loadCardPayConfig, ownCardApi, poolOf, pruneNotices, recentNotices, reprocessNotices, routedApi, shadowReport } from './cardPay';
+import { OWN_PREFIX, ensureCardPayTables, loadCardPayConfig, markStaleAlerted, ownCardApi, poolOf, pruneNotices, recentNotices, reprocessNotices, routedApi, shadowReport, staleNoticeAlert } from './cardPay';
 import { activeCards } from './cardPool';
 import { addCard, editCard, overview as cardPayOverview, removeCard, setConfig as setCardPayConfig } from './cardPayAdmin';
 import { startCardWatch, type TgCreds } from './cardWatch';
@@ -75,7 +75,7 @@ import { ensureInstagramTables, igAdminView, igConfigFromEnv, igPostNow, igTick,
 import { tierRewardText, activeInviterStats, activeTelegramReferralTerms, announceWinnersTick, buildWinnersPost, publishWinners, postGroupMenu, startGroupQuiz, startGroupRace, createGroupInvite, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, groupMembership, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
 import { packLeft, publicPacks, takePack } from './packs';
 import { ensureTasteTable, tasteView, tasteVoiceLeft } from './taste';
-import { ensurePayNotifyTable, notifyPayment, trackLabel, type PayEvent } from './payNotify';
+import { ensurePayNotifyTable, notifyAdminText, notifyPayment, staleNoticeText, trackLabel, type PayEvent } from './payNotify';
 import { botProfile } from './botProfile';
 import { isAdminTg, statNumbers, statText } from './botStats';
 import { adminChats, adminFileOf, adminReply, adminThread, resendUndelivered, askAssistant, ensureSupportTables, fileOf, handleAdminReply, handleGroupSetup, handleTopicMessage, listThreads, setDone, supportGroup, waitingCount, listMessages, sendToAdmins, supportUsername, unreadCount, type SupportDeps } from './support';
@@ -217,6 +217,13 @@ const payNotice = (event: PayEvent, id: string): void => {
   void notifyPayment(db, (m, b) => tgApi(bot.token, m, b), event, id).catch((e) => console.error('[payNotify]', (e as Error).message));
 };
 onPaymentPaid((id) => payNotice('paid', id));
+/** O'z kartamizga to'lovda karta egasining ismi (admin paneldagi sozlama) mijozga ko'rsatiladi. */
+const withHolder = <T extends { id: string }>(v: T): T & { holder?: string } => {
+  const holder = getCardCfg().holder;
+  if (!holder) return v;
+  const r = db.prepare('SELECT hamyon_payment_id FROM payments WHERE id = ?').get(v.id) as { hamyon_payment_id: string | null } | undefined;
+  return r?.hamyon_payment_id?.startsWith(OWN_PREFIX) ? { ...v, holder } : v;
+};
 if (bot) setupBot(bot, fetch, { onUsername: (u) => { botUsername = u; } }).then(async (u) => {
   console.log('Telegram bot: @%s (sozlash tugadi%s)', u, bot.publicUrl ? '' : ', PUBLIC_URL yo‘q');
   if (bot.publicUrl) {
@@ -1510,7 +1517,7 @@ const httpServer = createServer(async (req, res) => {
       const created = await createPayment(db, payApi, String(b.token ?? ''), String(b.track ?? ''), Number(b.days));
       const cid = (created as { id?: unknown }).id;
       if (typeof cid === 'string') payNotice('started', cid);
-      return send(res, 200, created);
+      return send(res, 200, withHolder(created));
     }
     // «Men o'tkazdim» belgisi (diagnostika: to'ladim degan, lekin tushmagan to'lovlar admin tekshiruvida)
     const pc = url.pathname.match(/^\/api\/pay\/claim\/([a-f0-9]{8,40})$/);
@@ -1544,7 +1551,7 @@ const httpServer = createServer(async (req, res) => {
     const ps = url.pathname.match(/^\/api\/pay\/(status|cancel)\/([a-f0-9]{8,40})$/);
     if (ps && req.method === (ps[1] === 'status' ? 'GET' : 'POST')) {
       const tok = String(req.headers['x-token'] ?? '');
-      return send(res, 200, ps[1] === 'status' ? await statusFor(db, payApi, hcfg?.shopId ?? '', tok, ps[2]) : await cancelPayment(db, payApi, tok, ps[2], Date.now(), ((await readJson(req, 256).catch(() => ({}))) as { why?: unknown }).why));
+      return send(res, 200, ps[1] === 'status' ? withHolder(await statusFor(db, payApi, hcfg?.shopId ?? '', tok, ps[2])) : await cancelPayment(db, payApi, tok, ps[2], Date.now(), ((await readJson(req, 256).catch(() => ({}))) as { why?: unknown }).why));
     }
     if (req.method === 'POST' && (url.pathname === '/api/pay/hamyon/prepare' || url.pathname === '/api/pay/hamyon/complete')) {
       if (!hcfg) throw new ApiError(503, 'To‘lov hali ulanmagan');
@@ -1768,6 +1775,13 @@ setInterval(() => { reconcile(db, payApi, hcfg?.shopId ?? '').then((n) => { if (
 // Karta-xabarlari (Telegram): TG_API_ID/TG_API_HASH/TG_SESSION berilgan bo'lsa kuzatuvchi ishga tushadi, lekin rejim off bo'lsa Telegram'ga ulanmaydi
 const cardWatch = startCardWatch({ db, cfg: getCardCfg, creds: tgCredsNow, log: (m) => console.log(m) }); // sessiya yo'q bo'lsa kutadi; admin panelda ulangach o'zi ulanadi
 if (getCardCfg().mode !== 'off') console.log(`[cardpay] rejim: ${getCardCfg().mode}${tgCredsNow() ? '' : ' (Telegram not connected yet: admin panel, Payments)'}`);
+// Karta xabarlari 12 soatdan ko'p kelmasa — adminga bir marta ogohlantirish (2026-12-15 dan 18 gacha xabar kelmay, hech kim sezmagan)
+if (bot) setInterval(() => {
+  try {
+    const s = staleNoticeAlert(db, getCardCfg());
+    if (s) void notifyAdminText(db, (m, b) => tgApi(bot.token, m, b), staleNoticeText(s.lastAt)).then((ok) => { if (ok) markStaleAlerted(db, s.lastAt); }).catch((e) => console.warn('[cardpay.stale]', (e as Error).message));
+  } catch (e) { console.warn('[cardpay.stale]', (e as Error).message); }
+}, 30 * 60_000).unref();
 setInterval(() => { try { pruneNotices(db, 30 * 86_400_000); } catch (e) { console.warn('[cardpay.prune]', (e as Error).message); } }, 6 * 3_600_000).unref(); // karta xabarlari 30 kun saqlanadi
 
 // Railway yangi versiyani ishga tushirganda eskisiga SIGTERM yuboradi: so'rovlarni tugatib, bazani yopib, toza chiqamiz

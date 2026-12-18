@@ -397,6 +397,7 @@ ins { color: var(--ok); text-decoration: none; font-weight: 700; background: col
 .pay-amount b { font-family: var(--display); font-size: 28px; letter-spacing: -.02em; }
 .pay-card b { font-family: var(--display); font-size: 20px; letter-spacing: .04em; }
 .pay-exact { font-size: 13px; color: var(--brand-600); font-weight: 600; margin: 8px 0; }
+.pay-holder { font-size: 13px; color: var(--ink-2); margin: 4px 0 8px; }
 .pay-timer { display: flex; align-items: center; gap: 6px; margin: 12px 0 4px; color: var(--ink-2); }
 .pay-timer.low { color: var(--bad); }
 .pay-steps { margin: 8px 0; padding-left: 20px; color: var(--ink-2); font-size: 14px; line-height: 1.6; }
