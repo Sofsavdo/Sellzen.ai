@@ -62,14 +62,14 @@ export function AdminInstagram() {
     return run(() => call({ method: 'POST' }, '/post'), L('Post Instagramga chiqdi.'));
   };
 
-  if (!v) return <section className="card"><h3 style={{ marginTop: 0 }}>Instagram</h3>{note ? <p className="notice" role="status">{note.text}</p> : <p className="muted">{L('Yuklanmoqda…')}</p>}</section>;
+  if (!v) return <section className="card"><h3 style={{ marginTop: 0 }}>{'Instagram'}</h3>{note ? <p className="notice" role="status">{note.text}</p> : <p className="muted">{L('Yuklanmoqda…')}</p>}</section>;
   const a = v.analytics;
   const last7 = a.days.slice(-7);
   const reach7 = last7.reduce((s, d) => s + (d.reach ?? 0), 0);
 
   return <>
     <section className="card">
-      <h3 style={{ marginTop: 0 }}>Instagram</h3>
+      <h3 style={{ marginTop: 0 }}>{'Instagram'}</h3>
       {note && <p className={note.ok ? 'notice ok' : 'notice'} role="status">{note.text}</p>}
       {!v.configured
         ? <p className="notice">{L('Instagram ulanmagan: Railway’da INSTAGRAM_ACCESS_TOKEN o‘zgaruvchisini qo‘ying, keyin bu sahifani yangilang.')}</p>
