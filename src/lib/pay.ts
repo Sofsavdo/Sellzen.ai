@@ -66,6 +66,12 @@ export function openPayPage(url: string): void {
   if (wa?.openLink) { try { wa.openLink(url); return; } catch { /* quyida oddiy usul */ } }
   window.open(url, '_blank', 'noopener');
 }
+/** TezCheck to'lov sahifasiga shu oynaning o'zida o'tadi: «Orqaga» yoki to'lovdan keyin saytga qaytadi. */
+export function goToPayPage(url: string): boolean {
+  if (!/^https:\/\//.test(url)) return false;
+  window.location.assign(url);
+  return true;
+}
 export const payStatus = (id: string): Promise<PayView> => api<PayView>(`/api/pay/status/${id}`, { headers: hdr() });
 /** «To'ladim»: chek rasmi bilan (egasi, 2026-12-15) — chek adminga boradi, admin tekshirib obunani ochadi. */
 export async function payClaim(id: string, file: File): Promise<{ ok: boolean; sent: boolean }> {

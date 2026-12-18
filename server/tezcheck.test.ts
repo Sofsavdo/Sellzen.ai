@@ -17,6 +17,9 @@ assert.equal(tezConfigFromEnv({}), null, 'kalit yo‘q — o‘chiq');
   assert.equal(c.windowMs, 60 * 60_000, 'noto‘g‘ri oyna (10 daqiqadan kam) — standart 60');
   assert.equal(c.baseUrl, 'https://api.tezcheck.uz/api/merchant/v1');
   assert.equal(c.allowTest, false);
+  assert.equal(tezConfigFromEnv({ TEZCHECK_API_KEY: 'k', PUBLIC_URL: 'https://sellzen.uz/' })!.returnUrl, 'https://sellzen.uz/', 'to‘lovdan keyin saytga qaytadi');
+  assert.equal(tezConfigFromEnv({ TEZCHECK_API_KEY: 'k', PUBLIC_URL: 'http://x.uz' })!.returnUrl, '', 'faqat https');
+  assert.equal(tezConfigFromEnv({ TEZCHECK_API_KEY: 'k', PUBLIC_URL: 'https://sellzen.uz', TEZCHECK_RETURN_URL: 'https://a.uz/r' })!.returnUrl, 'https://a.uz/r');
   assert.equal(c.webhookSecret, '');
 }
 

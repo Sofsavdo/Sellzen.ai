@@ -34,7 +34,8 @@ export function tezConfigFromEnv(env: NodeJS.ProcessEnv = process.env): TezConfi
     cashDesk: (env.TEZCHECK_CASH_DESK ?? '').trim(),
     webhookSecret: (env.TEZCHECK_WEBHOOK_SECRET ?? '').trim(),
     baseUrl: (env.TEZCHECK_BASE_URL ?? 'https://api.tezcheck.uz/api/merchant/v1').trim().replace(/\/+$/, ''),
-    returnUrl: (env.TEZCHECK_RETURN_URL ?? '').trim(),
+    // Egasi, 2026-12-18: to'lovdan keyin saytga qaytsin — TEZCHECK_RETURN_URL bo'lmasa PUBLIC_URL (faqat https)
+    returnUrl: (env.TEZCHECK_RETURN_URL ?? '').trim() || (/^https:\/\/[^/\s]+/.test((env.PUBLIC_URL ?? '').trim()) ? `${(env.PUBLIC_URL ?? '').trim().replace(/\/+$/, '')}/` : ''),
     providers: (env.TEZCHECK_PROVIDERS ?? '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 10),
     windowMs: (Number.isFinite(win) && win >= 10 && win <= 24 * 60 ? win : 60) * 60_000,
     allowTest: env.TEZCHECK_ALLOW_TEST === '1',
