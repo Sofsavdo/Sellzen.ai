@@ -6,7 +6,7 @@ import { tracksOf } from './pricing';
 import { TZ_OFFSET_MS, tzDay } from './day';
 import { addPack } from './packs';
 import { grantPlanDiscount } from './promo';
-import { GROUP_INVITE_DATA, RACE_MENU, RACE_PREFIX, RACE_START, answerRace, ensureRaceTables, gameButtons, kindOfStart, showGameList, startRace } from './groupRace';
+import { CHANNEL_GAMES_TEXT, CHANNEL_RACE_PREFIX, GROUP_INVITE_DATA, RACE_MENU, RACE_PREFIX, RACE_START, allGamesKeyboard, answerRace, ensureRaceTables, gameButtons, kindOfStart, showGameList, startRace } from './groupRace';
 
 const DAY = 86_400_000;
 function normalizeChat(v: unknown): string {
@@ -181,6 +181,19 @@ function configForChat(db: DatabaseSync, chat: any): TelegramGroupConfig | null 
     WHERE g.chat_ref=? OR g.chat_ref=? OR a.chat_id=? LIMIT 1`).get(id, username, id) as any;
   if (r && id) db.prepare('INSERT OR IGNORE INTO telegram_group_aliases(chat_ref,chat_id) VALUES(?,?)').run(r.chat_ref, id);
   return r ? rowConfig(r) : null;
+}
+
+/** Kanal posti: kanal qaysi yoqilgan guruhning majburiy obuna kanali bo'lsa, o'sha sozlama (o'yinlar kanalda ham ishlaydi). */
+function configForChannel(db: DatabaseSync, chat: any): TelegramGroupConfig | null {
+  const id = String(chat?.id ?? ''); const username = chat?.username ? normalizeChat(chat.username) : '';
+  return listTelegramGroups(db).find((g) => g.enabled && (g.channelRef === username || g.channelRef === id)) ?? null;
+}
+/** Kanalga o'yinlar posti (barcha o'yin tugmalari bilan). Bot kanalda xabar yozish va tahrirlash huquqiga ega bo'lishi kerak. */
+export async function postChannelGames(db: DatabaseSync, api: (method: string, body: Record<string, unknown>) => Promise<any>): Promise<{ channelRef: string; messageId: number }> {
+  const cfg = listTelegramGroups(db).find((g) => g.enabled);
+  if (!cfg) throw new ApiError(404, 'Yoqilgan guruh sozlamasi yo‘q');
+  const sent = await api('sendMessage', { chat_id: cfg.channelRef, text: CHANNEL_GAMES_TEXT, reply_markup: allGamesKeyboard() }) as { message_id?: number };
+  return { channelRef: cfg.channelRef, messageId: Number(sent?.message_id ?? 0) };
 }
 
 const memberCache = new Map<string, { ok: boolean; at: number }>();
@@ -460,6 +473,25 @@ export async function handleTelegramGroupUpdate(db: DatabaseSync, api: (method: 
     const q = update.callback_query;
     if (q.message?.chat?.id && q.message?.message_id) await showGameList(api, q.message.chat.id, q.message.message_id);
     await api('answerCallbackQuery', { callback_query_id: q.id, text: 'O‘yinni tanlang.' }).catch(() => undefined);
+    return true;
+  }
+  if ((update?.callback_query?.data?.startsWith(RACE_START) || update?.callback_query?.data?.startsWith(RACE_PREFIX)) && update.callback_query.message?.chat?.type === 'channel') {
+    // Kanal posti tagidagi o'yin: faqat kanal obunachilari o'ynaydi, o'yin shu postning o'zida boradi
+    const q = update.callback_query, cfg = configForChannel(db, q.message.chat);
+    const ack = (text: string, alert = false) => api('answerCallbackQuery', { callback_query_id: q.id, text, show_alert: alert }).catch(() => undefined);
+    if (!cfg || !q.from?.id || !q.message?.message_id) { await ack('Bu kanalda o‘yin yoqilmagan.'); return true; }
+    const chatId = Number(q.message.chat.id), userId = Number(q.from.id), chatRef = `${CHANNEL_RACE_PREFIX}${cfg.channelRef}`;
+    const admin = await isGroupAdmin(api, chatId, userId);
+    if (!admin && !(await isChannelMember(api, cfg.channelRef, userId, Date.now()))) { await ack(`O‘ynash uchun avval ${cfg.channelRef} kanaliga obuna bo‘ling.`, true); return true; }
+    if (String(q.data).startsWith(RACE_START)) {
+      const kind = kindOfStart(String(q.data));
+      if (!kind) { await ack('Bu o‘yin topilmadi.'); return true; }
+      try { await startRace(db, api, chatRef, chatId, admin, Date.now(), kind, { editMessageId: Number(q.message.message_id) }); await ack('O‘yin boshlandi! Tezroq javob bering.'); }
+      catch (e) { await ack((e as Error).message.slice(0, 190), true); }
+      return true;
+    }
+    const r = await answerRace(db, api, q, async () => true);
+    await ack(r.text, !!r.alert);
     return true;
   }
   if (update?.callback_query?.data?.startsWith(RACE_START) || update?.callback_query?.data?.startsWith(RACE_PREFIX)) {

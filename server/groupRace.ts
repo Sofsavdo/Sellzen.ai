@@ -134,6 +134,21 @@ export const raceAgainKeyboard = (kind: RaceKind = 'tr') => ({ inline_keyboard: 
   [{ text: '🔁 Yana o‘ynash', callback_data: startData(kind) }, { text: '🎮 Boshqa o‘yin', callback_data: RACE_MENU }],
   [{ text: '👥 Do‘stni chaqirish', callback_data: GROUP_INVITE_DATA }],
 ] });
+/** Kanal o'yinlari (egasi, 2026-12-18: guruhdagi o'yinlar kanalda ham): o'yin kanal postining o'zida boradi, chat_ref «ch:@kanal». */
+export const CHANNEL_RACE_PREFIX = 'ch:';
+export const CHANNEL_RACE_GAP_MS = 3 * 60_000;
+export const isChannelRace = (chatRef: string) => chatRef.startsWith(CHANNEL_RACE_PREFIX);
+const channelPostLink = (chatRef: string, messageId: number | null): string | null => {
+  const slug = chatRef.slice(CHANNEL_RACE_PREFIX.length).replace(/^@/, '');
+  return messageId && /^[A-Za-z0-9_]{4,}$/.test(slug) ? `https://t.me/${slug}/${messageId}` : null;
+};
+/** Kanal posti tagidagi tugmalar: taklif havolasi o'rniga postni do'stlarga ulashish. */
+export const channelAgainKeyboard = (kind: RaceKind, link: string | null) => ({ inline_keyboard: [
+  [{ text: '🔁 Yana o‘ynash', callback_data: startData(kind) }, { text: '🎮 Boshqa o‘yin', callback_data: RACE_MENU }],
+  ...(link ? [[{ text: '📨 Do‘stlarga yuborish', url: `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent('Sellzen kanalida ingliz tili o‘yini: kim tezroq topadi?')}` }]] : []),
+] });
+/** Kanalga qo'yiladigan o'yinlar posti (admin paneldagi tugma bilan). */
+export const CHANNEL_GAMES_TEXT = '🎮 Sellzen o‘yinlari endi kanalda ham!\n\nO‘yinni tanlang: savol shu postning o‘zida chiqadi, birinchi to‘g‘ri topgan 3 kishi 3·2·1 ball oladi. Har bir savolga 20 soniya.\n\nO‘ynash uchun kanalga obuna bo‘lgan bo‘lishingiz kerak.';
 /** «Boshqa o'yin» bosilganda: yangi xabar yozilmaydi, shu xabarning tugmalari barcha o'yinlar ro'yxatiga almashadi. */
 export const allGamesKeyboard = () => ({ inline_keyboard: gameButtons() });
 export async function showGameList(api: TgApi, chatId: number | string, messageId: number): Promise<void> {
@@ -158,7 +173,8 @@ function load(db: DatabaseSync, id: string): RaceRow | undefined {
 async function finish(db: DatabaseSync, api: TgApi, r: RaceRow, now: number): Promise<boolean> {
   const done = db.prepare('UPDATE telegram_group_races SET active=0, finished_at=? WHERE id=? AND idx=? AND active=1').run(now, r.id, r.idx);
   if (!Number(done.changes)) return false;
-  if (r.chat_id && r.message_id) await api('editMessageText', { chat_id: r.chat_id, message_id: r.message_id, text: finalText(db, r, now), reply_markup: raceAgainKeyboard(kindOf(r)) }).catch(() => undefined);
+  const kb = isChannelRace(r.chat_ref) ? channelAgainKeyboard(kindOf(r), channelPostLink(r.chat_ref, r.message_id)) : raceAgainKeyboard(kindOf(r));
+  if (r.chat_id && r.message_id) await api('editMessageText', { chat_id: r.chat_id, message_id: r.message_id, text: finalText(db, r, now), reply_markup: kb }).catch(() => undefined);
   return true;
 }
 async function advance(db: DatabaseSync, api: TgApi, r: RaceRow, now: number): Promise<boolean> {
@@ -186,15 +202,16 @@ export function activeRace(db: DatabaseSync, chatRef: string): RaceRow | undefin
  * Yangi o'yin boshlaydi. target — xabar yuboriladigan chat (guruh id yoki @username).
  * admin=false bo'lsa oldingi o'yin tugaganidan RACE_GAP_MS o'tmaguncha boshlanmaydi (guruh to'lib ketmasin).
  */
-export async function startRace(db: DatabaseSync, api: TgApi, chatRef: string, target: string | number, admin: boolean, now = Date.now(), kind: RaceKind = 'tr'): Promise<{ id: string; words: number }> {
+export async function startRace(db: DatabaseSync, api: TgApi, chatRef: string, target: string | number, admin: boolean, now = Date.now(), kind: RaceKind = 'tr', opts: { editMessageId?: number } = {}): Promise<{ id: string; words: number }> {
+  const channel = isChannelRace(chatRef);
   const running = activeRace(db, chatRef);
   if (running) {
-    if (now - Number(running.round_started_at) < 3 * ROUND_MS) throw new ApiError(409, `O‘yin hozir ketyapti — guruhdagi «${KIND_INFO[kindOf(running)].title.replace(/^\S+\s/, '')}» xabariga javob bering.`);
+    if (now - Number(running.round_started_at) < 3 * ROUND_MS) { const t = KIND_INFO[kindOf(running)].title.replace(/^\S+\s/, ''); throw new ApiError(409, channel ? `O‘yin hozir ketyapti — kanaldagi «${t}» xabariga javob bering.` : `O‘yin hozir ketyapti — guruhdagi «${t}» xabariga javob bering.`); }
     await finish(db, api, running, now); // qotib qolgani yopiladi
   }
   if (!admin) {
     const last = db.prepare('SELECT COALESCE(finished_at, created_at) AS at FROM telegram_group_races WHERE chat_ref=? ORDER BY created_at DESC LIMIT 1').get(chatRef) as { at: number } | undefined;
-    const wait = last ? Number(last.at) + RACE_GAP_MS - now : 0;
+    const wait = last ? Number(last.at) + (channel ? CHANNEL_RACE_GAP_MS : RACE_GAP_MS) - now : 0;
     if (wait > 0) throw new ApiError(429, `Keyingi o‘yinni ${Math.ceil(wait / 60_000)} daqiqadan keyin boshlash mumkin.`);
   }
   const id = randomBytes(4).toString('hex');
@@ -206,11 +223,17 @@ export async function startRace(db: DatabaseSync, api: TgApi, chatRef: string, t
     .run(id, chatRef, seed, qs ? qs.length : RACE_WORDS, now, now, !qs && skip.length ? JSON.stringify(skip) : null, kind, qs ? JSON.stringify(qs) : null);
   const row = load(db, id)!;
   try {
-    const sent = await api('sendMessage', { chat_id: target, text: raceText(db, row), reply_markup: raceMarkup(row), disable_notification: true }) as { message_id?: number; chat?: { id?: number } };
-    if (!sent?.message_id) throw new ApiError(502, 'Telegram xabarni qabul qilmadi');
-    db.prepare('UPDATE telegram_group_races SET chat_id=?, message_id=? WHERE id=?').run(String(sent.chat?.id ?? target), sent.message_id, id);
+    if (opts.editMessageId) {
+      // Kanal: yangi post yozilmaydi — tugma bosilgan postning o'zi o'yinga aylanadi (kanal tasmasi to'lib ketmasin)
+      await api('editMessageText', { chat_id: target, message_id: opts.editMessageId, text: raceText(db, row), reply_markup: raceMarkup(row) });
+      db.prepare('UPDATE telegram_group_races SET chat_id=?, message_id=? WHERE id=?').run(String(target), opts.editMessageId, id);
+    } else {
+      const sent = await api('sendMessage', { chat_id: target, text: raceText(db, row), reply_markup: raceMarkup(row), disable_notification: true }) as { message_id?: number; chat?: { id?: number } };
+      if (!sent?.message_id) throw new ApiError(502, 'Telegram xabarni qabul qilmadi');
+      db.prepare('UPDATE telegram_group_races SET chat_id=?, message_id=? WHERE id=?').run(String(sent.chat?.id ?? target), sent.message_id, id);
+    }
   } catch (e) { db.prepare('DELETE FROM telegram_group_races WHERE id=?').run(id); throw e; }
-  await cleanOldRaces(db, api, chatRef, id, now);
+  if (!opts.editMessageId) await cleanOldRaces(db, api, chatRef, id, now);
   return { id, words: Number(row.words) };
 }
 
