@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { serveStatic } from './static';
 import { dirname } from 'node:path';
 import { hamyonApi, hamyonConfigFromEnv, verifySign } from './hamyon';
-import { ensureTezTables, firstDelivery, tezConfigFromEnv, tezcheckApi, verifyWebhook, withTezcheck } from './tezcheck';
+import { checkWebhook, ensureTezTables, firstDelivery, tezConfigFromEnv, tezcheckApi, webhookAction, withTezcheck } from './tezcheck';
 import { OWN_PREFIX, ensureCardPayTables, loadCardPayConfig, markStaleAlerted, ownCardApi, poolOf, pruneNotices, recentNotices, reprocessNotices, routedApi, shadowReport, staleNoticeAlert } from './cardPay';
 import { activeCards } from './cardPool';
 import { addCard, editCard, overview as cardPayOverview, removeCard, setConfig as setCardPayConfig } from './cardPayAdmin';
@@ -208,7 +208,10 @@ const tzApi = tzCfg ? tezcheckApi(tzCfg) : null;
 /** Holat/bekor qilish/reconcile uchun: tz_ to'lovlar TezCheck'ka, qolganlari karta to'loviga. */
 const anyPayApi = withTezcheck(payApi, tzApi);
 const cardReady = (): boolean => !!hapi || ownLiveReady();
-const payReady = (): boolean => cardReady() || !!tzApi;
+// Egasi, 2026-12-18: TezCheck ulangan bo'lsa — faqat TezCheck (karta-karta va Hamyon yopiladi). PAY_CARD_FALLBACK=1 — kartani qayta ko'rsatadi.
+// Avval ochilgan karta/Hamyon to'lovlari baribir tekshiriladi va yakunlanadi (anyPayApi, kuzatuvchi).
+const cardOffered = (): boolean => cardReady() && (!tzApi || process.env.PAY_CARD_FALLBACK === '1');
+const payReady = (): boolean => cardOffered() || !!tzApi;
 // Demo rejim (to'lovsiz yoqish) faqat to'lov ulanmaganda; PAY_DEMO=1 bilan majburan yoqish mumkin
 const DEMO = demoMode(process.env, payReady());
 const ADMIN_TOKEN = (process.env.ADMIN_TOKEN ?? '').trim();
@@ -1522,7 +1525,7 @@ const httpServer = createServer(async (req, res) => {
     }
     // ---------------- To'lov (Hamyon) ----------------
     if (req.method === 'GET' && url.pathname === '/api/pay/config') {
-      return send(res, 200, { enabled: payReady(), demo: DEMO, methods: { tez: !!tzApi, card: cardReady() }, admin: supportUsername(), limits: publicLimits(), packs: publicPacks(), promo: { ...publicPromo(db), now: Date.now() }, periods: PERIODS.map((p) => ({ days: p.days, label: p.label, note: p.note ?? null, prices: Object.fromEntries(PLAN_IDS.map((t) => [t, priceFor(t, p.days)])) })) });
+      return send(res, 200, { enabled: payReady(), demo: DEMO, methods: { tez: !!tzApi, card: cardOffered() }, admin: supportUsername(), limits: publicLimits(), packs: publicPacks(), promo: { ...publicPromo(db), now: Date.now() }, periods: PERIODS.map((p) => ({ days: p.days, label: p.label, note: p.note ?? null, prices: Object.fromEntries(PLAN_IDS.map((t) => [t, priceFor(t, p.days)])) })) });
     }
     if (req.method === 'GET' && url.pathname === '/api/me') { const tk = String(req.headers['x-token'] ?? ''); const e = entitlements(db, tk); const pid = byToken(db, tk).id; const xl = reqLang(req); if (/^(uz|en|ru|kk|ky|tg)$/.test(xl)) db.prepare('UPDATE players SET lang = ? WHERE id = ?').run(xl, pid); return send(res, 200, { ...e, ai: assessmentUsage(db, pid), taste: tasteView(db, pid), role: roleOf(db, pid), photo: (db.prepare('SELECT photo_url FROM players WHERE id = ?').get(pid) as { photo_url: string | null } | undefined)?.photo_url ?? null }); }
     if (req.method === 'POST' && url.pathname === '/api/pay/create') {
@@ -1530,7 +1533,7 @@ const httpServer = createServer(async (req, res) => {
       if (!isPrivateIp(ip)) { payByIp.check(ip); payByIp.fail(ip); }
       const b = await readJson(req);
       // Usul: o'quvchi tanlagani; tanlangan usul ulanmagan bo'lsa — ulanganiga
-      const method = (b.method === 'tez' && tzApi) || (!cardReady() && tzApi) ? 'tez' : 'card';
+      const method = (b.method === 'tez' && tzApi) || (!cardOffered() && tzApi) ? 'tez' : 'card';
       const created = await createPayment(db, method === 'tez' && tzApi ? tzApi : payApi, String(b.token ?? ''), String(b.track ?? ''), Number(b.days), Date.now(), process.env, method);
       const cid = (created as { id?: unknown }).id;
       if (typeof cid === 'string') payNotice('started', cid);
@@ -1589,17 +1592,21 @@ const httpServer = createServer(async (req, res) => {
       if (!tzApi || !tzCfg?.webhookSecret) return send(res, 503, { error: 'off' });
       const raw = await readRaw(req, 65_536);
       const h = (k: string): string => String(req.headers[k] ?? '');
-      if (!verifyWebhook(tzCfg.webhookSecret, { timestamp: h('x-checkout-timestamp'), delivery: h('x-checkout-delivery'), signature: h('x-checkout-signature') }, raw)) {
-        console.warn('TezCheck webhook: imzo xato (delivery=%s)', h('x-checkout-delivery').slice(0, 64));
-        return send(res, 401, { error: 'signature' });
+      const hook = checkWebhook(tzCfg.webhookSecret, { timestamp: h('x-checkout-timestamp'), delivery: h('x-checkout-delivery'), signature: h('x-checkout-signature') }, raw);
+      if (hook !== 'ok') {
+        console.warn('TezCheck webhook rejected: %s (delivery=%s)', hook, h('x-checkout-delivery').slice(0, 64));
+        return hook === 'stale' ? send(res, 400, { error: 'timestamp' }) : send(res, 401, { error: 'signature' });
       }
-      let ev: { id?: unknown; type?: unknown; data?: { external_reference?: unknown; bill_id?: unknown; state?: unknown } };
+      let ev: { id?: unknown; type?: unknown; data?: { external_reference?: unknown; bill_id?: unknown; state?: unknown; environment?: unknown } };
       try { ev = JSON.parse(raw.toString('utf8')) as typeof ev; } catch { return send(res, 400, { error: 'json' }); }
+      const act = webhookAction(ev, tzCfg.allowTest);
+      if (act === 'ignore') return send(res, 200, { ok: true }); // «Tekshirish» tugmasi va boshqa hodisalar — pul yo'q
       if (!firstDelivery(db, String(ev.id ?? ''))) return send(res, 200, { ok: true, duplicate: true });
       const ref = String(ev.data?.external_reference ?? ''), billId = String(ev.data?.bill_id ?? '');
+      console.log('TezCheck webhook: %s order=%s state=%s env=%s', String(ev.type ?? ''), ref.slice(0, 12), String(ev.data?.state ?? ''), String(ev.data?.environment ?? ''));
+      if (act === 'test') return send(res, 200, { ok: true, test: true }); // sinov to'lovi — haqiqiy pul emas, tarif yoqilmaydi
       const p = /^[a-f0-9]{8,40}$/.test(ref) ? (db.prepare('SELECT * FROM payments WHERE id = ?').get(ref) as PaymentRow | undefined) : undefined;
-      console.log('TezCheck webhook: %s order=%s state=%s', String(ev.type ?? ''), ref.slice(0, 12), String(ev.data?.state ?? ''));
-      send(res, 200, { ok: true }); // 10 soniya ichida javob: tekshiruv fonda (yo'qolsa reconcile hal qiladi)
+      send(res, 200, { ok: true }); // 10 soniya ichida javob: holat TezCheck'dan qayta so'raladi (to'langan + live + summa mos bo'lsa yoqiladi)
       if (p && p.hamyon_payment_id === `tz_${billId}`) void settleFromProvider(db, tzApi, p).catch((e) => console.error('[tezcheck]', (e as Error).message));
       return;
     }

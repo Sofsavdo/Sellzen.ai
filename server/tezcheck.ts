@@ -61,19 +61,32 @@ export interface WebhookHeaders { timestamp?: string; delivery?: string; signatu
 
 /** Webhook imzosi: HMAC-SHA256(secret, "{timestamp}.{delivery_id}.{raw_body}"), 300 soniyadan eski bo'lsa rad etiladi.
  *  Sarlavhada bir nechta "v1=" bo'lishi mumkin (kalit almashtirilayotganda) — bittasi mos kelsa yetarli. */
-export function verifyWebhook(secret: string, h: WebhookHeaders, raw: Buffer, now = Date.now()): boolean {
-  if (!secret) return false;
-  const ts = Number(h.timestamp);
+/** Webhook tekshiruvi: 'stale' — vaqt belgisi yo'q yoki 5 daqiqadan eski (400), 'signature' — imzo mos emas (401). */
+export function checkWebhook(secret: string, h: WebhookHeaders, raw: Buffer, now = Date.now()): 'ok' | 'stale' | 'signature' {
+  const tsRaw = String(h.timestamp ?? '');
+  if (!/^\d{1,12}$/.test(tsRaw) || Math.abs(Math.floor(now / 1000) - Number(tsRaw)) > 300) return 'stale';
   const delivery = String(h.delivery ?? '');
-  if (!Number.isFinite(ts) || !delivery || Math.abs(Math.floor(now / 1000) - ts) > 300) return false;
-  const calc = Buffer.from(createHmac('sha256', secret).update(Buffer.concat([Buffer.from(`${h.timestamp}.${delivery}.`), raw])).digest('hex'));
+  if (!secret || !delivery) return 'signature';
+  const calc = Buffer.from(createHmac('sha256', secret).update(Buffer.concat([Buffer.from(`${tsRaw}.${delivery}.`), raw])).digest('hex'));
   for (const part of String(h.signature ?? '').split(',')) {
     const m = /^\s*v1=([0-9a-fA-F]+)\s*$/.exec(part);
     if (!m) continue;
     const got = Buffer.from(m[1]!.toLowerCase());
-    if (got.length === calc.length && timingSafeEqual(got, calc)) return true;
+    if (got.length === calc.length && timingSafeEqual(got, calc)) return 'ok';
   }
-  return false;
+  return 'signature';
+}
+
+export function verifyWebhook(secret: string, h: WebhookHeaders, raw: Buffer, now = Date.now()): boolean {
+  return checkWebhook(secret, h, raw, now) === 'ok';
+}
+
+/** Webhook hodisasi bo'yicha qaror: sinov tugmasi va sinov to'lovlari tarifni yoqmaydi. */
+export function webhookAction(ev: { type?: unknown; data?: { environment?: unknown } }, allowTest: boolean): 'ignore' | 'test' | 'settle' {
+  const type = String(ev.type ?? '');
+  if (type === 'webhook.test' || !type.startsWith('payment.')) return 'ignore';
+  if (String(ev.data?.environment ?? '') === 'test' && !allowTest) return 'test';
+  return 'settle';
 }
 
 /** Webhook takrorini ushlaydi (tana id'si bo'yicha): birinchi marta kelsa true. */

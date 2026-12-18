@@ -3,7 +3,7 @@ import { createHmac } from 'node:crypto';
 import { createDb, join } from './db';
 import { HamyonError, type Created, type HamyonApi, type HamyonStatus } from './hamyon';
 import { applyResult, cancelPayment, createPayment, entitlements, settleFromProvider, statusFor, type PaymentRow } from './payments';
-import { TZ_PREFIX, billOutcome, ensureTezTables, firstDelivery, isTez, requestSignature, tezConfigFromEnv, tezcheckApi, verifyWebhook, withTezcheck } from './tezcheck';
+import { TZ_PREFIX, billOutcome, ensureTezTables, firstDelivery, isTez, requestSignature, tezConfigFromEnv, tezcheckApi, verifyWebhook, checkWebhook, webhookAction, withTezcheck } from './tezcheck';
 
 const T0 = Date.UTC(2026, 11, 18, 10);
 const ENV = { PLAN_PRICE_GENERAL: '79000' };
@@ -33,6 +33,15 @@ assert.equal(tezConfigFromEnv({}), null, 'kalit yo‘q — o‘chiq');
   assert.equal(verifyWebhook(secret, { timestamp: ts, delivery: 'dlv_1', signature: `v1=${sig}` }, raw, T0 + 301_000), false, '300 soniyadan eski');
   assert.equal(verifyWebhook('', { timestamp: ts, delivery: 'dlv_1', signature: `v1=${sig}` }, raw, T0), false, 'kalit yo‘q — rad');
   assert.equal(verifyWebhook(secret, { timestamp: ts, delivery: 'dlv_1', signature: sig }, raw, T0), false, 'v1= belgisiz');
+  assert.equal(checkWebhook(secret, { timestamp: ts, delivery: 'dlv_1', signature: `v1=${sig}` }, raw, T0 + 301_000), 'stale', 'eski — 400');
+  assert.equal(checkWebhook(secret, { timestamp: '1e9', delivery: 'dlv_1', signature: `v1=${sig}` }, raw, T0), 'stale', 'faqat raqam');
+  assert.equal(checkWebhook(secret, { timestamp: ts, delivery: 'dlv_1', signature: 'v1=00' }, raw, T0), 'signature', 'imzo xato — 401');
+  assert.equal(checkWebhook(secret, { timestamp: ts, delivery: 'dlv_1', signature: `v1=${sig.toUpperCase()}` }, raw, T0), 'ok');
+  assert.equal(webhookAction({ type: 'webhook.test' }, false), 'ignore', '«Tekshirish» tugmasi');
+  assert.equal(webhookAction({ type: 'payment.succeeded', data: { environment: 'test' } }, false), 'test', 'sinov to‘lovi tarif yoqmaydi');
+  assert.equal(webhookAction({ type: 'payment.succeeded', data: { environment: 'test' } }, true), 'settle');
+  assert.equal(webhookAction({ type: 'payment.succeeded', data: { environment: 'live' } }, false), 'settle');
+  assert.equal(webhookAction({ type: 'payment.expired', data: {} }, false), 'settle');
 }
 
 // ---- Hisob holati → bizning holat ----
