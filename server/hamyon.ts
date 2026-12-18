@@ -31,7 +31,7 @@ export function verifySign(c: HamyonConfig, form: Record<string, string>): boole
   return calc.length === got.length && timingSafeEqual(calc, got);
 }
 
-export interface Created { payment_id: string; card: string; amount: number; expire_at: number }
+export interface Created { payment_id: string; card: string; amount: number; expire_at: number; /** to'lov sahifasi (TezCheck) */ pay_url?: string }
 export interface HamyonStatus { status: string; amount: number; shop_id?: string }
 
 /** Tashqi xizmat interfeysi: sinovda soxta bilan almashtiriladi. */

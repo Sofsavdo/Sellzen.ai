@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { serveStatic } from './static';
 import { dirname } from 'node:path';
 import { hamyonApi, hamyonConfigFromEnv, verifySign } from './hamyon';
+import { checkWebhook, ensureTezTables, firstDelivery, tezConfigFromEnv, tezcheckApi, webhookAction, withTezcheck } from './tezcheck';
 import { OWN_PREFIX, ensureCardPayTables, loadCardPayConfig, markStaleAlerted, ownCardApi, poolOf, pruneNotices, recentNotices, reprocessNotices, routedApi, shadowReport, staleNoticeAlert } from './cardPay';
 import { activeCards } from './cardPool';
 import { addCard, editCard, overview as cardPayOverview, removeCard, setConfig as setCardPayConfig } from './cardPayAdmin';
@@ -28,7 +29,7 @@ import { ensurePartnersTable, joinPartner, listApplications, publicTerms, setApp
 import { claimBotPhone, ensureLeadsTable, getBotRef, hasBotPhone, hasLead, listLeads, saveBotPhone, saveLead, setBotRef, updateLead } from './leads';
 import { liveCost, livePrice, setUsageSink, textCost, textPrice, withAiCtx } from './aiUsage';
 import { unlockStatus, unlockWithFriends } from './langUnlock';
-import { onPaymentPaid, approveManually, cancelPayment, createPayment, entitlements, findByCallback, grant, markPrepared, applyResult, callbackOutcome, reconcile, recent, listPayments, statusFor, markClaimed, claimedUnpaid } from './payments';
+import { onPaymentPaid, approveManually, cancelPayment, createPayment, entitlements, findByCallback, grant, markPrepared, applyResult, callbackOutcome, reconcile, recent, listPayments, statusFor, markClaimed, claimedUnpaid, settleFromProvider, type PaymentRow } from './payments';
 import { demoMode, PERIODS, PLAN_IDS, priceFor } from './pricing';
 import { getPromo, isPassOnly, passVoice, publicPromo, setPromo } from './passes';
 import { cleanRoute, cleanVid } from './presence';
@@ -200,7 +201,17 @@ const tgLogin = new LoginFlow(db, gramLoginFactory, () => (tgApiReady ? tgKeys :
 const ownApi = ownCardApi(db, getCardCfg);
 const payApi = routedApi(ownApi, hapi, () => getCardCfg().mode === 'live', (m) => console.warn(m))!; // ownApi doim bor — null bo'lmaydi
 const ownLiveReady = (): boolean => { const c = getCardCfg(); return c.mode === 'live' && activeCards(db, poolOf(c)).length > 0; };
-const payReady = (): boolean => !!hapi || ownLiveReady();
+// TezCheck (server/tezcheck.ts): to'lov sahifasi orqali (Click/Payme). TEZCHECK_API_KEY bo'lmasa — o'chiq, karta to'lovi avvalgidek.
+ensureTezTables(db);
+const tzCfg = tezConfigFromEnv();
+const tzApi = tzCfg ? tezcheckApi(tzCfg) : null;
+/** Holat/bekor qilish/reconcile uchun: tz_ to'lovlar TezCheck'ka, qolganlari karta to'loviga. */
+const anyPayApi = withTezcheck(payApi, tzApi);
+const cardReady = (): boolean => !!hapi || ownLiveReady();
+// Egasi, 2026-12-18: TezCheck ulangan bo'lsa — faqat TezCheck (karta-karta va Hamyon yopiladi). PAY_CARD_FALLBACK=1 — kartani qayta ko'rsatadi.
+// Avval ochilgan karta/Hamyon to'lovlari baribir tekshiriladi va yakunlanadi (anyPayApi, kuzatuvchi).
+const cardOffered = (): boolean => cardReady() && (!tzApi || process.env.PAY_CARD_FALLBACK === '1');
+const payReady = (): boolean => cardOffered() || !!tzApi;
 // Demo rejim (to'lovsiz yoqish) faqat to'lov ulanmaganda; PAY_DEMO=1 bilan majburan yoqish mumkin
 const DEMO = demoMode(process.env, payReady());
 const ADMIN_TOKEN = (process.env.ADMIN_TOKEN ?? '').trim();
@@ -1514,14 +1525,16 @@ const httpServer = createServer(async (req, res) => {
     }
     // ---------------- To'lov (Hamyon) ----------------
     if (req.method === 'GET' && url.pathname === '/api/pay/config') {
-      return send(res, 200, { enabled: payReady(), demo: DEMO, admin: supportUsername(), limits: publicLimits(), packs: publicPacks(), promo: { ...publicPromo(db), now: Date.now() }, periods: PERIODS.map((p) => ({ days: p.days, label: p.label, note: p.note ?? null, prices: Object.fromEntries(PLAN_IDS.map((t) => [t, priceFor(t, p.days)])) })) });
+      return send(res, 200, { enabled: payReady(), demo: DEMO, methods: { tez: !!tzApi, card: cardOffered() }, admin: supportUsername(), limits: publicLimits(), packs: publicPacks(), promo: { ...publicPromo(db), now: Date.now() }, periods: PERIODS.map((p) => ({ days: p.days, label: p.label, note: p.note ?? null, prices: Object.fromEntries(PLAN_IDS.map((t) => [t, priceFor(t, p.days)])) })) });
     }
     if (req.method === 'GET' && url.pathname === '/api/me') { const tk = String(req.headers['x-token'] ?? ''); const e = entitlements(db, tk); const pid = byToken(db, tk).id; const xl = reqLang(req); if (/^(uz|en|ru|kk|ky|tg)$/.test(xl)) db.prepare('UPDATE players SET lang = ? WHERE id = ?').run(xl, pid); return send(res, 200, { ...e, ai: assessmentUsage(db, pid), taste: tasteView(db, pid), role: roleOf(db, pid), photo: (db.prepare('SELECT photo_url FROM players WHERE id = ?').get(pid) as { photo_url: string | null } | undefined)?.photo_url ?? null }); }
     if (req.method === 'POST' && url.pathname === '/api/pay/create') {
       if (!payReady()) throw new ApiError(503, 'To‘lov hali ulanmagan');
       if (!isPrivateIp(ip)) { payByIp.check(ip); payByIp.fail(ip); }
       const b = await readJson(req);
-      const created = await createPayment(db, payApi, String(b.token ?? ''), String(b.track ?? ''), Number(b.days));
+      // Usul: o'quvchi tanlagani; tanlangan usul ulanmagan bo'lsa — ulanganiga
+      const method = (b.method === 'tez' && tzApi) || (!cardOffered() && tzApi) ? 'tez' : 'card';
+      const created = await createPayment(db, method === 'tez' && tzApi ? tzApi : payApi, String(b.token ?? ''), String(b.track ?? ''), Number(b.days), Date.now(), process.env, method);
       const cid = (created as { id?: unknown }).id;
       if (typeof cid === 'string') payNotice('started', cid);
       return send(res, 200, withHolder(created));
@@ -1558,7 +1571,7 @@ const httpServer = createServer(async (req, res) => {
     const ps = url.pathname.match(/^\/api\/pay\/(status|cancel)\/([a-f0-9]{8,40})$/);
     if (ps && req.method === (ps[1] === 'status' ? 'GET' : 'POST')) {
       const tok = String(req.headers['x-token'] ?? '');
-      return send(res, 200, ps[1] === 'status' ? withHolder(await statusFor(db, payApi, hcfg?.shopId ?? '', tok, ps[2])) : await cancelPayment(db, payApi, tok, ps[2], Date.now(), ((await readJson(req, 256).catch(() => ({}))) as { why?: unknown }).why));
+      return send(res, 200, ps[1] === 'status' ? withHolder(await statusFor(db, anyPayApi, hcfg?.shopId ?? '', tok, ps[2])) : await cancelPayment(db, anyPayApi, tok, ps[2], Date.now(), ((await readJson(req, 256).catch(() => ({}))) as { why?: unknown }).why));
     }
     if (req.method === 'POST' && (url.pathname === '/api/pay/hamyon/prepare' || url.pathname === '/api/pay/hamyon/complete')) {
       if (!hcfg) throw new ApiError(503, 'To‘lov hali ulanmagan');
@@ -1573,6 +1586,29 @@ const httpServer = createServer(async (req, res) => {
       if (!outcome) return send(res, 200, { result: 'ok' }); // noma'lum holat: to'lov ochiq qoladi (status so'rovi/reconcile hal qiladi)
       try { applyResult(db, p.id, outcome, { paidAmount: outcome === 'paid' ? (Number.isFinite(amt) ? amt : -1) : undefined, reason: f.reason }); } catch (e) { console.error(e); return send(res, 500, { error: 'retry' }); }
       return send(res, 200, { result: 'ok' });
+    }
+    // TezCheck webhook: imzo tekshiriladi, takror (tana id'si) e'tiborsiz; natija TezCheck'ning o'zidan so'rab tasdiqlanadi
+    if (req.method === 'POST' && url.pathname === '/api/pay/tezcheck/webhook') {
+      if (!tzApi || !tzCfg?.webhookSecret) return send(res, 503, { error: 'off' });
+      const raw = await readRaw(req, 65_536);
+      const h = (k: string): string => String(req.headers[k] ?? '');
+      const hook = checkWebhook(tzCfg.webhookSecret, { timestamp: h('x-checkout-timestamp'), delivery: h('x-checkout-delivery'), signature: h('x-checkout-signature') }, raw);
+      if (hook !== 'ok') {
+        console.warn('TezCheck webhook rejected: %s (delivery=%s)', hook, h('x-checkout-delivery').slice(0, 64));
+        return hook === 'stale' ? send(res, 400, { error: 'timestamp' }) : send(res, 401, { error: 'signature' });
+      }
+      let ev: { id?: unknown; type?: unknown; data?: { external_reference?: unknown; bill_id?: unknown; state?: unknown; environment?: unknown } };
+      try { ev = JSON.parse(raw.toString('utf8')) as typeof ev; } catch { return send(res, 400, { error: 'json' }); }
+      const act = webhookAction(ev, tzCfg.allowTest);
+      if (act === 'ignore') return send(res, 200, { ok: true }); // «Tekshirish» tugmasi va boshqa hodisalar — pul yo'q
+      if (!firstDelivery(db, String(ev.id ?? ''))) return send(res, 200, { ok: true, duplicate: true });
+      const ref = String(ev.data?.external_reference ?? ''), billId = String(ev.data?.bill_id ?? '');
+      console.log('TezCheck webhook: %s order=%s state=%s env=%s', String(ev.type ?? ''), ref.slice(0, 12), String(ev.data?.state ?? ''), String(ev.data?.environment ?? ''));
+      if (act === 'test') return send(res, 200, { ok: true, test: true }); // sinov to'lovi — haqiqiy pul emas, tarif yoqilmaydi
+      const p = /^[a-f0-9]{8,40}$/.test(ref) ? (db.prepare('SELECT * FROM payments WHERE id = ?').get(ref) as PaymentRow | undefined) : undefined;
+      send(res, 200, { ok: true }); // 10 soniya ichida javob: holat TezCheck'dan qayta so'raladi (to'langan + live + summa mos bo'lsa yoqiladi)
+      if (p && p.hamyon_payment_id === `tz_${billId}`) void settleFromProvider(db, tzApi, p).catch((e) => console.error('[tezcheck]', (e as Error).message));
+      return;
     }
     // Admin akkaunti (rol 'admin') ham metodist rolini bera oladi
     if (req.method === 'GET' && url.pathname === '/api/staff') { requireRole(db, String(req.headers['x-token'] ?? ''), ['admin']); return send(res, 200, { staff: staffList(db) }); }
@@ -1778,7 +1814,7 @@ setTimeout(() => { try { const r = reprocessNotices(db, getCardCfg(), Date.now()
 // Aloqa xabarlari (Telegram): har bir ulangan o'quvchiga kamida 2–3 kunda bitta (18:00–21:00 Toshkent). O'chirish: TG_NUDGES=0
 if (bot?.publicUrl && process.env.TG_NUDGES !== '0') setInterval(() => { runNudges(db, (b) => tgApi(bot.token, 'sendMessage', b).then(() => undefined), (route) => appUrl(bot.publicUrl!, route), Date.now(), (lang, t) => trServer(db, lang ?? undefined, t), process.env.TG_REMINDERS !== '0').then((n) => { if (n) console.log('nudges sent: %s', n); }).catch((e) => console.warn('nudge failed', (e as Error).message)); }, 10 * 60_000);
 setInterval(() => { void runMemoryJobs(db, summarizeMemory); }, 60_000).unref(); // xotira navbati: qayta urinishlar
-setInterval(() => { reconcile(db, payApi, hcfg?.shopId ?? '').then((n) => { if (n) console.log('To‘lov reconcile: %s ta to‘lov yakunlandi', n); }).catch((e) => console.warn('reconcile xato', e)); }, 90_000);
+setInterval(() => { reconcile(db, anyPayApi, hcfg?.shopId ?? '').then((n) => { if (n) console.log('To‘lov reconcile: %s ta to‘lov yakunlandi', n); }).catch((e) => console.warn('reconcile xato', e)); }, 90_000);
 // Karta-xabarlari (Telegram): TG_API_ID/TG_API_HASH/TG_SESSION berilgan bo'lsa kuzatuvchi ishga tushadi, lekin rejim off bo'lsa Telegram'ga ulanmaydi
 const cardWatch = startCardWatch({ db, cfg: getCardCfg, creds: tgCredsNow, log: (m) => console.log(m) }); // sessiya yo'q bo'lsa kutadi; admin panelda ulangach o'zi ulanadi
 if (getCardCfg().mode !== 'off') console.log(`[cardpay] rejim: ${getCardCfg().mode}${tgCredsNow() ? '' : ' (Telegram not connected yet: admin panel, Payments)'}`);

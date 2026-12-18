@@ -141,7 +141,7 @@ export function createDb(path = ':memory:'): DatabaseSync {
   ensureLangUnlockTable(db);
   ensureCreatorTables(db); // Creator Growth: faqat yangi jadvallar
   ensureAcquisition(db); // UTM / bot start manbasi (birinchi va oxirgi teginish)
-  { const pc = (db.prepare('PRAGMA table_info(payments)').all() as { name: string }[]).map((c) => c.name); if (!pc.includes('claimed_at')) db.exec('ALTER TABLE payments ADD COLUMN claimed_at INTEGER'); } // to'lov: «Men o'tkazdim» belgisi
+  { const pc = (db.prepare('PRAGMA table_info(payments)').all() as { name: string }[]).map((c) => c.name); if (!pc.includes('claimed_at')) db.exec('ALTER TABLE payments ADD COLUMN claimed_at INTEGER'); if (!pc.includes('pay_url')) db.exec('ALTER TABLE payments ADD COLUMN pay_url TEXT'); } // to'lov: «Men o'tkazdim» belgisi
   ensureGroupTables(db);
   ensureLeagueNotifyColumn(db);
   ensureSttTable(db);

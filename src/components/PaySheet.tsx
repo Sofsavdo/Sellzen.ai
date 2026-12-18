@@ -1,15 +1,15 @@
-import { Check, Clock, Copy, CreditCard, ImageUp, Loader2, Send, X } from 'lucide-react';
+import { Check, Clock, Copy, CreditCard, ExternalLink, ImageUp, Loader2, Send, Wallet, X } from 'lucide-react';
 import { trackUser } from '../lib/track';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LANG_PLAN, SALE_PLANS, TRACK_NAME, type PlanId } from '../config';
 import { getAccount, type Account } from '../lib/account';
 import { confetti, sfx } from '../lib/fx';
-import { PAY_EVENT, type PayTrack, createPayment, fmtSum, openPaymentId, payCancel, payClaim, payConfig, payStatus, refreshEntitlements, rememberOpen, type PayView } from '../lib/pay';
+import { PAY_EVENT, type PayMethod, type PayTrack, createPayment, fmtSum, openPayPage, openPaymentId, payCancel, payClaim, payConfig, payStatus, refreshEntitlements, rememberOpen, type PayView } from '../lib/pay';
 import { JoinForm } from './JoinForm';
 import { AdminContact } from './AdminContact';
 import { L } from '../i18n';
 
-type Stage = 'account' | 'creating' | 'pending' | 'success' | 'ended' | 'error' | 'receipt' | 'sent';
+type Stage = 'account' | 'method' | 'creating' | 'pending' | 'success' | 'ended' | 'error' | 'receipt' | 'sent';
 
 async function copy(text: string): Promise<boolean> {
   try { await navigator.clipboard.writeText(text); return true; } catch {
@@ -48,12 +48,14 @@ export function PaySheet() {
   useEffect(() => { void payConfig().then((c) => { if (c.admin !== undefined) setAdmin(c.admin); }).catch(() => undefined); }, []);
   const deadline = useRef(0);
   const starting = useRef(false); // ikki marta bosilsa ikkinchi to'lov ochilmasin
+  const method = useRef<PayMethod | undefined>(undefined); // oxirgi tanlangan usul («Qayta urinish» uchun)
 
-  const begin = useCallback(async (w: { track: PayTrack; days: number }) => {
+  const begin = useCallback(async (w: { track: PayTrack; days: number }, m: PayMethod | undefined = method.current) => {
     if (starting.current) return;
     starting.current = true;
+    method.current = m;
     setErr(''); setStage('creating'); setAsking(false); trackUser('checkout_start');
-    const attempt = async (): Promise<PayView> => createPayment(w.track, w.days);
+    const attempt = async (): Promise<PayView> => createPayment(w.track, w.days, m);
     try {
       let v: PayView;
       try { v = await attempt(); } catch (first) {
@@ -61,19 +63,27 @@ export function PaySheet() {
         if (/hozir javob bermayapti|aloqa yo‘q/i.test((first as Error).message)) { await new Promise((r) => setTimeout(r, 1500)); v = await attempt(); } else throw first;
       }
       rememberOpen(v.id); setPay(v); deadline.current = Date.now() + v.expires_in * 1000; setLeft(v.expires_in); setStage('pending');
+      if (v.method === 'tez' && v.pay_url) openPayPage(v.pay_url); // tanlagan zahoti to'lov sahifasi ochiladi
     } catch (e) { setErr((e as Error).message); setStage('error'); }
     finally { starting.current = false; }
   }, []);
+
+  /** Ikkala usul ulangan bo'lsa — o'quvchi tanlaydi; bittasi bo'lsa — darhol o'sha. */
+  const choose = useCallback(async (w: { track: PayTrack; days: number }) => {
+    const c = await payConfig().catch(() => null);
+    if (c?.methods?.tez && c.methods.card) { method.current = undefined; setStage('method'); return; }
+    void begin(w, c?.methods?.tez ? 'tez' : 'card');
+  }, [begin]);
 
   useEffect(() => {
     const on = (e: Event) => {
       const w = (e as CustomEvent<{ track: PayTrack; days: number }>).detail;
       setWant(w); setOpen(true); setPay(null); setNote('');
-      if (!getAccount()) setStage('account'); else void begin(w);
+      if (!getAccount()) setStage('account'); else void choose(w);
     };
     window.addEventListener(PAY_EVENT, on);
     return () => window.removeEventListener(PAY_EVENT, on);
-  }, [begin]);
+  }, [choose]);
 
   // Sahifa qayta ochilganda tugallanmagan to'lovni tiklaymiz
   useEffect(() => {
@@ -162,7 +172,17 @@ export function PaySheet() {
         {stage === 'account' && want && (
           <div>
             <p className="evidence">{L('Obuna hisobingizga bog‘lanadi. Avval hisobingizga kiring.')}</p>
-            <JoinForm text={L('Obuna hisobingizga yoziladi: boshqa qurilmada ham shu hisob bilan kirasiz.')} onJoined={(_a: Account) => void begin(want)} />
+            <JoinForm text={L('Obuna hisobingizga yoziladi: boshqa qurilmada ham shu hisob bilan kirasiz.')} onJoined={(_a: Account) => void choose(want)} />
+          </div>
+        )}
+
+        {stage === 'method' && want && (
+          <div className="pay-body">
+            <p className="evidence">{L('To‘lov usulini tanlang')}</p>
+            <button className="btn primary pay-method" onClick={() => void begin(want, 'tez')}><Wallet size={18} />  {L('Click yoki Payme orqali')}</button>
+            <p className="pay-exact">{L('Karta ma’lumoti va SMS kod faqat to‘lov sahifasida kiritiladi. Obuna to‘lovdan keyin o‘zi yoqiladi.')}</p>
+            <button className="btn pay-method" onClick={() => void begin(want, 'card')}><CreditCard size={18} />  {L('Kartaga o‘tkazma')}</button>
+            {adminLink}
           </div>
         )}
 
@@ -175,7 +195,41 @@ export function PaySheet() {
           </div>
         )}
 
-        {stage === 'pending' && pay && (
+        {stage === 'pending' && pay && pay.method === 'tez' && (
+          <div className="pay-body">
+            <div className="pay-amount">
+              <small>{L('To‘lov summasi')}</small>
+              <span><span><b>{fmtSum(pay.pay_amount ?? pay.amount)}</b>  {L('so‘m')}</span></span>
+            </div>
+            {!!pay.promo_pct && !!pay.list_amount && <p className="pay-disc">{L('Promo chegirma: −{0}% (asl narx {1} so‘m)', [pay.promo_pct, fmtSum(pay.list_amount)])}</p>}
+            {pay.pay_url
+              ? <button className="btn primary pay-method" onClick={() => openPayPage(pay.pay_url!)}><ExternalLink size={18} />  {L('To‘lov sahifasini ochish')}</button>
+              : <p className="notice">{L('To‘lov sahifasi topilmadi. Bekor qilib, qaytadan boshlang.')}</p>}
+            <div className={`pay-timer ${left < 60 ? 'low' : ''}`}><Clock size={16} />  {L('Qolgan vaqt:')} <b>{mm}:{ss}</b></div>
+            <ol className="pay-steps">
+              <li>{L('«To‘lov sahifasini ochish» tugmasini bosing va Click yoki Payme’ni tanlang.')}</li>
+              <li>{L('Karta ma’lumoti va SMS kodni faqat o‘sha to‘lov sahifasida kiriting.')}</li>
+              <li>{L('To‘lagach shu oynaga qayting: obuna 1–2 daqiqada o‘zi yoqiladi, hech narsa bosish shart emas.')}</li>
+            </ol>
+            <p className="evidence"><Loader2 className="spin" size={14} />  {L('To‘lovingizni kutyapmiz…')}</p>
+            {asking && (
+              <div className="pay-why" role="group" aria-label={asking === 'close' ? L('Nega to‘lamayapsiz?') : L('Nega bekor qilyapsiz?')}>
+                <b>{asking === 'close' ? L('Ketishdan oldin: nega to‘lamayapsiz?') : L('Nega bekor qilyapsiz?')}</b>
+                <button className="btn sm" onClick={() => void cancelWith('trust')}>{L('To‘lov sahifasiga ishonchim komil emas')}</button>
+                <button className="btn sm" onClick={() => void cancelWith('price')}>{L('Narx qimmat')}</button>
+                <button className="btn sm" onClick={() => void cancelWith('method')}>{L('Boshqa to‘lov usuli kerak')}</button>
+                <button className="btn sm" onClick={() => void cancelWith('later')}>{L('Keyinroq to‘layman')}</button>
+                <button className="btn sm" onClick={() => void cancelWith('other')}>{L('Boshqa sabab')}</button>
+                {asking === 'close' && <button className="btn sm" onClick={() => { setAsking(false); setOpen(false); }}>{L('To‘lovni ochiq qoldirib yopish')}</button>}
+                <button className="btn sm" onClick={() => setAsking(false)}>{L('Davom etaman')}</button>
+              </div>
+            )}
+            <div className="row"><button className="btn" onClick={cancel}>{L('Bekor qilish')}</button><button className="btn" onClick={() => void claim()}>{L('To‘ladim, lekin yoqilmadi')}</button></div>
+            {adminLink}
+          </div>
+        )}
+
+        {stage === 'pending' && pay && pay.method !== 'tez' && (
           <div className="pay-body">
             <button className="pay-amount" onClick={async () => { if (await copy(String(pay.pay_amount))) setNote(L('Summa nusxalandi')); }}>
               <small>{L('O‘tkazish summasi')}</small>
