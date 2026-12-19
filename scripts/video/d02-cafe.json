@@ -1,0 +1,120 @@
+{
+ "id": "d02",
+ "series": "2/15",
+ "scene": "cafe",
+ "badge": "Kafeda",
+ "boardMax": 3,
+ "hook": [
+  "Siz ham kafeda",
+  "shunday deysizmi?"
+ ],
+ "cta": {
+  "title": [
+   "Siz qaysi birini",
+   "ishlatasiz?"
+  ],
+  "sub": "Raqamini yozing",
+  "foot": "@sellzen.ai"
+ },
+ "mood0": {
+  "aziz": "neutral",
+  "malika": "neutral"
+ },
+ "lines": [
+  {
+   "who": "aziz",
+   "src": [
+    "d02_aziz",
+    0.1,
+    1.25
+   ],
+   "text": "Give me coffee!",
+   "emotion": "frustrated"
+  },
+  {
+   "who": "malika",
+   "src": [
+    "d02_malika",
+    0,
+    2.95
+   ],
+   "text": "Aziz… bu juda qo‘pol eshitildi-ku.",
+   "emotion": "surprised",
+   "mood": {
+    "aziz": "embarrassed"
+   }
+  },
+  {
+   "who": "malika",
+   "src": [
+    "d02_malika",
+    4.15,
+    9.5
+   ],
+   "text": "Mana shunday deng: Can I get…, I’d like…, yoki Could I have…",
+   "emotion": "happy",
+   "cards": [
+    {
+     "at": 1.37,
+     "kind": "good",
+     "text": "1 · Can I get a latte, please?"
+    },
+    {
+     "at": 2.57,
+     "kind": "good",
+     "text": "2 · I’d like a cappuccino."
+    },
+    {
+     "at": 4.49,
+     "kind": "good",
+     "text": "3 · Could I have a tea, please?"
+    }
+   ]
+  },
+  {
+   "who": "aziz",
+   "src": [
+    "d02_aziz",
+    3.05,
+    5.8
+   ],
+   "text": "Eee… okay, okay.",
+   "emotion": "embarrassed"
+  },
+  {
+   "who": "aziz",
+   "src": [
+    "d02_aziz",
+    6.85,
+    8.4
+   ],
+   "text": "Can I get a latte, please?",
+   "emotion": "happy"
+  },
+  {
+   "who": "malika",
+   "src": [
+    "d02_malika",
+    10.15,
+    12.5
+   ],
+   "text": "Ana endi boshqa gap!",
+   "emotion": "laugh",
+   "mood": {
+    "aziz": "happy"
+   }
+  },
+  {
+   "who": "malika",
+   "src": [
+    "d02_malika",
+    13.36,
+    16.8
+   ],
+   "text": "Siz qaysi birini ishlatasiz? Izohda raqamini yozing.",
+   "emotion": "happy",
+   "cta": true
+  }
+ ],
+ "rawDir": "/mnt/project-files/sellzen-videos/src/raw"
+}

@@ -1,0 +1,166 @@
+{
+ "id": "d11",
+ "series": "11/15",
+ "scene": "room",
+ "badge": "So‘zma-so‘z tarjima",
+ "boardMax": 3,
+ "hook": [
+  "So‘zma-so‘z tarjima",
+  "qilsangiz shunday bo‘ladi"
+ ],
+ "cta": {
+  "title": [
+   "So‘zma-so‘z tarjima qiladigan",
+   "do‘stingizga yuboring"
+  ],
+  "sub": "Yuboring",
+  "foot": "@sellzen.ai"
+ },
+ "mood0": {
+  "aziz": "frustrated",
+  "malika": "neutral"
+ },
+ "lines": [
+  {
+   "who": "aziz",
+   "src": [
+    "d711_aziz",
+    7.7,
+    10.05
+   ],
+   "text": "Voy… My head is not working!",
+   "emotion": "frustrated"
+  },
+  {
+   "who": "malika",
+   "src": [
+    "d11_malika",
+    0,
+    5.35
+   ],
+   "text": "«Boshim ishlamayapti» inglizchada: I can’t think straight.",
+   "emotion": "laugh",
+   "cards": [
+    {
+     "at": 0.0,
+     "kind": "bad",
+     "text": "My head is not working"
+    },
+    {
+     "at": 3.6,
+     "kind": "good",
+     "text": "I can’t think straight"
+    }
+   ]
+  },
+  {
+   "who": "aziz",
+   "src": [
+    "d711_aziz",
+    11.26,
+    12.9
+   ],
+   "text": "Mayli, I drink medicine.",
+   "emotion": "neutral"
+  },
+  {
+   "who": "malika",
+   "src": [
+    "d11_malika",
+    6.2,
+    10.95
+   ],
+   "text": "Inglizchada dori ichilmaydi: take medicine deyiladi.",
+   "emotion": "happy",
+   "clear": true,
+   "cards": [
+    {
+     "at": 0.0,
+     "kind": "bad",
+     "text": "I drink medicine"
+    },
+    {
+     "at": 2.95,
+     "kind": "good",
+     "text": "I take medicine"
+    }
+   ]
+  },
+  {
+   "who": "aziz",
+   "src": [
+    "d711_aziz",
+    13.98,
+    15.6
+   ],
+   "text": "Unda… let’s make a photo!",
+   "emotion": "happy"
+  },
+  {
+   "who": "malika",
+   "src": [
+    "d11_malika",
+    11.85,
+    12.95
+   ],
+   "text": "Take a photo!",
+   "emotion": "happy",
+   "clear": true,
+   "cards": [
+    {
+     "at": 0.0,
+     "kind": "bad",
+     "text": "Let’s make a photo"
+    },
+    {
+     "at": 0.1,
+     "kind": "good",
+     "text": "Let’s take a photo"
+    }
+   ]
+  },
+  {
+   "who": "aziz",
+   "src": [
+    "d711_aziz",
+    17.15,
+    18.1
+   ],
+   "text": "I give up.",
+   "emotion": "sad"
+  },
+  {
+   "who": "malika",
+   "src": [
+    "d11_malika",
+    13.6,
+    15.65
+   ],
+   "text": "Bu esa to‘g‘ri!",
+   "emotion": "laugh",
+   "clear": true,
+   "cards": [
+    {
+     "at": 0.8,
+     "kind": "good",
+     "text": "I give up"
+    }
+   ]
+  },
+  {
+   "who": "malika",
+   "src": [
+    "d11_malika",
+    16.5,
+    21.2
+   ],
+   "text": "Shunaqa so‘zma-so‘z tarjima qiladigan do‘stingiz bormi? Unga yuboring.",
+   "emotion": "happy",
+   "cta": true,
+   "mood": {
+    "aziz": "embarrassed"
+   }
+  }
+ ],
+ "rawDir": "/mnt/project-files/sellzen-videos/src/raw"
+}

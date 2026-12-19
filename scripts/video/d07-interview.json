@@ -1,0 +1,127 @@
+{
+ "id": "d07",
+ "series": "7/15",
+ "scene": "office",
+ "badge": "Ish suhbati",
+ "boardMax": 3,
+ "hook": [
+  "«Tell me about yourself»",
+  "deganda nima deysiz?"
+ ],
+ "cta": {
+  "title": [
+   "Suhbatga boradigan",
+   "do‘stingizga yuboring"
+  ],
+  "sub": "Yuboring",
+  "foot": "@sellzen.ai"
+ },
+ "mood0": {
+  "aziz": "worried",
+  "malika": "stern"
+ },
+ "lines": [
+  {
+   "who": "malika",
+   "src": [
+    "d07_malika",
+    0,
+    1.42
+   ],
+   "text": "Tell me about yourself.",
+   "emotion": "stern"
+  },
+  {
+   "who": "aziz",
+   "src": [
+    "d711_aziz",
+    0.16,
+    6.95
+   ],
+   "text": "Ummm… My name is Aziz, I was born in two thousand five, my father is… eee… my grandfather was…",
+   "emotion": "worried"
+  },
+  {
+   "who": "malika",
+   "src": [
+    "d07_malika",
+    3.0,
+    6.4
+   ],
+   "text": "Aziz, bu tarjimai hol emas!",
+   "emotion": "frustrated",
+   "mood": {
+    "aziz": "embarrassed"
+   }
+  },
+  {
+   "who": "malika",
+   "src": [
+    "d07_malika",
+    8.2,
+    12.9
+   ],
+   "text": "Formula oddiy. Hozir kimsiz: I’m a marketing student.",
+   "emotion": "neutral",
+   "mood": {
+    "aziz": "surprised"
+   },
+   "cards": [
+    {
+     "at": 3.08,
+     "kind": "good",
+     "text": "1 · Hozir: I’m a marketing student"
+    }
+   ]
+  },
+  {
+   "who": "malika",
+   "src": [
+    "d07_malika",
+    13.95,
+    17.65
+   ],
+   "text": "Nima qilgansiz: I’ve worked on social media projects.",
+   "emotion": "neutral",
+   "cards": [
+    {
+     "at": 1.45,
+     "kind": "good",
+     "text": "2 · O‘tmish: I’ve worked on…"
+    }
+   ]
+  },
+  {
+   "who": "malika",
+   "src": [
+    "d07_malika",
+    18.74,
+    22.5
+   ],
+   "text": "Nega shu ish: That’s why I’m excited about this role.",
+   "emotion": "happy",
+   "mood": {
+    "aziz": "happy"
+   },
+   "cards": [
+    {
+     "at": 1.5,
+     "kind": "good",
+     "text": "3 · Kelajak: I’m excited about…"
+    }
+   ]
+  },
+  {
+   "who": "malika",
+   "src": [
+    "d07_malika",
+    23.5,
+    26.8
+   ],
+   "text": "Suhbatga boradigan do‘stingiz bormi? Unga yuboring.",
+   "emotion": "happy",
+   "cta": true
+  }
+ ],
+ "rawDir": "/mnt/project-files/sellzen-videos/src/raw"
+}
