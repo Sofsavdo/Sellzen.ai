@@ -1,0 +1,190 @@
+{
+ "badge": "Sellzen ustoz",
+ "badgeColor": "#22c55e",
+ "rawDir": "/mnt/project-files/sellzen-videos/src/raw",
+ "board": true,
+ "id": "v05",
+ "series": "5/15",
+ "boardMax": 2,
+ "hook": [
+  "3 savol · 3 soniya",
+  "Nechtasini topasiz?"
+ ],
+ "cta": {
+  "title": [
+   "Nechtasini topdingiz?"
+  ],
+  "sub": "Izohda yozing",
+  "foot": "@sellzen.ai"
+ },
+ "lines": [
+  {
+   "who": "tutor",
+   "emotion": "happy",
+   "src": [
+    "v05_tutor",
+    0,
+    3.5
+   ],
+   "text": "Uchta savol, har biriga uch soniya. Tayyormisiz?"
+  },
+  {
+   "who": "tutor",
+   "emotion": "sarcastic",
+   "src": [
+    "v05_tutor",
+    4.05,
+    8.8
+   ],
+   "text": "Birinchi: «She don’t like coffee» yoki «She doesn’t like coffee»?",
+   "clear": true,
+   "pause_after": 3,
+   "cards": [
+    {
+     "at": 0.9,
+     "kind": "q",
+     "text": "She don’t like coffee",
+     "label": "A"
+    },
+    {
+     "at": 2.6,
+     "kind": "q",
+     "text": "She doesn’t like coffee",
+     "label": "B"
+    }
+   ]
+  },
+  {
+   "who": "tutor",
+   "emotion": "impressed",
+   "src": [
+    "v05_tutor",
+    9.9,
+    13.2
+   ],
+   "text": "Doesn’t! He, she, it bilan — doesn’t.",
+   "clear": true,
+   "cards": [
+    {
+     "at": 0,
+     "kind": "bad",
+     "text": "She don’t like coffee"
+    },
+    {
+     "at": 0,
+     "kind": "good",
+     "text": "She doesn’t like coffee"
+    }
+   ]
+  },
+  {
+   "who": "tutor",
+   "emotion": "sarcastic",
+   "src": [
+    "v05_tutor",
+    13.95,
+    19.7
+   ],
+   "text": "Ikkinchi: «I live here for three years» yoki «I have lived here for three years»?",
+   "clear": true,
+   "pause_after": 3,
+   "cards": [
+    {
+     "at": 1.0,
+     "kind": "q",
+     "text": "I live here for three years",
+     "label": "A"
+    },
+    {
+     "at": 3.0,
+     "kind": "q",
+     "text": "I have lived here for three years",
+     "label": "B"
+    }
+   ]
+  },
+  {
+   "who": "tutor",
+   "emotion": "impressed",
+   "src": [
+    "v05_tutor",
+    20.86,
+    24.35
+   ],
+   "text": "Have lived! Hozirgacha davom etsa — present perfect.",
+   "clear": true,
+   "cards": [
+    {
+     "at": 0,
+     "kind": "bad",
+     "text": "I live here for three years"
+    },
+    {
+     "at": 0,
+     "kind": "good",
+     "text": "I have lived here for three years"
+    }
+   ]
+  },
+  {
+   "who": "tutor",
+   "emotion": "sarcastic",
+   "src": [
+    "v05_tutor",
+    25.33,
+    29.27
+   ],
+   "text": "Uchinchi: «How much people» yoki «How many people»?",
+   "clear": true,
+   "pause_after": 3,
+   "cards": [
+    {
+     "at": 1.0,
+     "kind": "q",
+     "text": "How much people",
+     "label": "A"
+    },
+    {
+     "at": 2.3,
+     "kind": "q",
+     "text": "How many people",
+     "label": "B"
+    }
+   ]
+  },
+  {
+   "who": "tutor",
+   "emotion": "impressed",
+   "src": [
+    "v05_tutor",
+    30.45,
+    33.5
+   ],
+   "text": "Many! Sanaladigan narsa bilan — many.",
+   "clear": true,
+   "cards": [
+    {
+     "at": 0,
+     "kind": "bad",
+     "text": "How much people"
+    },
+    {
+     "at": 0,
+     "kind": "good",
+     "text": "How many people"
+    }
+   ]
+  },
+  {
+   "who": "tutor",
+   "emotion": "happy",
+   "src": [
+    "v05_tutor",
+    34.45,
+    36.96
+   ],
+   "text": "Nechtasini topdingiz? Izohda yozing.",
+   "cta": true
+  }
+ ]
+}

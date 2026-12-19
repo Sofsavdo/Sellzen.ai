@@ -1,0 +1,14 @@
+{"id":"v14","series":"14/15","badge":"Jallod ustoz","rawDir":"/mnt/project-files/sellzen-videos/src/raw",
+ "hook":["Jallod ustozga","«I’m boring» dedim…"],
+ "cta":{"title":["Siz ham shunday","degansizmi?"],"sub":"Izohda halol ayting","foot":"@sellzen.ai"},
+ "lines":[
+  {"who":"learner","src":["v14_learner",0,4.15],"text":"Teacher… I’m so boring today."},
+  {"who":"tutor","emotion":"sarcastic","src":["v14_tutor",0,3.62],"text":"Bilaman. Bu bugungi eng to‘g‘ri gapingiz bo‘ldi."},
+  {"who":"learner","src":["v14_learner",5.13,8.9],"text":"Ha? Yo‘q-yo‘q! I mean… I’m boring!"},
+  {"who":"tutor","emotion":"angry","src":["v14_tutor",4.62,7.75],"text":"Yana! O‘zingizni o‘zingiz yomonlayapsiz!"},
+  {"who":"tutor","emotion":"serious","src":["v14_tutor",8.62,18.3],"text":"Boring — siz boshqalarni zeriktirasiz. Zerikkan bo‘lsangiz — I’m bored. Interested va interesting, tired va tiring ham shunday.",
+   "cards":[{"at":0.1,"kind":"bad","text":"I’m boring"},{"at":4.47,"kind":"good","text":"I’m bored"},{"at":5.9,"kind":"good","text":"-ed: his-tuyg‘u · -ing: sabab"}]},
+  {"who":"learner","src":["v14_learner",9.9,12.0],"text":"I’m… bored."},
+  {"who":"tutor","emotion":"happy","src":["v14_tutor",18.94,22.85],"text":"Ana. Endi zerikarli emassiz, faqat zerikkansiz."},
+  {"who":"tutor","emotion":"sarcastic","cta":true,"src":["v14_tutor",23.4,26.72],"text":"Siz ham shunday degansizmi? Izohda halol ayting."}
+ ]}

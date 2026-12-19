@@ -1,0 +1,14 @@
+{"id":"v03","series":"3/15","badge":"Jallod ustoz","rawDir":"/mnt/project-files/sellzen-videos/src/raw",
+ "hook":["Jallod ustozga","«Yesterday I go» dedim…"],
+ "cta":{"title":["Jasoratingiz yetsa,","jallod bilan gaplashing"],"sub":"Havola bioda","foot":"@sellzen.ai"},
+ "lines":[
+  {"who":"learner","src":["v03_learner",0,3.7],"text":"Eee… yesterday I go to the market."},
+  {"who":"tutor","emotion":"sarcastic","src":["v03_tutor",0,5.1],"text":"Kecha… boryapsizmi? Vaqt mashinangiz bormi? Menga ham bering."},
+  {"who":"learner","src":["v03_learner",4.45,8.98],"text":"Ha?.. Okay, okay… yesterday I… goed?"},
+  {"who":"tutor","emotion":"angry","src":["v03_tutor",5.82,8.72],"beep":[0.66,1.24],"text":"GOED?! *** Bunday so‘z umuman yo‘q!"},
+  {"who":"tutor","emotion":"serious","src":["v03_tutor",9.86,17.5],"text":"Go — noto‘g‘ri fe’l: go, went, gone. Yesterday I went to the market. Qaytaring!",
+   "cards":[{"at":0.2,"kind":"bad","text":"Yesterday I go"},{"at":1.9,"kind":"good","text":"go → went → gone"},{"at":4.2,"kind":"good","text":"Yesterday I went"}]},
+  {"who":"learner","src":["v03_learner",10.2,13.44],"text":"Yesterday I went to the market."},
+  {"who":"tutor","emotion":"happy","src":["v03_tutor",17.95,21.05],"text":"Mana! Bugun bitta fe’lni ayab qoldingiz."},
+  {"who":"tutor","emotion":"sarcastic","cta":true,"src":["v03_tutor",21.29,25.2],"text":"Jasoratingiz yetsa, gaplashib ko‘ring. Havola bioda."}
+ ]}

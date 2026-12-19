@@ -1,0 +1,15 @@
+{"id":"v06","series":"6/15","badge":"Jallod imtihonchi","rawDir":"/mnt/project-files/sellzen-videos/src/raw",
+ "hook":["IELTS imtihonchisiga","«I don’t know» dedim…"],
+ "cta":{"title":["IELTS’ga tayyorlanayotgan","do‘stingizni belgilang"],"sub":"Izohda belgilang","foot":"@sellzen.ai"},
+ "lines":[
+  {"who":"tutor","emotion":"serious","src":["v06_tutor",0,1.75],"text":"Describe your favourite book."},
+  {"who":"learner","src":["v06_learner",0,3.38],"text":"Ummm… I don’t know."},
+  {"who":"tutor","emotion":"sarcastic","src":["v06_tutor",3.14,8.52],"text":"«I don’t know»? Imtihonchiga ham shunday deysizmi? Past ballni o‘zingiz so‘rab oldingiz."},
+  {"who":"learner","src":["v06_learner",4.6,7.45],"text":"Eee… I don’t read books."},
+  {"who":"tutor","emotion":"disappointed","src":["v06_tutor",9.1,12.28],"text":"Men buni sezgandim…"},
+  {"who":"tutor","emotion":"serious","src":["v06_tutor",13.0,21.8],"text":"Jim qolmang. «Let me think for a second», «That’s an interesting question», «I’ve never really thought about it, but…» — keyin bitta fikr ayting.",
+   "cards":[{"at":1.16,"kind":"good","text":"Let me think for a second…"},{"at":2.88,"kind":"good","text":"That’s an interesting question…"},{"at":4.64,"kind":"good","text":"I’ve never thought about it, but…"}]},
+  {"who":"learner","src":["v06_learner",8.72,17.04],"text":"That’s an interesting question… I’ve never really thought about it, but… I’d say detective stories."},
+  {"who":"tutor","emotion":"impressed","src":["v06_tutor",22.38,25.0],"text":"Ana! Endi siz bilan gaplashsa bo‘ladi."},
+  {"who":"tutor","emotion":"happy","cta":true,"src":["v06_tutor",25.46,28.24],"text":"IELTS’ga tayyorlanayotgan do‘stingizni belgilang."}
+ ]}

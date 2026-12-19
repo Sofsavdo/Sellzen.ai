@@ -1,0 +1,135 @@
+{
+ "badge": "Sellzen ustoz",
+ "badgeColor": "#22c55e",
+ "rawDir": "/mnt/project-files/sellzen-videos/src/raw",
+ "board": true,
+ "id": "v04",
+ "series": "4/15",
+ "boardMax": 2,
+ "hook": [
+  "Bu 4 so‘zni",
+  "ko‘pchilik xato ishlatadi"
+ ],
+ "cta": {
+  "title": [
+   "Nechtasini bilardingiz?"
+  ],
+  "sub": "Izohda yozing",
+  "foot": "@sellzen.ai"
+ },
+ "lines": [
+  {
+   "who": "tutor",
+   "emotion": "sarcastic",
+   "src": [
+    "v04_tutor",
+    0,
+    3.7
+   ],
+   "text": "Bu to‘rtta so‘zni ko‘pchilik noto‘g‘ri ishlatadi. Siz-chi?"
+  },
+  {
+   "who": "tutor",
+   "emotion": "neutral",
+   "src": [
+    "v04_tutor",
+    5.2,
+    9.05
+   ],
+   "text": "Magazine — bu jurnal. Do‘kon esa — shop.",
+   "clear": true,
+   "cards": [
+    {
+     "at": 0.2,
+     "kind": "good",
+     "text": "Magazine — jurnal"
+    },
+    {
+     "at": 2.0,
+     "kind": "good",
+     "text": "Do‘kon — shop"
+    }
+   ]
+  },
+  {
+   "who": "tutor",
+   "emotion": "neutral",
+   "src": [
+    "v04_tutor",
+    10.05,
+    13.66
+   ],
+   "text": "Family — oila. Familiya esa — surname.",
+   "clear": true,
+   "cards": [
+    {
+     "at": 0.2,
+     "kind": "good",
+     "text": "Family — oila"
+    },
+    {
+     "at": 1.8,
+     "kind": "good",
+     "text": "Familiya — surname"
+    }
+   ]
+  },
+  {
+   "who": "tutor",
+   "emotion": "neutral",
+   "src": [
+    "v04_tutor",
+    14.78,
+    19.55
+   ],
+   "text": "Accurate — aniq degani. Ozoda, tartibli bo‘lsa — tidy.",
+   "clear": true,
+   "cards": [
+    {
+     "at": 0.2,
+     "kind": "good",
+     "text": "Accurate — aniq"
+    },
+    {
+     "at": 2.4,
+     "kind": "good",
+     "text": "Tartibli — tidy"
+    }
+   ]
+  },
+  {
+   "who": "tutor",
+   "emotion": "neutral",
+   "src": [
+    "v04_tutor",
+    20.7,
+    25.1
+   ],
+   "text": "Sympathetic — hamdard. Chiroyli bo‘lsa — good-looking.",
+   "clear": true,
+   "cards": [
+    {
+     "at": 0.2,
+     "kind": "good",
+     "text": "Sympathetic — hamdard"
+    },
+    {
+     "at": 2.2,
+     "kind": "good",
+     "text": "Chiroyli — good-looking"
+    }
+   ]
+  },
+  {
+   "who": "tutor",
+   "emotion": "happy",
+   "src": [
+    "v04_tutor",
+    26.0,
+    29.2
+   ],
+   "text": "Nechtasini bilardingiz? Izohda halol yozing.",
+   "cta": true
+  }
+ ]
+}

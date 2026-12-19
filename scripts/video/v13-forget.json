@@ -1,0 +1,93 @@
+{
+ "badge": "Sellzen ustoz",
+ "badgeColor": "#22c55e",
+ "rawDir": "/mnt/project-files/sellzen-videos/src/raw",
+ "board": true,
+ "id": "v13",
+ "series": "13/15",
+ "hook": [
+  "So‘zlarni unutyapsizmi?",
+  "3 ta qoida"
+ ],
+ "cta": {
+  "title": [
+   "Har kuni 30 soniya"
+  ],
+  "sub": "Obuna bo‘ling",
+  "foot": "@sellzen.ai"
+ },
+ "lines": [
+  {
+   "who": "tutor",
+   "emotion": "sarcastic",
+   "src": [
+    "v13_tutor",
+    0,
+    5.2
+   ],
+   "text": "Kecha yodlagan so‘zlaringizni bugun unutdingizmi? Bunga uchta qoida bor."
+  },
+  {
+   "who": "tutor",
+   "emotion": "neutral",
+   "src": [
+    "v13_tutor",
+    6.64,
+    13.2
+   ],
+   "text": "Birinchi: takrorlash oralig‘ini uzaytiring — bir kun, uch kun, keyin yetti kun.",
+   "cards": [
+    {
+     "at": 0.2,
+     "kind": "good",
+     "text": "1 · Takrorlash: 1 → 3 → 7 kun"
+    }
+   ]
+  },
+  {
+   "who": "tutor",
+   "emotion": "neutral",
+   "src": [
+    "v13_tutor",
+    13.84,
+    17.9
+   ],
+   "text": "Ikkinchi: ichingizda emas, ovoz chiqarib ayting.",
+   "cards": [
+    {
+     "at": 0.1,
+     "kind": "good",
+     "text": "2 · Ovoz chiqarib ayting"
+    }
+   ]
+  },
+  {
+   "who": "tutor",
+   "emotion": "neutral",
+   "src": [
+    "v13_tutor",
+    18.48,
+    25.4
+   ],
+   "text": "Uchinchi: xatolaringizni yozib boring. Sellzen’da bu o‘zi to‘planadi — «Xatolarim» bo‘limida.",
+   "cards": [
+    {
+     "at": 0.1,
+     "kind": "good",
+     "text": "3 · Xatolarni yozib boring"
+    }
+   ]
+  },
+  {
+   "who": "tutor",
+   "emotion": "happy",
+   "src": [
+    "v13_tutor",
+    25.93,
+    29.2
+   ],
+   "text": "Har kuni shunday o‘ttiz soniya. Obuna bo‘ling.",
+   "cta": true
+  }
+ ]
+}

@@ -234,17 +234,58 @@ def wav_data(path):
         a = np.frombuffer(w.readframes(n), dtype=np.int16).astype(np.float32) / 32768
     return a, sr
 
-def build_timeline(spec):
+PHONE = ('highpass=f=260,lowpass=f=3400,acompressor=threshold=0.08:ratio=4:attack=5:release=90,'
+         'aecho=0.8:0.45:17|33:0.22|0.12,volume=1.6')
+
+def prep_line(spec, ln, i, workdir):
+    """Cut a line from a raw take; learners get a phone-mic + room colour so they sound recorded, not synthesized."""
+    if 'file' in ln: return os.path.join(spec['audioDir'], ln['file'] + '.wav')
+    raw = os.path.join(spec['rawDir'], ln['src'][0] + '.mp3'); a, b = ln['src'][1], ln['src'][2]
+    out = os.path.join(workdir, f'line{i:02d}.wav')
+    af = 'afade=t=in:d=0.03'
+    if ln['who'] == 'learner': af = PHONE + ',' + af
+    if ln.get('beep'): af += f",volume=enable='between(t,{ln['beep'][0]},{ln['beep'][1]})':volume=0"
+    cmd = ['ffmpeg', '-v', 'error', '-y', '-ss', str(a), '-to', str(b), '-i', raw]
+    if ln['who'] == 'learner':
+        cmd += ['-f', 'lavfi', '-i', f'anoisesrc=color=pink:amplitude=0.006:duration={b - a + 0.1:.2f}',
+                '-filter_complex', f'[0:a]aresample=44100,{af}[v];[1:a]aresample=44100,lowpass=f=1800[n];[v][n]amix=inputs=2:normalize=0:duration=first,aformat=channel_layouts=mono[o]', '-map', '[o]']
+    else:
+        cmd += ['-af', af + ',aresample=44100,aformat=channel_layouts=mono']
+    subprocess.run(cmd + ['-ar', '44100', out], check=True)
+    return out
+
+def auto_words(ln, rms, peak):
+    """Karaoke timing without ASR: spread words (by length) over the frames where the voice is active."""
+    words = ln['text'].split()
+    active = [k for k, v in enumerate(rms) if v > 0.12 * peak]
+    if not active: active = list(range(len(rms)))
+    w = [max(2, len(x.strip('«»“”.,!?…—:'))) for x in words]
+    if ln.get('beep'):
+        bi = words.index('***'); w[bi] = 0
+    tot = sum(w); acc = 0; out = []
+    for x, wt in zip(words, w):
+        if x == '***':
+            out.append([x, ln['beep'][0], ln['beep'][1]]); continue
+        k0 = active[min(len(active) - 1, int(acc / tot * len(active)))]
+        acc += wt
+        k1 = active[min(len(active) - 1, max(0, int(acc / tot * len(active)) - 1))]
+        out.append([x, k0 / FPS, (k1 + 1) / FPS])
+    return out
+
+def build_timeline(spec, workdir=None):
     lines = spec['lines']; t = 0.35
+    workdir = workdir or spec.get('audioDir') or '/tmp'
     for i, ln in enumerate(lines):
-        a, sr = wav_data(os.path.join(spec['audioDir'], ln['file'] + '.wav'))
+        ln['wav'] = prep_line(spec, ln, i, workdir)
+        a, sr = wav_data(ln['wav'])
         ln['dur'] = len(a) / sr; ln['start'] = t
         hop = sr // FPS
         rms = np.array([math.sqrt(float(np.mean(a[j:j + hop * 2] ** 2))) if j < len(a) else 0 for j in range(0, len(a), hop)])
         peak = max(1e-4, float(np.percentile(rms, 95)))
         ln['lvl'] = np.clip(rms / peak, 0, 1)
+        if 'words' not in ln: ln['words'] = auto_words(ln, rms, peak)
         gap = 0.18 if (i + 1 < len(lines) and lines[i + 1]['who'] != ln['who']) else 0.3
-        t += ln['dur'] + gap
+        t += ln['dur'] + gap + ln.get('pause_after', 0)
     spec['end'] = t + 1.3
     return spec
 
@@ -301,6 +342,13 @@ def subtitle(ln, t, y0):
     for ri, st0 in enumerate(starts):
         if lt >= ln['words'][st0][1] - 0.05: cur = ri
     first = max(0, min(cur, len(rows) - 2))
+    if ln['who'] == 'learner':  # a live mic meter next to "Siz": it reads as a person talking into the phone
+        k = min(len(ln['lvl']) - 1, max(0, int(lt * FPS)))
+        for bi in range(7):
+            v = float(ln['lvl'][max(0, k - bi * 2)]) if 0 <= lt <= ln['dur'] else 0
+            h = 8 + 34 * v
+            out += f'<rect x="{540 + pw / 2 + 18 + bi * 13:.1f}" y="{y0 + 29 - h / 2:.1f}" width="8" height="{h:.1f}" rx="4" fill="#38BDF8"/>'
+            out += f'<rect x="{540 - pw / 2 - 26 - bi * 13:.1f}" y="{y0 + 29 - h / 2:.1f}" width="8" height="{h:.1f}" rx="4" fill="#38BDF8"/>'
     y = y0 + 140; idx = starts[first]
     for row in rows[first:first + 2]:
         total = sum(tw(wd, size) for wd in row) + tw(' ', size) * (len(row) - 1)
@@ -308,6 +356,7 @@ def subtitle(ln, t, y0):
         for wd in row:
             _, a, b = ln['words'][idx]
             fill = '#FDE047' if a <= lt < b + 0.12 else ('#ffffff' if lt >= b else 'rgba(255,255,255,.5)')
+            if wd == '***' and lt >= a: fill = '#EF4444'
             out += text(x, y, wd, size, fill, 900, 'start', 'stroke="#0b0d1f" stroke-width="10" paint-order="stroke" stroke-linejoin="round"')
             x += tw(wd, size) + tw(' ', size); idx += 1
         y += 84
@@ -316,6 +365,57 @@ def subtitle(ln, t, y0):
 def check_icon(cx, cy, good):
     if good: return f'<circle cx="{cx}" cy="{cy}" r="26" fill="#16a34a"/><path d="M{cx - 12} {cy} L{cx - 3} {cy + 10} L{cx + 13} {cy - 10}" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>'
     return f'<circle cx="{cx}" cy="{cy}" r="26" fill="#dc2626"/><path d="M{cx - 10} {cy - 10} L{cx + 10} {cy + 10} M{cx + 10} {cy - 10} L{cx - 10} {cy + 10}" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>'
+
+def draw_card(c, y, op, sc_p):
+    sc = 0.85 + 0.15 * sc_p
+    kind = c['kind']
+    bg, bd = {'good': ('#14532d', '#22c55e'), 'bad': ('#450a0a', '#ef4444')}.get(kind, ('#1e293b', '#94a3b8'))
+    tx = c['text']; size = 56
+    while size > 34 and tw(tx, size) + 150 > 1000: size -= 2
+    w = tw(tx, size) + 150
+    g = f'<rect x="{540 - w / 2:.1f}" y="{y}" width="{w:.1f}" height="96" rx="24" fill="{bg}" stroke="{bd}" stroke-width="4"/>'
+    if kind in ('good', 'bad'): g += check_icon(540 - w / 2 + 58, y + 48, kind == 'good')
+    else:
+        g += f'<circle cx="{540 - w / 2 + 58:.1f}" cy="{y + 48}" r="26" fill="#94a3b8"/>' + text(540 - w / 2 + 58, y + 60, c.get('label', '?'), 34, '#0b0d1f', 900)
+    g += text(540 - w / 2 + 102, y + 48 + size * 0.36, tx, size, '#fff', 900, 'start')
+    if kind == 'bad':
+        g += f'<line x1="{540 - w / 2 + 98:.1f}" y1="{y + 48}" x2="{540 + w / 2 - 30:.1f}" y2="{y + 48}" stroke="#ef4444" stroke-width="7" stroke-linecap="round"/>'
+    return f'<g opacity="{op:.2f}" transform="translate(540 {y + 48}) scale({sc:.3f}) translate(-540 {-(y + 48)})">{g}</g>'
+
+def board_items(spec, t):
+    items = []
+    for ln in spec['lines']:
+        if ln['start'] > t: break
+        if ln.get('clear'): items = []
+        for c in ln.get('cards', []):
+            ta = ln['start'] + c['at']
+            if ta <= t: items.append((ta, c))
+    cta_start = next((l['start'] for l in spec['lines'] if l.get('cta')), 1e9)
+    fade = 1 - min(1, max(0, (t - cta_start) / 0.3))
+    if fade <= 0: return [], 0
+    return items[-spec.get('boardMax', 3):], fade
+
+def board(spec, t):
+    items, fade = board_items(spec, t); out = ''; y = 1215
+    for ta, c in items:
+        out += draw_card(c, y, min(1, (t - ta) / 0.25) * fade, min(1, (t - ta) / 0.25)); y += 116
+    return out
+
+def countdown(spec, t, y0):
+    for ln in spec['lines']:
+        pa = ln.get('pause_after', 0)
+        e = ln['start'] + ln['dur']
+        if pa and e + 0.25 <= t < e + pa:
+            left = e + pa - t; num = math.ceil(left - 1e-6)
+            frac = (left % 1) or 1
+            cy = y0 + 110; r = 92
+            dash = 2 * math.pi * r * frac
+            pop = 1 + 0.12 * max(0, frac - 0.8) / 0.2
+            g = f'<circle cx="540" cy="{cy}" r="{r + 14}" fill="#0b0d1f" stroke="rgba(255,255,255,.15)" stroke-width="10"/>'
+            g += f'<circle cx="540" cy="{cy}" r="{r}" fill="none" stroke="#FDE047" stroke-width="14" stroke-linecap="round" stroke-dasharray="{dash:.1f} 999" transform="rotate(-90 540 {cy})"/>'
+            g += text(540, cy + 46, str(num), 130, '#FDE047', 900)
+            return f'<g transform="translate(540 {cy}) scale({pop:.3f}) translate(-540 {-cy})">{g}</g>' + text(540, cy + 175, 'O‘ylang…', 44, 'rgba(255,255,255,.8)', 800)
+    return ''
 
 def cards(spec, t):
     out = ''; y = 1215
@@ -333,10 +433,12 @@ def cards(spec, t):
         sc = 0.85 + 0.15 * p
         good = c['kind'] == 'good'
         bg = '#14532d' if good else '#450a0a'; bd = '#22c55e' if good else '#ef4444'
-        tx = c['text']; size = 56; w = tw(tx, size) + 150
+        tx = c['text']; size = 56
+        while size > 34 and tw(tx, size) + 150 > 1000: size -= 2
+        w = tw(tx, size) + 150
         g = f'<rect x="{540 - w / 2:.1f}" y="{y}" width="{w:.1f}" height="96" rx="24" fill="{bg}" stroke="{bd}" stroke-width="4"/>'
         g += check_icon(540 - w / 2 + 58, y + 48, good)
-        g += text(540 - w / 2 + 102, y + 67, tx, size, '#fff', 900, 'start')
+        g += text(540 - w / 2 + 102, y + 48 + size * 0.36, tx, size, '#fff', 900, 'start')
         if not good:
             g += f'<line x1="{540 - w / 2 + 98:.1f}" y1="{y + 48}" x2="{540 + w / 2 - 30:.1f}" y2="{y + 48}" stroke="#ef4444" stroke-width="7" stroke-linecap="round"/>'
         out += f'<g opacity="{p * fade:.2f}" transform="translate(540 {y + 48}) scale({sc:.3f}) translate(-540 {-(y + 48)})">{g}</g>'
@@ -389,21 +491,26 @@ def frame_svg(spec, t, st):
         out.append(f'<rect width="{W}" height="{H}" fill="url(#vig)" opacity="{pulse:.2f}"/>')
     # top bar
     out.append(text(70, 118, 'SELLZEN', 46, '#ffffff', 900, 'start', 'letter-spacing="2"'))
-    bw = tw(spec['badge'], 32, 'Bold') + 84
-    out.append(f'<rect x="{1010 - bw:.1f}" y="74" width="{bw:.1f}" height="60" rx="30" fill="rgba(239,68,68,.18)" stroke="#ef4444" stroke-width="2.5"/>')
+    bw = tw(spec['badge'], 32, 'Bold') + 84; bc = spec.get('badgeColor', '#ef4444')
+    out.append(f'<rect x="{1010 - bw:.1f}" y="74" width="{bw:.1f}" height="60" rx="30" fill="{bc}" fill-opacity=".18" stroke="{bc}" stroke-width="2.5"/>')
     blink = 1 if (t % 1.2) < 0.8 else 0.3
-    out.append(f'<circle cx="{1010 - bw + 34:.1f}" cy="104" r="9" fill="#ef4444" opacity="{blink}"/>')
+    out.append(f'<circle cx="{1010 - bw + 34:.1f}" cy="104" r="9" fill="{bc}" opacity="{blink}"/>')
     out.append(text(1010 - bw + 54, 116, spec['badge'], 32, '#ffffff', 700, 'start'))
     secs = int(t) + 7
     out.append(text(540, 182, f'Ovozli dars · 00:{secs:02d}', 30, 'rgba(255,255,255,.6)', 600))
     out.append(avatar_svg(st, t, 160, 420, 760))
-    out.append(cards(spec, t))
-    y_sub = 1560 if any(1 for ln in spec['lines'] if ln.get('cards') and ln['start'] + 3 <= t <= spec['lines'][spec['lines'].index(ln) + 1]['start'] + spec['lines'][spec['lines'].index(ln) + 1]['dur'] + 0.4) else 1330
+    if spec.get('board'):
+        out.append(board(spec, t))
+        nb = len(board_items(spec, t)[0])
+        y_sub = min(1590, 1245 + 116 * nb) if nb else 1330
+    else:
+        out.append(cards(spec, t))
+    y_sub = y_sub if spec.get('board') else 1560 if any(1 for ln in spec['lines'] if ln.get('cards') and ln['start'] + 3 <= t <= spec['lines'][spec['lines'].index(ln) + 1]['start'] + spec['lines'][spec['lines'].index(ln) + 1]['dur'] + 0.4) else 1330
     ln = st['line']
     if ln is None:  # keep last subtitle 0.25 s after the line ends
         for l in spec['lines']:
             if l['start'] + l['dur'] <= t < l['start'] + l['dur'] + 0.25: ln = l
-    out.append(subtitle(ln, t, y_sub))
+    out.append(subtitle(ln, t, y_sub)); out.append(countdown(spec, t, y_sub))
     out.append(hook(spec, t)); out.append(cta(spec, t))
     out.append(text(540, 1868, '@sellzen.ai', 34, 'rgba(255,255,255,.75)', 700))
     out.append(text(1010, 1868, spec['series'], 30, 'rgba(255,255,255,.55)', 700, 'end'))
@@ -411,9 +518,10 @@ def frame_svg(spec, t, st):
     return ''.join(out)
 
 def main(spec_path, out_mp4):
-    spec = build_timeline(json.load(open(spec_path)))
-    tmp = os.path.join(os.path.dirname(os.path.abspath(out_mp4)), f'.frames-{spec["id"]}')
+    spec0 = json.load(open(spec_path))
+    tmp = os.path.join(os.path.dirname(os.path.abspath(out_mp4)), f'.frames-{spec0["id"]}')
     shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
+    spec = build_timeline(spec0, tmp)
     n = int(spec['end'] * FPS)
     hist = []  # (shape, mood) per frame for transitions
     for f in range(n):
@@ -431,11 +539,22 @@ def main(spec_path, out_mp4):
         with open(os.path.join(tmp, f'f{f:05d}.svg'), 'w') as fh: fh.write(frame_svg(spec, t, st))
     # audio: place each line at its start
     inputs, filters = [], []
+    n_in = 0
     for i, ln in enumerate(spec['lines']):
-        inputs += ['-i', os.path.join(spec['audioDir'], ln['file'] + '.wav')]
-        filters.append(f'[{i}:a]adelay={int(ln["start"] * 1000)}|{int(ln["start"] * 1000)}[a{i}]')
-    mix = ''.join(f'[a{i}]' for i in range(len(spec['lines'])))
-    filters.append(f'{mix}amix=inputs={len(spec["lines"])}:normalize=0,apad,atrim=0:{spec["end"]:.2f},loudnorm=I=-14:TP=-1.5:LRA=11[aout]')
+        inputs += ['-i', ln['wav']]
+        filters.append(f'[{n_in}:a]adelay={int(ln["start"] * 1000)}|{int(ln["start"] * 1000)}[a{n_in}]'); n_in += 1
+        if ln.get('beep'):
+            b0, b1 = ln['beep']
+            inputs += ['-f', 'lavfi', '-i', f'sine=frequency=1000:sample_rate=44100:duration={b1 - b0:.2f}']
+            d = int((ln['start'] + b0) * 1000)
+            filters.append(f'[{n_in}:a]volume=0.35,afade=t=in:d=0.01,afade=t=out:st={b1 - b0 - 0.02:.2f}:d=0.02,adelay={d}|{d}[a{n_in}]'); n_in += 1
+        pa = ln.get('pause_after', 0)
+        for k in range(int(pa)):  # soft clock tick each second of a thinking pause
+            inputs += ['-f', 'lavfi', '-i', 'sine=frequency=1600:sample_rate=44100:duration=0.05']
+            d = int((ln['start'] + ln['dur'] + 0.1 + k) * 1000)
+            filters.append(f'[{n_in}:a]volume=0.25,afade=t=out:st=0.03:d=0.02,adelay={d}|{d}[a{n_in}]'); n_in += 1
+    mix = ''.join(f'[a{i}]' for i in range(n_in))
+    filters.append(f'{mix}amix=inputs={n_in}:normalize=0,apad,atrim=0:{spec["end"]:.2f},loudnorm=I=-14:TP=-1.5:LRA=11[aout]')
     wav = os.path.join(tmp, 'mix.wav')
     subprocess.run(['ffmpeg', '-v', 'error', '-y', *inputs, '-filter_complex', ';'.join(filters), '-map', '[aout]', '-ar', '44100', wav], check=True)
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-framerate', str(FPS), '-c:v', 'librsvg', '-i', os.path.join(tmp, 'f%05d.svg'), '-i', wav,
@@ -446,7 +565,8 @@ def main(spec_path, out_mp4):
 
 if __name__ == '__main__':
     if len(sys.argv) > 3 and sys.argv[3] == '--frame':  # debug: render single frames as PNG
-        spec = build_timeline(json.load(open(sys.argv[1])))
+        os.makedirs('/tmp/jallod-dbg', exist_ok=True)
+        spec = build_timeline(json.load(open(sys.argv[1])), '/tmp/jallod-dbg')
         for ts in sys.argv[4:]:
             t = float(ts); st = state_at(spec, t); st['p_pop'] = 1
             p = f'{sys.argv[2]}-{ts}.svg'

@@ -1,0 +1,110 @@
+{
+ "badge": "Sellzen ustoz",
+ "badgeColor": "#22c55e",
+ "rawDir": "/mnt/project-files/sellzen-videos/src/raw",
+ "board": true,
+ "id": "v10",
+ "series": "10/15",
+ "hook": [
+  "Bitta «get»",
+  "4 xil ma’no"
+ ],
+ "cta": {
+  "title": [
+   "Qaysi biri yangi bo‘ldi?"
+  ],
+  "sub": "Saqlab qo‘ying",
+  "foot": "@sellzen.ai"
+ },
+ "lines": [
+  {
+   "who": "tutor",
+   "emotion": "sarcastic",
+   "src": [
+    "v10_tutor",
+    0,
+    3.5
+   ],
+   "text": "Bitta «get» — to‘rt xil ma’no. Kuzating."
+  },
+  {
+   "who": "tutor",
+   "emotion": "neutral",
+   "src": [
+    "v10_tutor",
+    4.5,
+    7.18
+   ],
+   "text": "I get up at seven — soat yettida turaman.",
+   "cards": [
+    {
+     "at": 0.1,
+     "kind": "good",
+     "text": "get up — turmoq"
+    }
+   ]
+  },
+  {
+   "who": "tutor",
+   "emotion": "neutral",
+   "src": [
+    "v10_tutor",
+    8.22,
+    10.68
+   ],
+   "text": "I get on the bus — avtobusga chiqaman.",
+   "cards": [
+    {
+     "at": 0.1,
+     "kind": "good",
+     "text": "get on — (avtobusga) chiqmoq"
+    }
+   ]
+  },
+  {
+   "who": "tutor",
+   "emotion": "laugh",
+   "src": [
+    "v10_tutor",
+    11.5,
+    16.9
+   ],
+   "text": "I still haven’t got over Monday — dushanbadan hali o‘zimga kelmadim.",
+   "cards": [
+    {
+     "at": 0.3,
+     "kind": "good",
+     "text": "get over — o‘ziga kelmoq"
+    }
+   ]
+  },
+  {
+   "who": "tutor",
+   "emotion": "neutral",
+   "src": [
+    "v10_tutor",
+    17.33,
+    21.34
+   ],
+   "text": "But I get by with coffee — lekin qahva bilan amallab yuraman.",
+   "cards": [
+    {
+     "at": 0.1,
+     "kind": "good",
+     "text": "get by — amallab yurmoq"
+    }
+   ]
+  },
+  {
+   "who": "tutor",
+   "emotion": "happy",
+   "src": [
+    "v10_tutor",
+    22.18,
+    26.08
+   ],
+   "text": "Saqlab qo‘ying. Qaysi biri siz uchun yangi bo‘ldi? Izohda yozing.",
+   "cta": true
+  }
+ ]
+}

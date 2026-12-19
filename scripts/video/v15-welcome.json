@@ -1,0 +1,110 @@
+{
+ "badge": "Sellzen ustoz",
+ "badgeColor": "#22c55e",
+ "rawDir": "/mnt/project-files/sellzen-videos/src/raw",
+ "board": true,
+ "id": "v15",
+ "series": "15/15",
+ "hook": [
+  "«You’re welcome»dan",
+  "boshqa 4 javob"
+ ],
+ "cta": {
+  "title": [
+   "Keyingi seriya mavzusi?"
+  ],
+  "sub": "Izohda yozing",
+  "foot": "@sellzen.ai"
+ },
+ "lines": [
+  {
+   "who": "tutor",
+   "emotion": "sarcastic",
+   "src": [
+    "v15_tutor",
+    0,
+    4.55
+   ],
+   "text": "Har doim faqat «You’re welcome» deysizmi? Mana yana to‘rttasi."
+  },
+  {
+   "who": "tutor",
+   "emotion": "neutral",
+   "src": [
+    "v15_tutor",
+    5.92,
+    8.46
+   ],
+   "text": "No problem — oddiy, do‘stona.",
+   "cards": [
+    {
+     "at": 0.1,
+     "kind": "good",
+     "text": "No problem — oddiy"
+    }
+   ]
+  },
+  {
+   "who": "tutor",
+   "emotion": "neutral",
+   "src": [
+    "v15_tutor",
+    9.62,
+    13.4
+   ],
+   "text": "Anytime — yaqin do‘stga: «doim xizmatingizdaman».",
+   "cards": [
+    {
+     "at": 0.1,
+     "kind": "good",
+     "text": "Anytime — yaqin do‘stga"
+    }
+   ]
+  },
+  {
+   "who": "tutor",
+   "emotion": "neutral",
+   "src": [
+    "v15_tutor",
+    14.35,
+    18.5
+   ],
+   "text": "My pleasure — xushmuomala, ayniqsa xizmat ko‘rsatishda.",
+   "cards": [
+    {
+     "at": 0.1,
+     "kind": "good",
+     "text": "My pleasure — xushmuomala"
+    }
+   ]
+  },
+  {
+   "who": "tutor",
+   "emotion": "neutral",
+   "src": [
+    "v15_tutor",
+    19.3,
+    21.95
+   ],
+   "text": "Don’t mention it — «arzimaydi» degani.",
+   "cards": [
+    {
+     "at": 0.1,
+     "kind": "good",
+     "text": "Don’t mention it — arzimaydi"
+    }
+   ]
+  },
+  {
+   "who": "tutor",
+   "emotion": "happy",
+   "src": [
+    "v15_tutor",
+    22.92,
+    32.4
+   ],
+   "text": "Saqlab qo‘ying va bugunoq ishlating. Bu seriyaning oxirgi videosi — keyingi seriya mavzusini izohda yozing. Obuna bo‘ling, davomi bor!",
+   "cta": true
+  }
+ ]
+}

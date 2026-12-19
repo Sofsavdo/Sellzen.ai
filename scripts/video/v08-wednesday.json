@@ -1,0 +1,16 @@
+{"id":"v08","series":"8/15","badge":"Jallod ustoz","rawDir":"/mnt/project-files/sellzen-videos/src/raw",
+ "hook":["Ustoz bilan bitta so‘z","ustida janjallashdik"],
+ "cta":{"title":["Siz qanday o‘qiysiz?","Izohda yozing"],"sub":"Izohda yozing","foot":"@sellzen.ai"},
+ "lines":[
+  {"who":"learner","src":["v08_learner",0,1.1],"text":"Wed-nes-day."},
+  {"who":"tutor","emotion":"serious","src":["v08_tutor",0,2.05],"text":"Venzdey. Takrorlang."},
+  {"who":"learner","src":["v08_learner",2.55,4.78],"text":"Wed… NES… day!"},
+  {"who":"tutor","emotion":"angry","src":["v08_tutor",3.0,6.15],"text":"O‘rtadagi «d»ni hech kim o‘qimaydi! VENZDEY!"},
+  {"who":"learner","src":["v08_learner",6.0,7.2],"text":"Wed-NES-DAY!"},
+  {"who":"tutor","emotion":"disappointed","src":["v08_tutor",7.18,11.2],"text":"Men sun’iy intellektman… lekin hozir charchadim…"},
+  {"who":"learner","src":["v08_learner",8.62,9.52],"text":"Venzdey."},
+  {"who":"tutor","emotion":"laugh","src":["v08_tutor",18.38,21.62],"text":"Hayriyat! Payshanbagacha yetib keldik."},
+  {"who":"tutor","emotion":"serious","src":["v08_tutor",11.94,18.0],"text":"Yana ikkita tuzoq: comfortable — kamftebl, clothes — klouz.",
+   "cards":[{"at":0.1,"kind":"good","text":"Wednesday → venzdey"},{"at":1.58,"kind":"good","text":"comfortable → kamftebl"},{"at":3.82,"kind":"good","text":"clothes → klouz"}]},
+  {"who":"tutor","emotion":"sarcastic","cta":true,"src":["v08_tutor",22.25,24.8],"text":"Siz qanday o‘qiysiz? Izohda yozing."}
+ ]}
