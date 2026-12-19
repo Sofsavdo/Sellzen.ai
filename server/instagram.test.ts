@@ -5,7 +5,7 @@ import { DAILY_KINDS } from './dailyPost';
 import {
   COPY, buildIgPost, currentToken, ensureInstagramTables, hookOf, igAdminView, igAnalytics, igConfigFromEnv, igPostNow, igSettings, igTick,
   cleanToken, resolveAccount, type IgApi, IG_ROTATION, STORY_ORDER, buildIgStory, igKindForDay, igStoryNow, parseBreakdown, postStory, syncStories, type IgKind,
-  pickQuestion, postToInstagram, refreshTokenIfDue, tokenKind, updateIgSettings, type Fetch, type IgConfig, VIDEO_SERIES,
+  pickQuestion, postToInstagram, refreshTokenIfDue, tokenKind, updateIgSettings, type Fetch, type IgConfig, VIDEO_SERIES, videoTick,
 } from './instagram';
 
 const DAY = 86_400_000;
@@ -312,6 +312,28 @@ assert.equal(igConfigFromEnv({ INSTAGRAM_ACCESS_TOKEN: "'EAAx'" })!.token, 'EAAx
   updateIgSettings(db, { videos: false });
   assert.equal((await igTick(db, { cfg, fetch: f, sleep }, at(4, 19, 3))).posted, false, 'video seriya o‘chiq');
   updateIgSettings(db, { videos: true });
+}
+
+
+// Reels 19:00 da chiqmasa (API vaqtincha bloklangan): 3 urinishdan keyin ham 30 daqiqadan so'ng yana uriniladi, 23:00 gacha
+{
+  const bad = fakeMeta({ failMedia: true });
+  for (const m of [3, 8, 13]) assert.equal((await videoTick(db, { cfg, fetch: bad.f, sleep }, at(5, 19, m))).reel, false);
+  const row = () => db.prepare("SELECT status, attempts FROM ig_posts WHERE slot_key='v:2026-12-22'").get() as { status: string; attempts: number };
+  assert.deepEqual({ ...row() }, { status: 'failed', attempts: 3 });
+  const before = bad.calls.length;
+  await videoTick(db, { cfg, fetch: bad.f, sleep }, at(5, 19, 30));
+  assert.equal(bad.calls.length, before, '30 daqiqa o‘tmaguncha qayta urinilmaydi');
+  const good = fakeMeta();
+  assert.equal((await videoTick(db, { cfg, fetch: good.f, sleep }, at(5, 19, 45))).reel, true, 'blok ochilgach o‘sha kuni chiqadi');
+  assert.equal(row().status, 'published');
+  const bad2 = fakeMeta({ failMedia: true });
+  for (const m of [3, 8, 13]) await videoTick(db, { cfg, fetch: bad2.f, sleep }, at(6, 19, m));
+  const n2 = bad2.calls.length;
+  await videoTick(db, { cfg, fetch: bad2.f, sleep }, at(6, 23, 10));
+  assert.equal(bad2.calls.length, n2, '23:00 dan keyin qayta urinilmaydi');
+  await videoTick(db, { cfg, fetch: bad2.f, sleep }, at(6, 21, 0));
+  assert.ok(bad2.calls.length > n2, '21:00 da yana bir urinish');
 }
 
 console.log('instagram: OK');
