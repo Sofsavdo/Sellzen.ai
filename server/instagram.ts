@@ -379,6 +379,9 @@ export const VIDEO_SERIES: readonly VideoItem[] = VIDEOS.videos;
 export const VIDEO_TG_TAIL = VIDEOS.tgTail;
 export const VIDEO_REEL_HOUR = 19;
 export const VIDEO_STORY_AT = { hour: 19, minute: 30 };
+/** Reels chiqmagan kuni shu soatgacha qayta uriniladi (Toshkent vaqti). */
+export const VIDEO_REEL_LAST_HOUR = 23;
+const VIDEO_RETRY_GAP_MS = 30 * 60_000;
 const videoCaption = (v: VideoItem) => [v.hook, v.caption, VIDEOS.tail, COPY.hashtags].join('\n\n');
 
 /** Hali chiqmagan (yoki holati noma'lum bo'lmagan) birinchi video; hammasi chiqqan bo'lsa null. */
@@ -392,7 +395,13 @@ const videoPost = (v: VideoItem): IgPost => ({ kind: 'reel', hookId: `reel-${v.n
 export async function videoTick(db: DatabaseSync, d: IgDeps, now = Date.now()): Promise<{ reel: boolean; story: boolean }> {
   const t = new Date(now + TZ_OFFSET_MS); const hour = t.getUTCHours(), minute = t.getUTCMinutes(); const day = tzDay(now);
   let reel = false, story = false;
-  if (hour === VIDEO_REEL_HOUR) {
+  // 19:00 da chiqmasa (masalan Instagram API vaqtincha bloklangan bo'lsa), o'sha kuni 23:00 gacha qayta uriniladi:
+  // 3 urinish tugagach ham, oxirgisidan 30 daqiqa o'tgan bo'lsa yana 1 urinish ochiladi.
+  if (hour >= VIDEO_REEL_HOUR && hour < VIDEO_REEL_LAST_HOUR) {
+    const failed = db.prepare("SELECT id, attempts, at FROM ig_posts WHERE slot_key=? AND status='failed'").get(`v:${day}`) as { id: string; attempts: number; at: number } | undefined;
+    if (failed && failed.attempts >= MAX_ATTEMPTS && now - failed.at >= VIDEO_RETRY_GAP_MS) db.prepare('UPDATE ig_posts SET attempts=? WHERE id=?').run(MAX_ATTEMPTS - 1, failed.id);
+  }
+  if (hour === VIDEO_REEL_HOUR || (hour > VIDEO_REEL_HOUR && hour < VIDEO_REEL_LAST_HOUR && db.prepare("SELECT 1 FROM ig_posts WHERE slot_key=? AND status='failed'").get(`v:${day}`))) {
     const v = db.prepare('SELECT 1 FROM ig_posts WHERE slot_key=?').get(`v:${day}`) ? null : nextVideo(db);
     const retry = db.prepare("SELECT image FROM ig_posts WHERE slot_key=? AND status='failed'").get(`v:${day}`) as { image: string } | undefined;
     const item = v ?? (retry ? VIDEO_SERIES.find((x) => `reels/${x.n}.mp4` === retry.image) ?? null : null);
