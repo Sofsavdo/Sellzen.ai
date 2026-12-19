@@ -1,0 +1,19 @@
+{
+  "id": "v01",
+  "series": "1/15",
+  "badge": "Jallod ustoz",
+  "hook": ["Jallod ustozga", "«I am agree» dedim…"],
+  "cta": {"title": ["Do‘stingiz ham", "«I am agree» deydimi?"], "sub": "Unga yuboring", "foot": "@sellzen.ai · havola bioda"},
+  "audioDir": "/mnt/project-files/sellzen-videos/src/v01",
+  "lines": [
+    {"who": "learner", "file": "l1", "words": [["I",0.16,0.24],["am",0.28,0.32],["agree",0.4,0.72],["with",0.8,0.96],["you.",1.04,1.52]]},
+    {"who": "tutor", "file": "t1", "emotion": "angry", "words": [["Nima?!",0.16,1.04],["«I",1.093,1.2],["AM",1.28,1.36],["agree»?!",1.6,2.32],["Ingliz",2.4,2.72],["tilini",2.8,3.04],["uch",3.12,3.28],["yildan",3.36,3.6],["beri",3.68,3.787],["o‘qiysizmi",3.813,4.32],["yoki",4.36,4.64],["uch",4.72,4.88],["kundan",4.92,5.2],["beri?",5.28,5.92]]},
+    {"who": "learner", "file": "l2", "words": [["Okay…",0.24,1.08],["okay…",1.28,2.08],["I",2.4,2.48],["am",2.56,2.64],["agree.",2.84,3.36]]},
+    {"who": "tutor", "file": "t2", "emotion": "disappointed", "words": [["Yana-a!",0.4,1.88],["Men",3.12,3.2],["bu",3.28,3.36],["ishni",3.44,3.68],["tashlab",3.76,4.16],["ketaman…",4.24,4.96]]},
+    {"who": "tutor", "file": "t3", "emotion": "serious", "words": [["Agree",0.08,0.64],["—",1.04,1.093],["bu",1.147,1.2],["fe’l.",1.28,2.08],["Fe’ldan",2.16,2.56],["oldin",2.68,2.88],["«am»",3.12,3.4],["qo‘yilmaydi.",3.44,4.16],["I",4.8,5.04],["agree.",5.28,6.16],["Qaytaring!",6.56,7.44]],
+     "cards": [{"at": 3.1, "kind": "bad", "text": "I am agree"}, {"at": 4.8, "kind": "good", "text": "I agree"}, {"at": 5.6, "kind": "good", "text": "I don’t agree"}]},
+    {"who": "learner", "file": "l3", "words": [["I",0.24,0.4],["agree.",0.48,1.6]]},
+    {"who": "tutor", "file": "t4", "emotion": "impressed", "words": [["Ana!",0.16,0.76],["Ko‘rdingizmi,",1.92,2.88],["hech",2.96,3.2],["narsa",3.28,3.52],["qilmadi.",3.56,4.24]]},
+    {"who": "tutor", "file": "t5", "emotion": "happy", "cta": true, "words": [["Do‘stingiz",0.24,0.8],["ham",0.88,0.96],["shunday",1.0,1.28],["deydimi?",1.32,2.0],["Unga",2.24,2.48],["yuboring.",2.52,3.2]]}
+  ]
+}
