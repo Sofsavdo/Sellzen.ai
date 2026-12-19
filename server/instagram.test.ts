@@ -5,7 +5,7 @@ import { DAILY_KINDS } from './dailyPost';
 import {
   COPY, buildIgPost, currentToken, ensureInstagramTables, hookOf, igAdminView, igAnalytics, igConfigFromEnv, igPostNow, igSettings, igTick,
   cleanToken, resolveAccount, type IgApi, IG_ROTATION, STORY_ORDER, buildIgStory, igKindForDay, igStoryNow, parseBreakdown, postStory, syncStories, type IgKind,
-  pickQuestion, postToInstagram, refreshTokenIfDue, tokenKind, updateIgSettings, type Fetch, type IgConfig,
+  pickQuestion, postToInstagram, refreshTokenIfDue, tokenKind, updateIgSettings, type Fetch, type IgConfig, VIDEO_SERIES,
 } from './instagram';
 
 const DAY = 86_400_000;
@@ -46,9 +46,9 @@ assert.equal(tokenKind('EAAB123'), 'facebook'); assert.equal(tokenKind('IGAA123'
 
 const db = createDb(':memory:');
 ensureInstagramTables(db);
-assert.deepEqual(igSettings(db), { enabled: false, hours: [20], stories: true, storyHours: [9, 12, 15, 18, 21] }, 'standart: o‘chiq, yoqilsa 1 post + 5 stories');
+assert.deepEqual(igSettings(db), { enabled: false, hours: [20], stories: true, storyHours: [9, 12, 15, 18, 21], videos: true }, 'standart: o‘chiq, yoqilsa 1 post + 5 stories');
 assert.throws(() => updateIgSettings(db, { hours: [25] }), /0–23/);
-assert.deepEqual(updateIgSettings(db, { hours: [20, 10] }), { enabled: false, hours: [10, 20], stories: true, storyHours: [9, 12, 15, 18, 21] });
+assert.deepEqual(updateIgSettings(db, { hours: [20, 10] }), { enabled: false, hours: [10, 20], stories: true, storyHours: [9, 12, 15, 18, 21], videos: true });
 assert.throws(() => updateIgSettings(db, { storyHours: [1, 2, 3, 4, 5, 6, 7, 8, 9] }), /8/);
 assert.deepEqual(updateIgSettings(db, { stories: false, storyHours: [21, 9] }).storyHours, [9, 21]);
 updateIgSettings(db, { stories: true, storyHours: [9, 12, 15, 18, 21] });
@@ -287,6 +287,31 @@ assert.equal(igConfigFromEnv({ INSTAGRAM_ACCESS_TOKEN: "'EAAx'" })!.token, 'EAAx
   assert.equal((await resolveAccount(dbA, pageTok, {}, 'EAAx', Date.now(), true)).id, '179');
   const igMe: IgApi = async (_m, path) => path === '/me' ? { id: '180', username: 'z' } : { username: 'z' };
   assert.equal((await resolveAccount(dbA, igMe, {}, 'IGAAx', Date.now(), true)).id, '180');
+}
+
+// Video seriya: 19:00 da Reels (video_url, REELS, lentaga ham), 19:30 da o'sha video story'da; ertasi kuni navbatdagisi; o'chirilsa chiqmaydi
+{
+  for (const v of VIDEO_SERIES) assert.ok(existsSync(new URL(`../public/ig/reels/${v.n}.mp4`, import.meta.url)), `reels/${v.n}.mp4 bor`);
+  assert.equal(igSettings(db).videos, true, 'video seriya standart holatda yoqiq');
+  const { f, calls } = fakeMeta();
+  const r = await igTick(db, { cfg, fetch: f, sleep }, at(2, 19, 3));
+  assert.equal(r.posted, true);
+  const reel = new URLSearchParams(calls.filter((c) => c.method === 'POST' && c.url.endsWith('/1784/media')).at(-1)!.body);
+  assert.equal(reel.get('media_type'), 'REELS'); assert.equal(reel.get('share_to_feed'), 'true');
+  assert.equal(reel.get('video_url'), `https://sellzen.uz/ig/reels/${VIDEO_SERIES[0]!.n}.mp4`);
+  assert.equal(hookOf(reel.get('caption')), VIDEO_SERIES[0]!.hook);
+  assert.equal((await igTick(db, { cfg, fetch: f, sleep }, at(2, 19, 10))).posted, false, 'kuniga bitta Reels');
+  const st = await igTick(db, { cfg, fetch: f, sleep }, at(2, 19, 33));
+  assert.equal(st.story, true);
+  const story = new URLSearchParams(calls.filter((c) => c.method === 'POST' && c.url.endsWith('/1784/media')).at(-1)!.body);
+  assert.equal(story.get('media_type'), 'STORIES'); assert.equal(story.get('video_url'), reel.get('video_url')); assert.equal(story.get('caption'), null);
+  assert.equal((await igTick(db, { cfg, fetch: f, sleep }, at(2, 19, 40))).story, false, 'story bir marta');
+  await igTick(db, { cfg, fetch: f, sleep }, at(3, 19, 3));
+  const next = new URLSearchParams(calls.filter((c) => c.method === 'POST' && c.url.endsWith('/1784/media')).at(-1)!.body);
+  assert.equal(next.get('video_url'), `https://sellzen.uz/ig/reels/${VIDEO_SERIES[1]!.n}.mp4`, 'ertasi kuni navbatdagi video');
+  updateIgSettings(db, { videos: false });
+  assert.equal((await igTick(db, { cfg, fetch: f, sleep }, at(4, 19, 3))).posted, false, 'video seriya o‘chiq');
+  updateIgSettings(db, { videos: true });
 }
 
 console.log('instagram: OK');

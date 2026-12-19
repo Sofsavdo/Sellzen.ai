@@ -12,7 +12,7 @@ interface StoryRow { mediaId: string; ours: boolean; hook: string; postedAt: num
 type Bd = { key: string; value: number }[];
 interface Tip { code: string; params: (string | number)[]; level: 'good' | 'warn' | 'info' }
 interface View {
-  configured: boolean; tokenKind: 'instagram' | 'facebook' | null; settings: { enabled: boolean; hours: number[]; stories: boolean; storyHours: number[] };
+  configured: boolean; tokenKind: 'instagram' | 'facebook' | null; settings: { enabled: boolean; hours: number[]; stories: boolean; storyHours: number[]; videos: boolean };
   preview: { kind: string; hour: number; day: string; hook: string; caption: string; image: string };
   storyPreview: { slot: number; kind: string; hour: number; day: string; hook: string; image: string }[];
   posts: { id: string; at: number; kind: string; surface: 'feed' | 'story'; hook: string; status: string; error: string | null; permalink: string | null }[];
@@ -116,10 +116,11 @@ export function AdminInstagram() {
   const [hoursText, setHoursText] = useState('');
   const [stories, setStories] = useState(true);
   const [storyHoursText, setStoryHoursText] = useState('');
+  const [videos, setVideos] = useState(true);
 
   const apply = (x: View) => {
     setV(x); setEnabled(x.settings.enabled); setHoursText(x.settings.hours.join(', '));
-    setStories(x.settings.stories); setStoryHoursText(x.settings.storyHours.join(', '));
+    setStories(x.settings.stories); setStoryHoursText(x.settings.storyHours.join(', ')); setVideos(x.settings.videos);
   };
   useEffect(() => { void call().then(apply).catch((e) => setNote({ ok: false, text: (e as Error).message })); }, []);
 
@@ -129,7 +130,7 @@ export function AdminInstagram() {
     finally { setBusy(false); }
   };
   const nums = (t: string) => t.split(/[,\s]+/).filter(Boolean).map(Number);
-  const save = () => run(() => call({ method: 'PUT', body: JSON.stringify({ enabled, hours: nums(hoursText), stories, storyHours: nums(storyHoursText) }) }), L('Sozlamalar saqlandi.'));
+  const save = () => run(() => call({ method: 'PUT', body: JSON.stringify({ enabled, hours: nums(hoursText), stories, storyHours: nums(storyHoursText), videos }) }), L('Sozlamalar saqlandi.'));
   const postNow = () => {
     if (!window.confirm(L('Post hozir Instagram profilingizga chiqadi va uni hamma ko‘radi. Davom etasizmi?'))) return;
     return run(() => call({ method: 'POST' }, '/post'), L('Post Instagramga chiqdi.'));
@@ -169,6 +170,7 @@ export function AdminInstagram() {
         <label className="limit-row"><b>{L('Post soatlari (Toshkent vaqti, ko‘pi bilan 3 ta)')}</b><input value={hoursText} onChange={(e) => setHoursText(e.target.value)} placeholder="20" /></label>
         <label className="limit-row"><b>{L('Stories ham chiqsin')}</b><input type="checkbox" checked={stories} onChange={(e) => setStories(e.target.checked)} /></label>
         <label className="limit-row"><b>{L('Stories soatlari (ko‘pi bilan 8 ta)')}</b><input value={storyHoursText} onChange={(e) => setStoryHoursText(e.target.value)} placeholder="9, 12, 15, 18, 21" /></label>
+        <label className="limit-row"><b>{L('Video seriya: har kuni 1 ta Reels (19:00) va shu video story’da (19:30)')}</b><input type="checkbox" checked={videos} onChange={(e) => setVideos(e.target.checked)} /></label>
       </div>
       <div style={{ marginTop: 12 }}>
         <b>{L('Navbatdagi post: {0}, {1} soat {2}:00', [kindLabel(v.preview.kind), v.preview.day.slice(5), String(v.preview.hour).padStart(2, '0')])}</b>

@@ -88,6 +88,7 @@ export function ensureInstagramTables(db: DatabaseSync): void {
   add('ig_settings', 'story_hours', 'TEXT');
   add('ig_posts', 'surface', "TEXT NOT NULL DEFAULT 'feed'");
   add('ig_media', 'collab', 'TEXT');
+  add('ig_settings', 'videos', 'INTEGER NOT NULL DEFAULT 1'); // 2026-12-19: video seriya (Reels + story)
 }
 
 const getState = <T>(db: DatabaseSync, key: string): { value: T; at: number } | null => {
@@ -157,7 +158,7 @@ const num = (v: unknown): number | undefined => typeof v === 'number' && Number.
 
 // ---------- Sozlama ----------
 
-export interface IgSettings { enabled: boolean; hours: number[]; stories: boolean; storyHours: number[] }
+export interface IgSettings { enabled: boolean; hours: number[]; stories: boolean; storyHours: number[]; videos: boolean }
 export const IG_DEFAULT_HOURS = [20];
 /** Kuniga 5 ta stories (egasi): ertalabdan kechgacha teng oraliqda. */
 export const IG_DEFAULT_STORY_HOURS = [9, 12, 15, 18, 21];
@@ -169,12 +170,12 @@ export function cleanStoryHours(v: unknown): number[] {
   return hours;
 }
 export function igSettings(db: DatabaseSync): IgSettings {
-  const r = db.prepare('SELECT enabled, hours, stories, story_hours FROM ig_settings WHERE id=1').get() as { enabled: number; hours: string; stories: number | null; story_hours: string | null } | undefined;
-  if (!r) return { enabled: false, hours: [...IG_DEFAULT_HOURS], stories: true, storyHours: [...IG_DEFAULT_STORY_HOURS] };
+  const r = db.prepare('SELECT enabled, hours, stories, story_hours, videos FROM ig_settings WHERE id=1').get() as { enabled: number; hours: string; stories: number | null; story_hours: string | null; videos: number | null } | undefined;
+  if (!r) return { enabled: false, hours: [...IG_DEFAULT_HOURS], stories: true, storyHours: [...IG_DEFAULT_STORY_HOURS], videos: true };
   let hours = [...IG_DEFAULT_HOURS], storyHours = [...IG_DEFAULT_STORY_HOURS];
   try { hours = cleanHours(JSON.parse(r.hours)); } catch { /* buzilgan qiymat: standart */ }
   try { if (r.story_hours) storyHours = cleanStoryHours(JSON.parse(r.story_hours)); } catch { /* buzilgan qiymat: standart */ }
-  return { enabled: !!r.enabled, hours, stories: r.stories == null ? true : !!r.stories, storyHours };
+  return { enabled: !!r.enabled, hours, stories: r.stories == null ? true : !!r.stories, storyHours, videos: r.videos == null ? true : !!r.videos };
 }
 export function updateIgSettings(db: DatabaseSync, patch: Record<string, unknown>, now = Date.now()): IgSettings {
   const old = igSettings(db);
@@ -183,10 +184,11 @@ export function updateIgSettings(db: DatabaseSync, patch: Record<string, unknown
     hours: patch.hours === undefined ? old.hours : cleanHours(patch.hours),
     stories: patch.stories === undefined ? old.stories : patch.stories === true,
     storyHours: patch.storyHours === undefined ? old.storyHours : cleanStoryHours(patch.storyHours),
+    videos: patch.videos === undefined ? old.videos : patch.videos === true,
   };
-  db.prepare(`INSERT INTO ig_settings(id,enabled,hours,stories,story_hours,updated_at) VALUES(1,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled, hours=excluded.hours,
-    stories=excluded.stories, story_hours=excluded.story_hours, updated_at=excluded.updated_at`)
-    .run(Number(s.enabled), JSON.stringify(s.hours), Number(s.stories), JSON.stringify(s.storyHours), now);
+  db.prepare(`INSERT INTO ig_settings(id,enabled,hours,stories,story_hours,videos,updated_at) VALUES(1,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled, hours=excluded.hours,
+    stories=excluded.stories, story_hours=excluded.story_hours, videos=excluded.videos, updated_at=excluded.updated_at`)
+    .run(Number(s.enabled), JSON.stringify(s.hours), Number(s.stories), JSON.stringify(s.storyHours), Number(s.videos), now);
   return s;
 }
 
@@ -217,7 +219,7 @@ export const picks = (now: number) => {
 };
 
 export interface IgQuestion { id: string; correct: number; letter: string; answer: string; reveal: string }
-export interface IgPost { kind: IgKind | StoryKind; hookId: string; hook: string; image: string; caption: string; q?: IgQuestion }
+export interface IgPost { kind: IgKind | StoryKind | 'reel'; hookId: string; hook: string; image: string; caption: string; q?: IgQuestion; video?: boolean }
 const LETTERS = 'ABCD';
 const daySeed = (now: number, salt: number) => (Math.floor((now + TZ_OFFSET_MS) / DAY) * 7919 + salt) >>> 0;
 const fill = (tpl: string, v: string) => tpl.replace('{0}', v);
@@ -291,7 +293,7 @@ export interface IgDeps { cfg: IgConfig; fetch?: Fetch; sleep?: (ms: number) => 
 const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** Konteyner (post yoki stories) → tayyor bo'lishini kutish → nashr. */
-export async function publishMedia(api: IgApi, igId: string, params: Record<string, string>, sleep = realSleep): Promise<{ containerId: string; mediaId: string }> {
+export async function publishMedia(api: IgApi, igId: string, params: Record<string, string>, sleep = realSleep, tries = 20, waitMs = 3000): Promise<{ containerId: string; mediaId: string }> {
   const c = await api('POST', `/${igId}/media`, params);
   const containerId = String(c?.id ?? '');
   if (!containerId) throw new IgError('media container was not created');
@@ -299,9 +301,9 @@ export async function publishMedia(api: IgApi, igId: string, params: Record<stri
     const s = await api('GET', `/${containerId}`, { fields: 'status_code' });
     const code = String(s?.status_code ?? '');
     if (code === 'FINISHED') break;
-    if (code === 'ERROR' || code === 'EXPIRED') throw new IgError(`image was not accepted (${code})`);
-    if (i >= 20) throw new IgError('image container not ready (timeout)');
-    await sleep(3000);
+    if (code === 'ERROR' || code === 'EXPIRED') throw new IgError(`media was not accepted (${code})`);
+    if (i >= tries) throw new IgError('media container not ready (timeout)');
+    await sleep(waitMs);
   }
   const m = await api('POST', `/${igId}/media_publish`, { creation_id: containerId });
   const mediaId = String(m?.id ?? '');
@@ -337,14 +339,17 @@ async function publishSlot(db: DatabaseSync, d: IgDeps, slotKey: string, surface
     const acc = await resolveAccount(db, api, d.cfg, token, now);
     const imageUrl = `${d.cfg.publicUrl}/ig/${post.image}`;
     const guarded: IgApi = (m, p, params) => { if (p.endsWith('/media_publish')) stage = 'publish'; return api(m, p, params); };
-    const params: Record<string, string> = surface === 'story' ? { image_url: imageUrl, media_type: 'STORIES' } : { image_url: imageUrl, caption: post.caption };
-    const { containerId, mediaId } = await publishMedia(guarded, acc.id, params, d.sleep);
+    const params: Record<string, string> = post.video
+      ? (surface === 'story' ? { video_url: imageUrl, media_type: 'STORIES' } : { video_url: imageUrl, media_type: 'REELS', caption: post.caption, share_to_feed: 'true' })
+      : (surface === 'story' ? { image_url: imageUrl, media_type: 'STORIES' } : { image_url: imageUrl, caption: post.caption });
+    // Video Instagram serverida 1–3 daqiqa ishlanadi: 5 daqiqagacha kutamiz
+    const { containerId, mediaId } = await publishMedia(guarded, acc.id, params, d.sleep, post.video ? 60 : 20, post.video ? 5000 : 3000);
     const link = await api('GET', `/${mediaId}`, { fields: 'permalink' }).then((x) => String(x?.permalink ?? '') || null).catch(() => null);
     db.prepare("UPDATE ig_posts SET status='published', container_id=?, media_id=?, permalink=? WHERE id=?").run(containerId, mediaId, link, id);
     onDone();
-    db.prepare(`INSERT INTO ig_media(media_id,ours,kind,hook_id,hook,caption,media_type,product_type,permalink,posted_at,updated_at) VALUES(?,1,?,?,?,?,'IMAGE',?,?,?,?)
+    db.prepare(`INSERT INTO ig_media(media_id,ours,kind,hook_id,hook,caption,media_type,product_type,permalink,posted_at,updated_at) VALUES(?,1,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(media_id) DO UPDATE SET ours=1, kind=excluded.kind, hook_id=excluded.hook_id, hook=excluded.hook`)
-      .run(mediaId, post.kind, post.hookId, post.hook, post.caption || null, surface === 'story' ? 'STORY' : 'FEED', link, now, now);
+      .run(mediaId, post.kind, post.hookId, post.hook, post.caption || null, post.video ? 'VIDEO' : 'IMAGE', surface === 'story' ? 'STORY' : post.video ? 'REELS' : 'FEED', link, now, now);
     clearState(db, 'last_error');
     return { posted: true, id, mediaId };
   } catch (e) {
@@ -363,6 +368,47 @@ export async function postToInstagram(db: DatabaseSync, d: IgDeps, slotKey: stri
 /** Stories (1080×1920 karta, matnsiz). */
 export async function postStory(db: DatabaseSync, d: IgDeps, slotKey: string, slot: number, now = Date.now()): Promise<PostResult> {
   return publishSlot(db, d, slotKey, 'story', () => buildIgStory(slot, now), () => {}, now);
+}
+
+// ---------- Video seriya (Reels + story) ----------
+
+/** public/ig/reels/NN.mp4 — 1080×1920, H.264/AAC. Tartib: kuniga bittadan, ro'yxatdagi navbat bilan; tugagach to'xtaydi. */
+export interface VideoItem { n: string; hook: string; caption: string }
+const VIDEOS: { tail: string; videos: VideoItem[] } = JSON.parse(readFileSync(new URL('./instagramVideos.json', import.meta.url), 'utf8'));
+export const VIDEO_SERIES: readonly VideoItem[] = VIDEOS.videos;
+export const VIDEO_REEL_HOUR = 19;
+export const VIDEO_STORY_AT = { hour: 19, minute: 30 };
+const videoCaption = (v: VideoItem) => [v.hook, v.caption, VIDEOS.tail, COPY.hashtags].join('\n\n');
+
+/** Hali chiqmagan (yoki holati noma'lum bo'lmagan) birinchi video; hammasi chiqqan bo'lsa null. */
+export function nextVideo(db: DatabaseSync): VideoItem | null {
+  const used = new Set((db.prepare("SELECT image FROM ig_posts WHERE kind='reel' AND status IN ('published','unknown','pending')").all() as { image: string }[]).map((r) => r.image));
+  return VIDEO_SERIES.find((v) => !used.has(`reels/${v.n}.mp4`)) ?? null;
+}
+const videoPost = (v: VideoItem): IgPost => ({ kind: 'reel', hookId: `reel-${v.n}`, hook: v.hook, image: `reels/${v.n}.mp4`, caption: videoCaption(v), video: true });
+
+/** Bugungi Reels (19:00) va o'sha videoning story'si (19:30). Reels chiqmagan kuni story ham chiqmaydi. */
+export async function videoTick(db: DatabaseSync, d: IgDeps, now = Date.now()): Promise<{ reel: boolean; story: boolean }> {
+  const t = new Date(now + TZ_OFFSET_MS); const hour = t.getUTCHours(), minute = t.getUTCMinutes(); const day = tzDay(now);
+  let reel = false, story = false;
+  if (hour === VIDEO_REEL_HOUR) {
+    const v = db.prepare('SELECT 1 FROM ig_posts WHERE slot_key=?').get(`v:${day}`) ? null : nextVideo(db);
+    const retry = db.prepare("SELECT image FROM ig_posts WHERE slot_key=? AND status='failed'").get(`v:${day}`) as { image: string } | undefined;
+    const item = v ?? (retry ? VIDEO_SERIES.find((x) => `reels/${x.n}.mp4` === retry.image) ?? null : null);
+    if (item) {
+      const r = await publishSlot(db, d, `v:${day}`, 'feed', () => videoPost(item), () => {}, now);
+      reel = r.posted; if (r.error) console.warn('[instagram] reel failed: %s', r.error);
+    }
+  }
+  if (hour > VIDEO_STORY_AT.hour || (hour === VIDEO_STORY_AT.hour && minute >= VIDEO_STORY_AT.minute)) {
+    const today = db.prepare("SELECT image FROM ig_posts WHERE slot_key=? AND status='published'").get(`v:${day}`) as { image: string } | undefined;
+    const item = today ? VIDEO_SERIES.find((x) => `reels/${x.n}.mp4` === today.image) : undefined;
+    if (item && hour <= VIDEO_STORY_AT.hour + 2) {
+      const r = await publishSlot(db, d, `vs:${day}`, 'story', () => ({ ...videoPost(item), caption: '' }), () => {}, now);
+      story = r.posted; if (r.error) console.warn('[instagram] video story failed: %s', r.error);
+    }
+  }
+  return { reel, story };
 }
 
 // ---------- Tahlil ----------
@@ -524,6 +570,10 @@ export async function igTick(db: DatabaseSync, d: IgDeps, now = Date.now()): Pro
     const r = await postStory(db, d, `s:${tzDay(now)}#${sslot}`, sslot, now);
     story = r.posted;
     if (r.error) console.warn('[instagram] story failed: %s', r.error);
+  }
+  if (s.videos) {
+    const v = await videoTick(db, d, now).catch((e) => { console.warn('[instagram] video tick: %s', (e as Error).message.slice(0, 300)); return { reel: false, story: false }; });
+    posted = posted || v.reel; story = story || v.story;
   }
   let synced = false;
   const last = getState(db, 'last_sync');

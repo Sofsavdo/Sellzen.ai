@@ -5,7 +5,7 @@ import { extname, join, normalize, resolve, sep } from 'node:path';
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp',
-  '.ico': 'image/x-icon', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8',
+  '.ico': 'image/x-icon', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8',
 };
 
 /** dist/ ichidagi faylni beradi; papkadan tashqariga chiqishga yo'l qo'ymaydi. Topilmasa index.html (SPA). */
@@ -53,7 +53,7 @@ export function serveStatic(req: IncomingMessage, res: ServerResponse, root: str
     'permissions-policy': 'microphone=(self)',
   };
   const rangeHeader = req.headers.range;
-  if (rangeHeader && isAudio) {
+  if (rangeHeader && (isAudio || extname(hit.file) === '.mp4')) { // Instagram va brauzerlar videoni qismlab oladi
     const r = parseRange(rangeHeader, size);
     if (!r) { res.writeHead(416, { 'content-range': `bytes */${size}` }); res.end(); return true; }
     res.writeHead(206, { ...headers, 'content-range': `bytes ${r.start}-${r.end}/${size}`, 'content-length': r.end - r.start + 1 });
