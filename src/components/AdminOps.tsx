@@ -104,7 +104,7 @@ export function UsersPanel() {
   );
 }
 
-interface Payment { id: string; playerId?: number; nickname: string; track: string; days: number; amount: number; hamyon_amount: number | null; status: string; note: string | null; error: string | null; created_at: number; paid_at: number | null; claimed_at?: number | null; promo_code?: string | null }
+interface Payment { id: string; playerId?: number; nickname: string; track: string; days: number; amount: number; hamyon_amount: number | null; status: string; note: string | null; error: string | null; created_at: number; paid_at: number | null; claimed_at?: number | null; promo_code?: string | null; method?: 'tez' | 'card' }
 interface PayList { payments: Payment[]; total: number; counts: { all: number; paid: number; pending: number; claimed: number; failed: number; paidSum: number } }
 
 /** To'lovlar: holat bo'yicha tezkor tanlov (soni bilan), tarif, davr, laqab bo'yicha filtr; «To'ladim» deganlarni qo'lda tasdiqlash. */
@@ -120,9 +120,21 @@ export function PaymentsPanel() {
   const load = async () => { setLoading(true); try { setData(await call<PayList>(`/api/staff/payments?group=${group}&track=${track}&days=${days}&q=${encodeURIComponent(dq.trim())}&limit=500`)); setMsg(''); } catch (e) { setMsg((e as Error).message); } finally { setLoading(false); } };
   useEffect(() => { void load(); }, [group, track, days, dq]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Pul haqiqatan tushganini ko'rgach (bank ilovasi / karta xabari) obunani qo'lda yoqish. */
-  const approve = async (id: string): Promise<void> => {
-    if (!window.confirm(L('Pul tushganiga ishonchingiz komilmi? Obuna darhol yoqiladi.'))) return;
-    try { await call(`/api/admin/payments/${id}/approve`, { method: 'POST' }); await load(); } catch (e) { setMsg((e as Error).message); }
+  const approve = async (p: Payment): Promise<void> => {
+    const tez = p.method === 'tez';
+    if (!window.confirm(tez ? L('Avval TezCheck’dan to‘lov holati so‘raladi. To‘langan bo‘lsa obuna yoqiladi. Davom etilsinmi?') : L('Pul tushganiga ishonchingiz komilmi? Obuna darhol yoqiladi.'))) return;
+    const post = (force: boolean) => fetch(`/api/admin/payments/${p.id}/approve`, { method: 'POST', headers: { 'x-token': getAccount()?.token ?? '', 'content-type': 'application/json' }, body: JSON.stringify(force ? { force: true } : {}) });
+    try {
+      let r = await post(false);
+      let j = (await r.json().catch(() => ({}))) as { error?: string; code?: string; provider?: string };
+      if (r.status === 409 && j.code === 'provider_unpaid') {
+        if (!window.confirm(L('{0} Pul baribir tushganini aniq bilsangiz, obunani qo‘lda yoqing. Yoqilsinmi?', [j.error ?? '']))) { setMsg(j.error ?? ''); return; }
+        r = await post(true); j = (await r.json().catch(() => ({}))) as typeof j;
+      }
+      if (!r.ok) throw new Error(j.error ?? L('Xato {0}', [r.status]));
+      setMsg((j as { provider?: string }).provider === 'paid' ? L('TezCheck to‘lovni tasdiqladi, obuna yoqildi.') : L('Obuna yoqildi.'));
+      await load();
+    } catch (e) { setMsg((e as Error).message); }
   };
   const c = data?.counts;
   const chips: [string, string, number | undefined][] = [['', L('Hammasi'), c?.all], ['paid', L('To‘langan'), c?.paid], ['claimed', L('«To‘ladim» dedi'), c?.claimed], ['pending', L('Kutilmoqda'), c?.pending], ['failed', L('Bekor / xato'), c?.failed]];
@@ -130,9 +142,10 @@ export function PaymentsPanel() {
     { key: 'time', label: L('Vaqt'), primary: true, value: (p) => p.created_at, render: (p) => <><b>{fmtDateTime(p.created_at)}</b>{p.claimed_at ? <span className="a-sub">{L('«O‘tkazdim» bosildi: {0}', [fmtDateTime(p.claimed_at)])}</span> : null}{p.paid_at ? <span className="a-sub ok">{L('To‘langan: {0}', [fmtDateTime(p.paid_at)])}</span> : null}</> },
     { key: 'nick', label: L('O‘quvchi'), value: (p) => p.nickname, render: (p) => <b>{p.nickname}</b> },
     { key: 'track', label: L('Tarif'), value: (p) => `${trackName(p.track)} · ${p.days}`, render: (p) => <>{trackName(p.track)}<span className="a-sub">{p.days} {L('kun')}{p.promo_code ? ` · ${p.promo_code}` : ''}</span></> },
+    { key: 'method', label: L('Usul'), value: (p) => (p.method === 'tez' ? 'TezCheck' : L('Karta')), render: (p) => <Tone tone={p.method === 'tez' ? 'info' : 'mute'}>{p.method === 'tez' ? 'TezCheck' : L('Karta')}</Tone> },
     { key: 'sum', label: L('Summa'), align: 'right', value: (p) => p.hamyon_amount ?? p.amount, render: (p) => <b className="a-num">{fmtSum(p.hamyon_amount ?? p.amount)}</b> },
     { key: 'st', label: L('Holat'), value: (p) => STATUS_UZ[p.status] ?? p.status, render: (p) => <><Tone tone={PAY_TONE[p.status] ?? 'mute'}>{STATUS_UZ[p.status] ?? p.status}</Tone>{p.claimed_at && p.status !== 'success' && <> <Tone tone="warn">{L('To‘ladim dedi')}</Tone></>}{p.error && <span className="a-sub">{p.error}</span>}</> },
-    { key: 'act', label: '', noCsv: true, render: (p) => (['pending', 'prepared', 'cancelled', 'expired'].includes(p.status) ? <button className={`btn sm${p.claimed_at ? ' primary' : ''}`} onClick={() => void approve(p.id)}>{L('Qo‘lda tasdiqlash')}</button> : null) },
+    { key: 'act', label: '', noCsv: true, render: (p) => (['pending', 'prepared', 'cancelled', 'expired'].includes(p.status) ? <button className={`btn sm${p.claimed_at ? ' primary' : ''}`} onClick={() => void approve(p)}>{L('Qo‘lda tasdiqlash')}</button> : null) },
   ];
   return (
     <section className="card">

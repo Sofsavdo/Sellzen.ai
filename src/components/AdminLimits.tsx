@@ -22,6 +22,7 @@ interface Section { id: string; title: string; note: string; groups: Group[]; ke
 const SECTIONS: Section[] = [
   { id: 'plans', title: L('Tariflar'), note: L('Sotuvdagi tariflar: Starter va Premium. Bepul tarif alohida bo‘limda; 1 oylik narx asosiy ko‘rinish, 3 va 12 oylik narxlar shu summadan chegirma bilan hisoblanadi.'), groups: ['plans', 'prices'], keys: /^(PLAN_|COACH_CALL_MONTH|PREMIUM_DAILY)/ },
   { id: 'passes', title: L('Kun/Hafta pass va aksiya'), note: L('Avval “Kun/Hafta ruxsatlarini sotish”ni yoqing. O‘chiq bo‘lsa, takliflar, bot xabarlari va to‘lov yo‘li ishlamaydi. Har bir narxni 0 qilish ham o‘sha passni o‘chiradi.'), groups: ['prices'], keys: /^PASS_/ },
+  { id: 'packs', title: L('Paketlar'), note: L('Alohida sotiladigan paketlar: AI ustoz daqiqalari, Writing va Speaking baholashlari. Narx 0 bo‘lsa, paket sotuvdan olinadi.'), groups: ['prices'], keys: /^PACK_/ },
   { id: 'free', title: L('Bepul tarif'), note: L('Obunasiz o‘quvchilar uchun kunlik va haftalik chegaralar.'), groups: ['free'] },
   { id: 'lang', title: L('Tillar'), note: L('Nemis, koreys, rus: tarifsiz o‘quvchilar uchun ochish shartlari. Starter va undan yuqori tariflarda hammasi ochiq.'), groups: ['prices'], keys: /^LANG_/ },
   { id: 'coach', title: L('Sellzen'), note: L('Hamma o‘quvchilar uchun.'), groups: ['coach'] },

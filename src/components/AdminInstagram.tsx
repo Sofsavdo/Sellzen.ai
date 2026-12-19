@@ -16,6 +16,11 @@ interface View {
   preview: { kind: string; hour: number; day: string; hook: string; caption: string; image: string };
   storyPreview: { slot: number; kind: string; hour: number; day: string; hook: string; image: string }[];
   posts: { id: string; at: number; kind: string; surface: 'feed' | 'story'; hook: string; status: string; error: string | null; permalink: string | null }[];
+  videoSeries?: {
+    total: number;
+    ig: { published: number; failed: number; next: { n: string; hook: string } | null; last: { n: string; status: string; at: number; error: string | null; permalink: string | null } | null };
+    tg: { sent: number; failed: number; last: { n: string; status: string; at: number; error: string | null; chat: string } | null };
+  };
   lastError: { where: string; message: string; at: number } | null; lastSyncAt: number | null; lastStorySyncAt: number | null; bioLink: string | null;
   analytics: {
     account: { username: string; followers?: number; mediaCount?: number } | null;
@@ -82,6 +87,21 @@ function tipText(t: Tip): string {
   }
 }
 const tipMark = (l: Tip['level']) => l === 'good' ? '✅' : l === 'warn' ? '⚠️' : 'ℹ️';
+
+function VideoSeriesBlock({ s }: { s: NonNullable<View['videoSeries']> }) {
+  const st = (x: string) => x === 'published' || x === 'sent' ? L('chiqdi') : x === 'failed' ? L('xato') : x === 'pending' ? L('jarayonda') : x;
+  return <div style={{ marginTop: 12, padding: 12, borderRadius: 14, background: 'var(--surface-2)' }}>
+    <b>{L('Video seriya holati')}</b>
+    <div className="kpis three" style={{ marginTop: 8 }}>
+      <div className="kpi2"><span>{L('Instagram Reels')}</span><b>{s.ig.published}/{s.total}</b>{s.ig.failed > 0 && <small>{L('xato: {0}', [s.ig.failed])}</small>}</div>
+      <div className="kpi2"><span>{L('Telegram kanal')}</span><b>{s.tg.sent}/{s.total}</b>{s.tg.failed > 0 && <small>{L('xato: {0}', [s.tg.failed])}</small>}</div>
+      <div className="kpi2"><span>{L('Keyingisi')}</span><b>{s.ig.next ? `#${s.ig.next.n}` : '—'}</b><small>{s.ig.next ? L('bugun yoki ertaga 19:00') : L('seriya tugadi')}</small></div>
+    </div>
+    {s.ig.next && <p className="muted" style={{ fontSize: 13, margin: '8px 0 0', overflowWrap: 'anywhere' }}>{s.ig.next.hook}</p>}
+    {s.ig.last && <p style={{ fontSize: 13, margin: '6px 0 0', overflowWrap: 'anywhere' }}>{L('Instagram oxirgisi: #{0} · {1} · {2}', [s.ig.last.n, tashTime(s.ig.last.at), st(s.ig.last.status)])}{s.ig.last.error ? ` · ${s.ig.last.error}` : ''}</p>}
+    {s.tg.last && <p style={{ fontSize: 13, margin: '4px 0 0', overflowWrap: 'anywhere' }}>{L('Telegram oxirgisi: #{0} · {1} · {2}', [s.tg.last.n, tashTime(s.tg.last.at), st(s.tg.last.status)])}{s.tg.last.error ? ` · ${s.tg.last.error}` : ''}</p>}
+  </div>;
+}
 
 function GroupTable({ title, rows, label, watch }: { title: string; rows: GroupRow[]; label: (k: string) => string; watch?: boolean }) {
   if (!rows.length) return null;
@@ -170,8 +190,9 @@ export function AdminInstagram() {
         <label className="limit-row"><b>{L('Post soatlari (Toshkent vaqti, ko‘pi bilan 3 ta)')}</b><input value={hoursText} onChange={(e) => setHoursText(e.target.value)} placeholder="20" /></label>
         <label className="limit-row"><b>{L('Stories ham chiqsin')}</b><input type="checkbox" checked={stories} onChange={(e) => setStories(e.target.checked)} /></label>
         <label className="limit-row"><b>{L('Stories soatlari (ko‘pi bilan 8 ta)')}</b><input value={storyHoursText} onChange={(e) => setStoryHoursText(e.target.value)} placeholder="9, 12, 15, 18, 21" /></label>
-        <label className="limit-row"><b>{L('Video seriya: har kuni 1 ta Reels (19:00) va shu video story’da (19:30)')}</b><input type="checkbox" checked={videos} onChange={(e) => setVideos(e.target.checked)} /></label>
+        <label className="limit-row"><b>{L('Video seriya: har kuni 1 ta Reels (19:00), shu video story’da (19:30) va Telegram kanalda')}</b><input type="checkbox" checked={videos} onChange={(e) => setVideos(e.target.checked)} /></label>
       </div>
+      {v.videoSeries && <VideoSeriesBlock s={v.videoSeries} />}
       <div style={{ marginTop: 12 }}>
         <b>{L('Navbatdagi post: {0}, {1} soat {2}:00', [kindLabel(v.preview.kind), v.preview.day.slice(5), String(v.preview.hour).padStart(2, '0')])}</b>
         <div className="row" style={{ gap: 12, alignItems: 'flex-start', flexWrap: 'wrap', marginTop: 8 }}>

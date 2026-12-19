@@ -29,7 +29,7 @@ import { ensurePartnersTable, joinPartner, listApplications, publicTerms, setApp
 import { claimBotPhone, ensureLeadsTable, getBotRef, hasBotPhone, hasLead, listLeads, saveBotPhone, saveLead, setBotRef, updateLead } from './leads';
 import { liveCost, livePrice, setUsageSink, textCost, textPrice, withAiCtx } from './aiUsage';
 import { unlockStatus, unlockWithFriends } from './langUnlock';
-import { onPaymentPaid, approveManually, cancelPayment, createPayment, entitlements, findByCallback, grant, markPrepared, applyResult, callbackOutcome, reconcile, recent, listPayments, statusFor, markClaimed, claimedUnpaid, settleFromProvider, type PaymentRow } from './payments';
+import { onPaymentPaid, approveManually, cancelPayment, createPayment, entitlements, findByCallback, grant, markPrepared, applyResult, callbackOutcome, reconcile, recent, listPayments, statusFor, markClaimed, claimedUnpaid, settleFromProvider, getPayment, methodOf, type PaymentRow } from './payments';
 import { demoMode, PERIODS, PLAN_IDS, priceFor } from './pricing';
 import { getPromo, isPassOnly, passVoice, publicPromo, setPromo } from './passes';
 import { cleanRoute, cleanVid } from './presence';
@@ -67,14 +67,14 @@ import { leagueView } from './league';
 import { iqChallengeInfo, iqRating, startIq, submitIq } from './iqGame';
 import { createGameDuel, getGameDuel, roundChallengeInfo, roundRating, setPlayName, startRound, submitRound } from './gameRounds';
 import { assessmentUsage, hasLangAccess, refundAssessment, requirePaidAi, useAssessment } from './entitle';
-import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, syncTelegramGroupCommands, tgApi, tgUpload, verifyInitData, verifyWidget, webhookSecret, describeDeniedUpdate } from './telegram';
+import { TgAuthError, appUrl, botFromEnv, nickFrom, setBotPhoto, setupBot, syncTelegramGroupCommands, tgApi, tgApiQuick, botIdFromToken, tgUpload, verifyInitData, verifyWidget, webhookSecret, describeDeniedUpdate } from './telegram';
 import { checkMember, CHANNEL, handleBot, type BotDeps } from './botFlow';
 import { closeDuePolls, closePoll, createPoll, deletePoll, duplicatePoll, ensureTelegramPollTables, handlePollUpdate, listPolls, pollVoters, postPoll, postScheduledPolls, seedAudiencePolls, updatePoll } from './telegramPolls';
 import { raceTick } from './groupRace';
 import { channelGamesSettings, channelGamesTick, ensureChannelGamesTables, lastChannelGamesPost, updateChannelGamesSettings } from './channelGamesDaily';
 import { adminTgIds, approveEntry, contestConfig, ensureContestTables, handleContestUpdate, listEntries, postAnnouncement, postWinners, ranking, recheckTopLikers, rejectEntry, setDisqualified, startNewRound, updateContestConfig, type ContestDeps } from './contest';
 import { dailyPreview, dailySettings, dailyStats, dailyTick, ensureDailyTables, handleDailyCallback, recordDailyClick, updateDailySettings } from './dailyPost';
-import { ensureInstagramTables, igAdminView, igConfigFromEnv, igPostNow, igSettings, igStoryNow, igTick, syncInsights, syncStories, tokenInfo, updateIgSettings } from './instagram';
+import { ensureInstagramTables, igAdminView, igConfigFromEnv, igPostNow, igSettings, igStoryNow, igTick, syncInsights, syncStories, tokenInfo, updateIgSettings, videoSeriesView } from './instagram';
 import { channelVideoTick, ensureChannelVideoTables } from './channelVideo';
 import { tierRewardText, activeInviterStats, activeTelegramReferralTerms, announceWinnersTick, buildWinnersPost, publishWinners, postGroupMenu, startGroupQuiz, startGroupRace, createGroupInvite, postChannelGames, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, groupMembership, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
 import { packLeft, publicPacks, takePack } from './packs';
@@ -299,17 +299,18 @@ function dailyDeps() {
     },
   };
 }
+/** Konkurs rasmlari keshi (file_id → rasm), eng yangisi oxirida; jami ~40 MB dan oshsa eskilari o'chadi. */
+const contestPhotoCache = new Map<string, { type: string; body: Buffer }>();
 /** Botning kanaldagi huquqlari (kunlik xabarni kanalga yozish va kechagisini o'chirish uchun). */
 async function dailyRights(): Promise<{ chatRef: string; channelRef: string; admin: boolean; canPost: boolean; canDelete: boolean }[]> {
   if (!bot) return [];
-  const botId = (await tgApi<{ id: number }>(bot.token, 'getMe', {})).id;
-  const out = [];
-  for (const g of listTelegramGroups(db)) {
-    const m = await tgApi<any>(bot.token, 'getChatMember', { chat_id: g.channelRef, user_id: botId }).catch(() => null);
+  const token = bot.token;
+  const botId = botIdFromToken(token) ?? (await tgApiQuick<{ id: number }>(token, 'getMe', {})).id;
+  return Promise.all(listTelegramGroups(db).map(async (g) => {
+    const m = await tgApiQuick<any>(token, 'getChatMember', { chat_id: g.channelRef, user_id: botId }).catch(() => null);
     const creator = m?.status === 'creator', admin = creator || m?.status === 'administrator';
-    out.push({ chatRef: g.chatRef, channelRef: g.channelRef, admin, canPost: creator || (admin && m?.can_post_messages !== false), canDelete: creator || (admin && !!m?.can_delete_messages) });
-  }
-  return out;
+    return { chatRef: g.chatRef, channelRef: g.channelRef, admin, canPost: creator || (admin && m?.can_post_messages !== false), canDelete: creator || (admin && !!m?.can_delete_messages) };
+  }));
 }
 // Instagram: har 5 daqiqada — belgilangan soatda post (admin yoqqan bo'lsa), har 6 soatda tahlil. Token Railway'da (INSTAGRAM_ACCESS_TOKEN).
 {
@@ -725,26 +726,28 @@ const httpServer = createServer(async (req, res) => {
         const groups = listTelegramGroups(db);
         let webhook: { checked: boolean; configured: boolean; pendingUpdates: number; lastError: string | null; allowedUpdates: string[] } | null = null;
         if (bot) {
-          try {
-            const info = await tgApi<{ url: string; pending_update_count?: number; last_error_message?: string; allowed_updates?: string[] }>(bot.token, 'getWebhookInfo', {});
-            webhook = { checked: true, configured: !!info.url, pendingUpdates: Number(info.pending_update_count ?? 0), lastError: info.last_error_message ?? null, allowedUpdates: info.allowed_updates ?? [] };
-          } catch (e) {
-            webhook = { checked: false, configured: false, pendingUpdates: 0, lastError: (e as Error).message.slice(0, 300), allowedUpdates: [] };
-          }
-          try {
-            const botId = (await tgApi<{ id: number }>(bot.token, 'getMe', {})).id;
-            for (const g of groups) {
-              const [groupMember, channelMember] = await Promise.all([
-                tgApi<any>(bot.token, 'getChatMember', { chat_id: g.chatRef, user_id: botId }).catch(() => null),
-                tgApi<any>(bot.token, 'getChatMember', { chat_id: g.channelRef, user_id: botId }).catch(() => null),
-              ]);
-              g.botGroupAdmin = ['creator', 'administrator'].includes(String(groupMember?.status));
-              g.canDeleteMessages = !!groupMember?.can_delete_messages || groupMember?.status === 'creator';
-              g.canRestrictMembers = !!groupMember?.can_restrict_members || groupMember?.status === 'creator';
-              g.canInviteUsers = !!groupMember?.can_invite_users || groupMember?.status === 'creator';
-              g.botChannelAdmin = ['creator', 'administrator'].includes(String(channelMember?.status));
-            }
-          } catch { /* Telegram holati vaqtincha olinmasa sozlama paneli baribir ochiladi */ }
+          // Hammasi parallel va 5 soniyalik chegara bilan: avval ketma-ket ketib, bo'lim 16 soniyagacha ochilmasdi.
+          const token = bot.token;
+          const webhookP = tgApiQuick<{ url: string; pending_update_count?: number; last_error_message?: string; allowed_updates?: string[] }>(token, 'getWebhookInfo', {})
+            .then((info) => ({ checked: true, configured: !!info.url, pendingUpdates: Number(info.pending_update_count ?? 0), lastError: info.last_error_message ?? null, allowedUpdates: info.allowed_updates ?? [] }))
+            .catch((e) => ({ checked: false, configured: false, pendingUpdates: 0, lastError: (e as Error).message.slice(0, 300), allowedUpdates: [] as string[] }));
+          const rightsP = (async () => {
+            try {
+              const botId = botIdFromToken(token) ?? (await tgApiQuick<{ id: number }>(token, 'getMe', {})).id;
+              await Promise.all(groups.map(async (g) => {
+                const [groupMember, channelMember] = await Promise.all([
+                  tgApiQuick<any>(token, 'getChatMember', { chat_id: g.chatRef, user_id: botId }).catch(() => null),
+                  g.channelRef ? tgApiQuick<any>(token, 'getChatMember', { chat_id: g.channelRef, user_id: botId }).catch(() => null) : Promise.resolve(null),
+                ]);
+                g.botGroupAdmin = ['creator', 'administrator'].includes(String(groupMember?.status));
+                g.canDeleteMessages = !!groupMember?.can_delete_messages || groupMember?.status === 'creator';
+                g.canRestrictMembers = !!groupMember?.can_restrict_members || groupMember?.status === 'creator';
+                g.canInviteUsers = !!groupMember?.can_invite_users || groupMember?.status === 'creator';
+                g.botChannelAdmin = ['creator', 'administrator'].includes(String(channelMember?.status));
+              }));
+            } catch { /* Telegram holati vaqtincha olinmasa sozlama paneli baribir ochiladi */ }
+          })();
+          [webhook] = await Promise.all([webhookP, rightsP]);
         }
         return send(res, 200, { groups, webhook });
       }
@@ -776,15 +779,24 @@ const httpServer = createServer(async (req, res) => {
       const deps = contestDeps(api);
       const pm = url.pathname.match(/^\/api\/admin\/contest\/photo\/(\d+)$/);
       if (pm && req.method === 'GET') {
-        const e = db.prepare('SELECT file_id FROM contest_entries WHERE id=?').get(Number(pm[1])) as { file_id: string } | undefined;
+        const id = Number(pm[1]);
+        const e = db.prepare('SELECT file_id FROM contest_entries WHERE id=?').get(id) as { file_id: string } | undefined;
         if (!e) throw new ApiError(404, 'Topilmadi');
-        const info = await tgApi<{ file_path?: string }>(bot.token, 'getFile', { file_id: e.file_id });
-        if (!info.file_path) throw new ApiError(404, 'Topilmadi');
-        const r = await fetch(`https://api.telegram.org/file/bot${bot.token}/${info.file_path}`);
-        if (!r.ok) throw new ApiError(404, 'Topilmadi');
-        const ext = info.file_path.split('.').pop()?.toLowerCase() ?? '';
-        res.writeHead(200, { 'content-type': ({ png: 'image/png', webp: 'image/webp' } as Record<string, string>)[ext] ?? 'image/jpeg', 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff' });
-        return void res.end(Buffer.from(await r.arrayBuffer()));
+        // Kesh: avval har bir rasm har ochilishda Telegram'dan qayta yuklanardi (13 soniyagacha).
+        let hit = contestPhotoCache.get(e.file_id);
+        if (!hit) {
+          const info = await tgApiQuick<{ file_path?: string }>(bot.token, 'getFile', { file_id: e.file_id }, 8000);
+          if (!info.file_path) throw new ApiError(404, 'Topilmadi');
+          const r = await fetch(`https://api.telegram.org/file/bot${bot.token}/${info.file_path}`, { signal: AbortSignal.timeout(20_000) });
+          if (!r.ok) throw new ApiError(404, 'Topilmadi');
+          const ext = info.file_path.split('.').pop()?.toLowerCase() ?? '';
+          hit = { type: ({ png: 'image/png', webp: 'image/webp' } as Record<string, string>)[ext] ?? 'image/jpeg', body: Buffer.from(await r.arrayBuffer()) };
+          contestPhotoCache.set(e.file_id, hit);
+          let total = 0;
+          for (const [k, v] of [...contestPhotoCache.entries()].reverse()) { total += v.body.length; if (total > 40 * 1024 * 1024) contestPhotoCache.delete(k); }
+        } else { contestPhotoCache.delete(e.file_id); contestPhotoCache.set(e.file_id, hit); }
+        res.writeHead(200, { 'content-type': hit.type, 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff' });
+        return void res.end(hit.body);
       }
       const em = url.pathname.match(/^\/api\/admin\/contest\/entries\/(\d+)\/(approve|reject|disqualify|restore)$/);
       if (em && req.method === 'POST') {
@@ -894,7 +906,7 @@ const httpServer = createServer(async (req, res) => {
         const s = updateIgSettings(db, await readJson(req, 512));
         audit(db, me.id, 'instagram.settings', null, s);
       } else if (!(act === '' && req.method === 'GET')) throw new ApiError(404, 'Topilmadi');
-      return send(res, 200, { ...igAdminView(db, cfg), bioLink: botUsername ? `https://t.me/${botUsername}?start=src-instagram-bio` : null });
+      return send(res, 200, { ...igAdminView(db, cfg), videoSeries: videoSeriesView(db), bioLink: botUsername ? `https://t.me/${botUsername}?start=src-instagram-bio` : null });
     }
     // Taklif g'oliblari: GET — ko'rib chiqish (guruhga hech narsa yozilmaydi), POST — hozir e'lon qilish
     if (url.pathname === '/api/admin/telegram-groups/winners' && (req.method === 'GET' || req.method === 'POST')) {
@@ -1160,10 +1172,22 @@ const httpServer = createServer(async (req, res) => {
     const apr = url.pathname.match(/^\/api\/admin\/payments\/([a-f0-9]{8,40})\/approve$/);
     if (apr && req.method === 'POST') {
       const me = requireRole(db, String(req.headers['x-token'] ?? ''), []);
+      const body = await readJson(req, 256).catch(() => ({} as Record<string, unknown>));
+      // TezCheck to'lovi: avval TezCheck'ning o'zidan so'raladi. To'langan bo'lsa obuna shu yo'l bilan yoqiladi;
+      // to'lanmagan bo'lsa admin ikkinchi marta tasdiqlamaguncha (force) obuna berilmaydi.
+      const pRow = getPayment(db, apr[1]!);
+      if (pRow && methodOf(pRow) === 'tez' && tzApi && pRow.status !== 'success') {
+        const st = await settleFromProvider(db, tzApi, pRow).catch(() => null);
+        if (st === 'paid') {
+          audit(db, me.id, 'pay.approve', apr[1]!, { result: 'provider-paid' });
+          return send(res, 200, { result: 'delivered', provider: 'paid' });
+        }
+        if (body.force !== true) return send(res, 409, { error: st ? `TezCheck bu to‘lovni to‘lanmagan deb ko‘rsatyapti (holat: ${st}).` : 'TezCheck’dan holatni olib bo‘lmadi.', code: 'provider_unpaid', provider: st });
+      }
       const r = approveManually(db, apr[1]!);
       if (r === 'missing') throw new ApiError(404, 'To‘lov topilmadi');
       if (r === 'not-allowed') throw new ApiError(409, 'Bu holatdagi to‘lovni tasdiqlab bo‘lmaydi');
-      audit(db, me.id, 'pay.approve', apr[1]!, { result: r });
+      audit(db, me.id, 'pay.approve', apr[1]!, { result: r, ...(body.force === true ? { force: true } : {}) });
       if (r === 'delivered' && bot) { // o'quvchi chek yuborgan bo'lsa, natijani kutib o'tirmasin: botdan xabar
         const u = db.prepare('SELECT pl.tg_id AS tg, pl.lang AS lang FROM payments p JOIN players pl ON pl.id = p.player_id WHERE p.id = ?').get(apr[1]!) as { tg: number | null; lang: string | null } | undefined;
         if (u?.tg) void tgApi(bot.token, 'sendMessage', { chat_id: u.tg, text: trServer(db, u.lang ?? undefined, '✅ To‘lovingiz tasdiqlandi. Obunangiz yoqildi.'), ...(bot.publicUrl ? { reply_markup: { inline_keyboard: [[{ text: trServer(db, u.lang ?? undefined, '📚 Darslarni boshlash'), web_app: { url: appUrl(bot.publicUrl, '/') } }]] } } : {}) }).catch(() => undefined);
@@ -1187,13 +1211,13 @@ const httpServer = createServer(async (req, res) => {
         if (cur?.source === 'env') throw new ApiError(400, 'Sessiya Railway’da (TG_SESSION) — uni Railway’dan o‘chiring');
         if (cur && tgApiReady) { try { await gramTerminate(tgKeys, cur.session); } catch { /* Telegram tomonida tugatib bo'lmadi — baza yozuvi baribir o'chiriladi */ } }
         clearSession(db); auditPay(db, me.id, 'pay.tg.disconnect', null);
-        return send(res, 200, cardPayOverview(db, tgInfo()));
+        return send(res, 200, { ...cardPayOverview(db, tgInfo()), offered: cardOffered(), tezcheck: !!tzApi });
       }
-      if (url.pathname === '/api/admin/pay/own' && req.method === 'GET') return send(res, 200, cardPayOverview(db, tgInfo()));
-      if (url.pathname === '/api/admin/pay/own/config' && req.method === 'PUT') { setCardPayConfig(db, await readJson(req, 2048), me.id); return send(res, 200, cardPayOverview(db, tgInfo())); }
-      if (url.pathname === '/api/admin/pay/cards' && req.method === 'POST') { addCard(db, await readJson(req, 2048), me.id); return send(res, 200, cardPayOverview(db, tgInfo())); }
-      if (cid && req.method === 'PUT') { editCard(db, cid, await readJson(req, 2048), me.id); return send(res, 200, cardPayOverview(db, tgInfo())); }
-      if (cid && req.method === 'DELETE') { removeCard(db, cid, me.id); return send(res, 200, cardPayOverview(db, tgInfo())); }
+      if (url.pathname === '/api/admin/pay/own' && req.method === 'GET') return send(res, 200, { ...cardPayOverview(db, tgInfo()), offered: cardOffered(), tezcheck: !!tzApi });
+      if (url.pathname === '/api/admin/pay/own/config' && req.method === 'PUT') { setCardPayConfig(db, await readJson(req, 2048), me.id); return send(res, 200, { ...cardPayOverview(db, tgInfo()), offered: cardOffered(), tezcheck: !!tzApi }); }
+      if (url.pathname === '/api/admin/pay/cards' && req.method === 'POST') { addCard(db, await readJson(req, 2048), me.id); return send(res, 200, { ...cardPayOverview(db, tgInfo()), offered: cardOffered(), tezcheck: !!tzApi }); }
+      if (cid && req.method === 'PUT') { editCard(db, cid, await readJson(req, 2048), me.id); return send(res, 200, { ...cardPayOverview(db, tgInfo()), offered: cardOffered(), tezcheck: !!tzApi }); }
+      if (cid && req.method === 'DELETE') { removeCard(db, cid, me.id); return send(res, 200, { ...cardPayOverview(db, tgInfo()), offered: cardOffered(), tezcheck: !!tzApi }); }
     }
     // ---- Creator Growth: tracking linklar va voronka (rol: creator; faqat O'Z linklari/statistikasi — admin ham o'zinikini ko'radi) ----
     if (url.pathname === '/api/creator/links' || url.pathname === '/api/creator/overview' || /^\/api\/creator\/links\/[a-z2-9]{6,10}\/active$/.test(url.pathname)) {
