@@ -174,4 +174,37 @@ assert.match(String(calls.find((c) => c.method === 'answerCallbackQuery')!.body.
   assert.ok(kb.some((b: any) => /Do‘stlarga yuborish/.test(b.text) && /t\.me%2Fsellzen_ai%2F700/.test(b.url)), 'kanalda taklif o‘rniga ulashish tugmasi');
   assert.equal(kb.some((b: any) => b.callback_data === 'ginv:'), false);
 }
+// Kanalda natija yozilmay qolsa (Telegram «Too Many Requests»), o'yin qotib qolmaydi: natija keyinroq qayta yoziladi
+{
+  const d6 = createDb(':memory:');
+  ensureTelegramGroupTables(d6);
+  const c6: { method: string; body: Record<string, any> }[] = [];
+  let limit = '';
+  const api6 = async (method: string, body: Record<string, any>) => {
+    c6.push({ method, body });
+    if (method === 'editMessageText' && limit && /tugadi/.test(String(body.text))) throw new Error(limit);
+    return true;
+  };
+  const t0 = Date.UTC(2026, 11, 19, 5, 0);
+  const g = await startRace(d6, api6, 'ch:@sellzen_ai', '@sellzen_ai', true, t0, 'tr', { editMessageId: 900 });
+  limit = 'Telegram editMessageText: Too Many Requests: retry after 60';
+  let t = t0;
+  for (let i = 0; i < RACE_WORDS + 2 && activeRace(d6, 'ch:@sellzen_ai'); i++) { t += ROUND_MS + 1; await raceTick(d6, api6, t); }
+  assert.equal(activeRace(d6, 'ch:@sellzen_ai'), undefined, 'o‘yin yopildi');
+  const pending = () => Number((d6.prepare('SELECT final_pending FROM telegram_group_races WHERE id=?').get(g.id) as any).final_pending);
+  assert.equal(pending(), 1, 'natija yozilmadi — kutilmoqda');
+  c6.length = 0;
+  await raceTick(d6, api6, t + 5_000);
+  assert.equal(c6.length, 0, 'Telegram aytgan vaqtgacha qayta urinilmaydi');
+  limit = '';
+  await raceTick(d6, api6, t + 61_000);
+  assert.equal(pending(), 0, 'natija yozildi');
+  assert.match(String(c6.find((c) => c.method === 'editMessageText')!.body.text), /tugadi/);
+  // Admin postni o'chirib yuborgan bo'lsa: qayta urinish to'xtaydi
+  const g2 = await startRace(d6, api6, 'ch:@sellzen_ai', '@sellzen_ai', true, t + 120_000, 'tr', { editMessageId: 901 });
+  limit = 'Telegram editMessageText: Bad Request: message to edit not found';
+  t += 120_000;
+  for (let i = 0; i < RACE_WORDS + 2 && activeRace(d6, 'ch:@sellzen_ai'); i++) { t += ROUND_MS + 1; await raceTick(d6, api6, t); }
+  assert.equal(Number((d6.prepare('SELECT final_pending FROM telegram_group_races WHERE id=?').get(g2.id) as any).final_pending), 0);
+}
 console.log('groupRace: OK');

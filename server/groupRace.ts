@@ -39,12 +39,14 @@ export function ensureRaceTables(db: DatabaseSync): void {
   if (!cols.includes('skip')) db.exec('ALTER TABLE telegram_group_races ADD COLUMN skip TEXT');
   if (!cols.includes('kind')) db.exec("ALTER TABLE telegram_group_races ADD COLUMN kind TEXT NOT NULL DEFAULT 'tr'");
   if (!cols.includes('qs')) db.exec('ALTER TABLE telegram_group_races ADD COLUMN qs TEXT');
+  // Yakuniy natija xabarga yozilmay qolsa (Telegram cheklovi, tarmoq) — keyingi tekshiruvlarda qayta yoziladi
+  if (!cols.includes('final_pending')) db.exec('ALTER TABLE telegram_group_races ADD COLUMN final_pending INTEGER NOT NULL DEFAULT 0');
 }
 
 /** Guruhdagi oxirgi shuncha o'yin so'zlari yangi o'yinda qaytmaydi. */
 export const RACE_FRESH = 10;
 
-interface RaceRow { id: string; chat_ref: string; chat_id: string | null; message_id: number | null; seed: number; words: number; idx: number; round_started_at: number; active: number; created_at: number; finished_at: number | null; skip?: string | null; kind?: string | null; qs?: string | null }
+interface RaceRow { final_pending?: number; id: string; chat_ref: string; chat_id: string | null; message_id: number | null; seed: number; words: number; idx: number; round_started_at: number; active: number; created_at: number; finished_at: number | null; skip?: string | null; kind?: string | null; qs?: string | null }
 
 const parseSkip = (v: unknown): string[] => { try { const a = JSON.parse(String(v ?? '[]')); return Array.isArray(a) ? a.filter((x): x is string => typeof x === 'string') : []; } catch { return []; } };
 const kindOf = (r: RaceRow): RaceKind => isRaceKind(r.kind) ? r.kind : 'tr';
@@ -170,11 +172,40 @@ function load(db: DatabaseSync, id: string): RaceRow | undefined {
 }
 
 /** Keyingi so'zga o'tadi (bir vaqtda ikki marta o'tib ketmasligi uchun idx bo'yicha shartli). Oxirgisi bo'lsa — yakunlaydi. */
+/**
+ * O'yin xabarini yangilaydi. 2026-12-19: kanalda o'yin 8-savolda qotib, natija chiqmagan — Telegram tahrirni rad etgan (ko'p tahrir cheklovi),
+ * xato esa jim yutilgan edi. Endi sabab logga yoziladi; «retry after N» bo'lsa shu xabarga N soniyagacha qayta tahrir yuborilmaydi.
+ */
+const editPause = new Map<string, number>();
+const sleepMs = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+async function editRace(api: TgApi, body: { chat_id: string | number; message_id: number; text: string; reply_markup: unknown }, now = Date.now()): Promise<boolean> {
+  const key = `${body.chat_id}:${body.message_id}`;
+  if ((editPause.get(key) ?? 0) > now) return false;
+  try { await api('editMessageText', body); editPause.delete(key); return true; }
+  catch (e) {
+    const msg = String((e as Error)?.message ?? e);
+    // O'zgarmagan, o'chirilgan (admin qo'lda o'chirgan) yoki endi tahrirlab bo'lmaydigan xabar: qayta urinish kerak emas
+    if (/not modified|message to edit not found|MESSAGE_ID_INVALID|can't be edited/i.test(msg)) return true;
+    const wait = Number(msg.match(/retry after (\d+)/i)?.[1] ?? 0);
+    if (wait) editPause.set(key, now + wait * 1000);
+    console.warn('[telegram-race] o‘yin xabari yangilanmadi (%s): %s', key, msg.slice(0, 200));
+    return false;
+  }
+}
+async function writeFinal(db: DatabaseSync, api: TgApi, r: RaceRow, now: number): Promise<boolean> {
+  if (!r.chat_id || !r.message_id) return true;
+  const kb = isChannelRace(r.chat_ref) ? channelAgainKeyboard(kindOf(r), channelPostLink(r.chat_ref, r.message_id)) : raceAgainKeyboard(kindOf(r));
+  let ok = await editRace(api, { chat_id: r.chat_id, message_id: r.message_id, text: finalText(db, r, now), reply_markup: kb }, now);
+  // Natija eng muhim tahrir: qisqa cheklov bo'lsa bir marta kutib qayta urinamiz
+  const pause = (editPause.get(`${r.chat_id}:${r.message_id}`) ?? 0) - now;
+  if (!ok && pause > 0 && pause <= 15_000) { await sleepMs(pause + 300); ok = await editRace(api, { chat_id: r.chat_id, message_id: r.message_id, text: finalText(db, r, now), reply_markup: kb }); }
+  db.prepare('UPDATE telegram_group_races SET final_pending=? WHERE id=?').run(ok ? 0 : 1, r.id);
+  return ok;
+}
 async function finish(db: DatabaseSync, api: TgApi, r: RaceRow, now: number): Promise<boolean> {
   const done = db.prepare('UPDATE telegram_group_races SET active=0, finished_at=? WHERE id=? AND idx=? AND active=1').run(now, r.id, r.idx);
   if (!Number(done.changes)) return false;
-  const kb = isChannelRace(r.chat_ref) ? channelAgainKeyboard(kindOf(r), channelPostLink(r.chat_ref, r.message_id)) : raceAgainKeyboard(kindOf(r));
-  if (r.chat_id && r.message_id) await api('editMessageText', { chat_id: r.chat_id, message_id: r.message_id, text: finalText(db, r, now), reply_markup: kb }).catch(() => undefined);
+  await writeFinal(db, api, r, now);
   return true;
 }
 async function advance(db: DatabaseSync, api: TgApi, r: RaceRow, now: number): Promise<boolean> {
@@ -182,7 +213,7 @@ async function advance(db: DatabaseSync, api: TgApi, r: RaceRow, now: number): P
   const moved = db.prepare('UPDATE telegram_group_races SET idx=idx+1, round_started_at=? WHERE id=? AND idx=? AND active=1').run(now, r.id, r.idx);
   if (!Number(moved.changes)) return false;
   const next = load(db, r.id)!;
-  if (next.chat_id && next.message_id) await api('editMessageText', { chat_id: next.chat_id, message_id: next.message_id, text: raceText(db, next), reply_markup: raceMarkup(next) }).catch(() => undefined);
+  if (next.chat_id && next.message_id) await editRace(api, { chat_id: next.chat_id, message_id: next.message_id, text: raceText(db, next), reply_markup: raceMarkup(next) }, now);
   return true;
 }
 
@@ -191,6 +222,8 @@ export async function raceTick(db: DatabaseSync, api: TgApi, now = Date.now()): 
   const due = db.prepare('SELECT * FROM telegram_group_races WHERE active=1 AND round_started_at<=?').all(now - ROUND_MS) as unknown as RaceRow[];
   let n = 0;
   for (const r of due) if (await advance(db, api, r, now)) n++;
+  // Natijasi yozilmay qolgan o'yinlar (oxirgi 47 soat): yakuniy xabar qayta yoziladi
+  for (const r of db.prepare('SELECT * FROM telegram_group_races WHERE final_pending=1 AND active=0 AND finished_at>?').all(now - 47 * 3_600_000) as unknown as RaceRow[]) await writeFinal(db, api, r, now);
   return n;
 }
 
@@ -264,7 +297,7 @@ export async function answerRace(db: DatabaseSync, api: TgApi, q: any, canScore:
   if (points) {
     r = load(db, r.id)!;
     if (scored + 1 >= POINTS.length) await advance(db, api, r, now);
-    else if (r.chat_id && r.message_id) await api('editMessageText', { chat_id: r.chat_id, message_id: r.message_id, text: raceText(db, r), reply_markup: raceMarkup(r) }).catch(() => undefined);
+    else if (r.chat_id && r.message_id) await editRace(api, { chat_id: r.chat_id, message_id: r.message_id, text: raceText(db, r), reply_markup: raceMarkup(r) }, now);
     return { text: `✅ To‘g‘ri! +${points} ball` };
   }
   return { text: correct ? 'To‘g‘ri, lekin 3 kishi sizdan oldin topdi. Keyingisida tezroq!' : '❌ Noto‘g‘ri. Keyingi savolda omad!' };

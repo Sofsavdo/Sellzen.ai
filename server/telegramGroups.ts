@@ -6,6 +6,7 @@ import { tracksOf } from './pricing';
 import { TZ_OFFSET_MS, tzDay } from './day';
 import { addPack } from './packs';
 import { grantPlanDiscount } from './promo';
+import { ensureChannelGamesTables, replaceGamesPost } from './channelGamesDaily';
 import { CHANNEL_GAMES_TEXT, CHANNEL_RACE_PREFIX, GROUP_INVITE_DATA, RACE_MENU, RACE_PREFIX, RACE_START, allGamesKeyboard, answerRace, ensureRaceTables, gameButtons, kindOfStart, showGameList, startRace } from './groupRace';
 
 const DAY = 86_400_000;
@@ -193,7 +194,10 @@ export async function postChannelGames(db: DatabaseSync, api: (method: string, b
   const cfg = listTelegramGroups(db).find((g) => g.enabled);
   if (!cfg) throw new ApiError(404, 'Yoqilgan guruh sozlamasi yo‘q');
   const sent = await api('sendMessage', { chat_id: cfg.channelRef, text: CHANNEL_GAMES_TEXT, reply_markup: allGamesKeyboard() }) as { message_id?: number };
-  return { channelRef: cfg.channelRef, messageId: Number(sent?.message_id ?? 0) };
+  const messageId = Number(sent?.message_id ?? 0);
+  ensureChannelGamesTables(db);
+  await replaceGamesPost(db, api, cfg.channelRef, messageId).catch((e) => console.warn('[channel-games] eski postlar:', (e as Error).message));
+  return { channelRef: cfg.channelRef, messageId };
 }
 
 const memberCache = new Map<string, { ok: boolean; at: number }>();

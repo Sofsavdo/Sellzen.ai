@@ -101,4 +101,27 @@ ensureTelegramPollTables(db2);
 assert.equal(seedAudiencePolls(db2, chat, T0 + 1), 0, 'o‘chirilgani qaytib kelmaydi');
 assert.equal(listPolls(db2, chat).length, 5);
 assert.deepEqual(audienceSchedule(Date.UTC(2026, 11, 18, 19, 0), 2), [Date.UTC(2026, 11, 19, 3), Date.UTC(2026, 11, 19, 6)], 'kechasi yoqilsa ertalabdan boshlanadi');
+// Shu chatda bitta so'rovnoma: yangisi chiqqach eskisi yopiladi (natija saqlanadi) va xabari o'chiriladi
+{
+  const d3 = createDb(':memory:');
+  ensureTelegramPollTables(d3);
+  const c3: { method: string; body: Record<string, unknown> }[] = [];
+  let m = 500;
+  const api3 = async (method: string, body: Record<string, unknown>) => {
+    c3.push({ method, body });
+    if (method === 'sendPoll') { m++; return { message_id: m, chat: { id: -100777 }, poll: { id: `tg${m}` } }; }
+    if (method === 'stopPoll') return { options: [{ voter_count: 2 }, { voter_count: 1 }], total_voter_count: 3 };
+    return true;
+  };
+  const a = createPoll(d3, chat, { question: 'Birinchi?', options: ['Ha', 'Yo‘q'] }, 1);
+  const b = createPoll(d3, chat, { question: 'Ikkinchi?', options: ['Ha', 'Yo‘q'] }, 2);
+  await postPoll(d3, api3, a.id, 10);
+  assert.equal(c3.some((c) => c.method === 'deleteMessage'), false, 'birinchisida o‘chiradigan narsa yo‘q');
+  await postPoll(d3, api3, b.id, 20);
+  assert.ok(c3.some((c) => c.method === 'stopPoll' && c.body.message_id === 501), 'eskisi avval yopildi');
+  assert.ok(c3.some((c) => c.method === 'deleteMessage' && c.body.message_id === 501), 'eskisi o‘chirildi');
+  const old = listPolls(d3, chat).find((x) => x.id === a.id)!;
+  assert.equal(old.status, 'closed'); assert.deepEqual(old.votes, [2, 1], 'natija saqlandi');
+  assert.equal(listPolls(d3, chat).find((x) => x.id === b.id)!.status, 'open');
+}
 console.log('telegramPolls.test: OK');

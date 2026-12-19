@@ -129,7 +129,25 @@ export async function postPoll(db: DatabaseSync, api: TgApi, id: string, now = D
     const why = String((e as Error).message).slice(0, 160);
     throw new ApiError(502, p.target === 'channel' ? `Kanalga yuborilmadi: ${why}` : `Guruhga yuborilmadi: ${why}`);
   }
+  await replaceOldPolls(db, api, p.id, now).catch((e) => console.warn('[telegram-poll] eski so‘rovnomalar:', (e as Error).message));
   return get(db, p.id);
+}
+
+/**
+ * Shu chatda bitta so'rovnoma turadi (egasi, 2026-12-19: «o'yinlar va so'rovnomalar keyingisi kelsa oldingisi o'chiriladi»):
+ * yangisi chiqqach eskisi avval yopiladi (natijasi saqlanib, logga yoziladi), keyin xabari o'chiriladi.
+ */
+async function replaceOldPolls(db: DatabaseSync, api: TgApi, keepId: string, now: number): Promise<number> {
+  const cur = db.prepare('SELECT chat_id FROM telegram_group_polls WHERE id=?').get(keepId) as { chat_id: string | null } | undefined;
+  if (!cur?.chat_id) return 0;
+  let removed = 0;
+  for (const o of db.prepare('SELECT id, status, chat_id, message_id FROM telegram_group_polls WHERE chat_id=? AND id<>? AND message_id IS NOT NULL').all(cur.chat_id, keepId) as { id: string; status: string; chat_id: string; message_id: number }[]) {
+    if (o.status === 'open') await closePoll(db, api, o.id, now).catch((e) => console.warn('[telegram-poll] eski so‘rovnoma yopilmadi:', (e as Error).message));
+    try { await api('deleteMessage', { chat_id: o.chat_id, message_id: o.message_id }); removed++; }
+    catch (e) { if (!/not found|MESSAGE_ID_INVALID|message to delete|can't be deleted/i.test((e as Error).message)) { console.warn('[telegram-poll] eski so‘rovnoma o‘chmadi, keyingisida qayta uriniladi:', (e as Error).message); continue; } }
+    db.prepare('UPDATE telegram_group_polls SET message_id=NULL, updated_at=? WHERE id=?').run(now, o.id);
+  }
+  return removed;
 }
 
 function applyResults(db: DatabaseSync, id: string, poll: { options?: { voter_count?: number }[]; total_voter_count?: number }, now: number): void {
