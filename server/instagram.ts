@@ -374,8 +374,9 @@ export async function postStory(db: DatabaseSync, d: IgDeps, slotKey: string, sl
 
 /** public/ig/reels/NN.mp4 — 1080×1920, H.264/AAC. Tartib: kuniga bittadan, ro'yxatdagi navbat bilan; tugagach to'xtaydi. */
 export interface VideoItem { n: string; hook: string; caption: string }
-const VIDEOS: { tail: string; videos: VideoItem[] } = JSON.parse(readFileSync(new URL('./instagramVideos.json', import.meta.url), 'utf8'));
+const VIDEOS: { tail: string; tgTail: string; videos: VideoItem[] } = JSON.parse(readFileSync(new URL('./instagramVideos.json', import.meta.url), 'utf8'));
 export const VIDEO_SERIES: readonly VideoItem[] = VIDEOS.videos;
+export const VIDEO_TG_TAIL = VIDEOS.tgTail;
 export const VIDEO_REEL_HOUR = 19;
 export const VIDEO_STORY_AT = { hour: 19, minute: 30 };
 const videoCaption = (v: VideoItem) => [v.hook, v.caption, VIDEOS.tail, COPY.hashtags].join('\n\n');

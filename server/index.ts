@@ -74,7 +74,8 @@ import { raceTick } from './groupRace';
 import { channelGamesSettings, channelGamesTick, ensureChannelGamesTables, lastChannelGamesPost, updateChannelGamesSettings } from './channelGamesDaily';
 import { adminTgIds, approveEntry, contestConfig, ensureContestTables, handleContestUpdate, listEntries, postAnnouncement, postWinners, ranking, recheckTopLikers, rejectEntry, setDisqualified, startNewRound, updateContestConfig, type ContestDeps } from './contest';
 import { dailyPreview, dailySettings, dailyStats, dailyTick, ensureDailyTables, handleDailyCallback, recordDailyClick, updateDailySettings } from './dailyPost';
-import { ensureInstagramTables, igAdminView, igConfigFromEnv, igPostNow, igStoryNow, igTick, syncInsights, syncStories, tokenInfo, updateIgSettings } from './instagram';
+import { ensureInstagramTables, igAdminView, igConfigFromEnv, igPostNow, igSettings, igStoryNow, igTick, syncInsights, syncStories, tokenInfo, updateIgSettings } from './instagram';
+import { channelVideoTick, ensureChannelVideoTables } from './channelVideo';
 import { tierRewardText, activeInviterStats, activeTelegramReferralTerms, announceWinnersTick, buildWinnersPost, publishWinners, postGroupMenu, startGroupQuiz, startGroupRace, createGroupInvite, postChannelGames, ensureTelegramGroupTables, handleTelegramGroupUpdate, liftLegacyMutes, listTelegramGroups, reconcileTelegramGroupRewards, sweepTempMessages, telegramReferralCampaign, groupMembership, updateTelegramGroup, verifyGroupSubscription } from './telegramGroups';
 import { packLeft, publicPacks, takePack } from './packs';
 import { ensureTasteTable, tasteView, tasteVoiceLeft } from './taste';
@@ -162,6 +163,7 @@ ensureTelegramGroupTables(db); // Sellzen Telegram guruh moderatsiyasi va taklif
 ensureDailyTables(db); // kanal va guruhga kunlik chorlov xabari (soat 20:00)
 ensureChannelGamesTables(db); // kanalga har kuni o'yinlar posti (standart 10:00)
 ensureInstagramTables(db); // Instagram: kunlik post (admin yoqsa) va profil tahlili
+ensureChannelVideoTables(db); // Telegram kanalga kunlik video (19:00), Instagram video seriyasi bilan bir xil
 ensureTelegramPollTables(db); // guruh so'rovnomalari (admin panel)
 ensureContestTables(db); // kanaldagi rasm konkursi
 { const g = listTelegramGroups(db)[0]; if (g) { const n = seedAudiencePolls(db, g.chatRef); if (n) console.log('[telegram-poll] auditoriya so‘rovnomasi: %d ta qoralama qo‘shildi (kanal, har 3 soatda bittadan, har biri 12 soat)', n); } }
@@ -346,6 +348,8 @@ if (bot) {
   setInterval(() => {
     if (dailyBusy) return; dailyBusy = true;
     void dailyTick(db, dailyDeps(), listTelegramGroups(db)).then((n) => { if (n) console.log('[daily-post] kunlik xabar yuborildi: %d', n); })
+      .then(() => igSettings(db).videos ? channelVideoTick(db, dailyDeps().api, listTelegramGroups(db).filter((g) => g.enabled && g.channelRef).map((g) => g.channelRef), bot.publicUrl, botUsername) : 0)
+      .then((n) => { if (n) console.log('[channel-video] kanalga video yuborildi: %d', n); })
       .catch((e) => console.warn('[daily-post]', (e as Error).message)).finally(() => { dailyBusy = false; });
   }, 5 * 60_000).unref();
   // Kanalga har kuni o'yinlar posti (admin paneldagi soatda, standart 10:00 Toshkent vaqti)
