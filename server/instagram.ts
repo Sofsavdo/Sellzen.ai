@@ -412,6 +412,28 @@ export async function videoTick(db: DatabaseSync, d: IgDeps, now = Date.now()): 
   return { reel, story };
 }
 
+/** Admin uchun video seriya holati: Instagram Reels va Telegram kanal videolari — nechtasi chiqdi, keyingisi, oxirgi xato. */
+export interface VideoSeriesView {
+  total: number;
+  ig: { published: number; failed: number; next: { n: string; hook: string } | null; last: { n: string; status: string; at: number; error: string | null; permalink: string | null } | null };
+  tg: { sent: number; failed: number; last: { n: string; status: string; at: number; error: string | null; chat: string } | null };
+}
+export function videoSeriesView(db: DatabaseSync): VideoSeriesView {
+  const num = (image: string) => image.replace(/^reels\//, '').replace(/\.mp4$/, '');
+  const igRows = db.prepare("SELECT image, status, error, permalink, at FROM ig_posts WHERE kind='reel' AND slot_key LIKE 'v:%' ORDER BY at DESC").all() as { image: string; status: string; error: string | null; permalink: string | null; at: number }[];
+  const nx = nextVideo(db);
+  let tgRows: { video: string; status: string; error: string | null; chat: string; at: number }[] = [];
+  try { tgRows = db.prepare('SELECT video, status, error, chat, at FROM telegram_video_posts ORDER BY at DESC').all() as typeof tgRows; } catch { /* jadval hali yo'q */ }
+  const l = igRows[0], t = tgRows[0];
+  return {
+    total: VIDEO_SERIES.length,
+    ig: { published: new Set(igRows.filter((r) => r.status === 'published').map((r) => r.image)).size, failed: igRows.filter((r) => r.status === 'failed').length,
+      next: nx ? { n: nx.n, hook: nx.hook } : null, last: l ? { n: num(l.image), status: l.status, at: l.at, error: l.error, permalink: l.permalink } : null },
+    tg: { sent: new Set(tgRows.filter((r) => r.status === 'sent').map((r) => r.video)).size, failed: tgRows.filter((r) => r.status === 'failed').length,
+      last: t ? { n: t.video, status: t.status, at: t.at, error: t.error, chat: t.chat } : null },
+  };
+}
+
 // ---------- Tahlil ----------
 
 /** Post turi bo'yicha so'raladigan ko'rsatkichlar (Instagram har turga har xil ruxsat beradi). */

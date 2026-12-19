@@ -9,6 +9,8 @@ interface Card { id: string; number: string; numberFmt: string; label: string; e
 interface Notice { id: number; source: string; at: number; direction: string | null; amount: number | null; outcome: string | null; text: string }
 interface Overview {
   ready: boolean;
+  /** Karta usuli mijozga ko'rsatiladimi (TezCheck ulangan bo'lsa faqat PAY_CARD_FALLBACK=1 da). */
+  offered?: boolean; tezcheck?: boolean;
   config: { mode: string; strategy: string; reservePct: number; holder?: string; windowMin: number; sources: string[]; legacyCard: string };
   telegram: { configured: boolean; apiReady: boolean; source: 'env' | 'admin' | null; canStore: boolean; state: string; since: number; error: string; lastNoticeAt: number };
   cards: Card[]; notices: Notice[];
@@ -112,7 +114,25 @@ export function OwnPayPanel() {
     try { apply(await call<Overview>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) })); setMsg(ok ? { ok: true, text: ok } : null); } catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
   };
   useEffect(() => { void call<Overview>('/api/admin/pay/own').then(apply).catch((e: Error) => setMsg({ ok: false, text: e.message })); }, []);
-  useEffect(() => { const t = setInterval(() => { void call<Overview>('/api/admin/pay/own').then((o) => setOv(o)).catch(() => undefined); }, 15_000); return () => clearInterval(t); }, []);
+  const [open, setOpen] = useState(false);
+  const shown = !!ov && (ov.offered !== false || open);
+  // Faqat panel ko'rinib turganda va brauzer oynasi ochiq bo'lsa yangilanadi (avval har 15 soniyada doim so'rov ketardi).
+  useEffect(() => {
+    if (!shown) return;
+    const t = setInterval(() => { if (document.visibilityState === 'visible') void call<Overview>('/api/admin/pay/own').then((o) => setOv(o)).catch(() => undefined); }, 15_000);
+    return () => clearInterval(t);
+  }, [shown]);
+  if (ov && !shown) return (
+    <section className="card">
+      <div className="row" style={{ justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div style={{ minWidth: 0 }}>
+          <h3 style={{ margin: 0 }}>{L('Kartaga o‘tkazma')}</h3>
+          <p className="muted" style={{ margin: '4px 0 0', fontSize: 13 }}>{ov.tezcheck ? L('O‘chiq: mijozlar faqat TezCheck (Click/Payme) orqali to‘laydi. Kartani qaytarish uchun Railway’da PAY_CARD_FALLBACK=1 qo‘yiladi.') : L('O‘chiq: mijozlarga karta ko‘rsatilmayapti.')}</p>
+        </div>
+        <button type="button" className="btn sm" onClick={() => setOpen(true)}>{L('Sozlamalarni ochish')}</button>
+      </div>
+    </section>
+  );
   if (!ov) return <section className="card"><h3 style={{ marginTop: 0 }}>{L('O‘z karta-to‘lov (Hamyon’siz)')}</h3>{msg ? <p className="notice">{msg.text}</p> : <p className="muted">{L('Yuklanmoqda…')}</p>}</section>;
   const tg = ov.telegram;
   const reload = (): void => { void call<Overview>('/api/admin/pay/own').then(apply).catch(() => undefined); };

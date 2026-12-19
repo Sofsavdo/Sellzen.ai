@@ -131,6 +131,14 @@ export async function tgApi<T = unknown>(token: string, method: string, body: un
   return j.result as T;
 }
 
+/** Admin paneldagi holat tekshiruvlari uchun: Telegram javob bermasa ms dan keyin to'xtaydi (kutish cheksiz cho'zilmasin).
+ *  Oddiy tgApi'da chegara yo'q, chunki sendVideo/sendPhoto URL orqali uzoq ishlashi mumkin. */
+export function tgApiQuick<T = unknown>(token: string, method: string, body: unknown, ms = 5000): Promise<T> {
+  return tgApi<T>(token, method, body, (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(ms) }));
+}
+/** Bot id tokenning birinchi qismida turadi (123456:ABC…), getMe so'rovi shart emas. */
+export const botIdFromToken = (token: string): number | null => { const n = Number(token.split(':')[0]); return Number.isSafeInteger(n) && n > 0 ? n : null; };
+
 /** Mini App havolasi: ?tg=1 Telegram rejimini yoqadi, r= — ochiladigan sahifa. */
 export const appUrl = (publicUrl: string, route = '/', ref?: string, lang?: string): string => `${publicUrl}/?tg=1&r=${encodeURIComponent(route)}${ref ? `&ref=${encodeURIComponent(ref)}` : ''}${lang && /^(uz|en|ru|kk|ky|tg)$/.test(lang) ? `&lang=${lang}` : ''}`;
 

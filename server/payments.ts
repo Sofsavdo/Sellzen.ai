@@ -36,6 +36,8 @@ export function view(p: PaymentRow, now = Date.now()) {
   return { id: p.id, status: p.status, method, track: p.track, days: p.days, amount: p.amount, list_amount: p.list_amount ?? null, promo_pct: p.promo_pct ?? null, pay_amount: p.hamyon_amount, card: method === 'tez' ? null : p.card, pay_url: method === 'tez' ? p.pay_url ?? null : null, expire_at: exp, expires_in: exp ? Math.max(0, exp - Math.floor(now / 1000)) : 0 };
 }
 
+/** Bitta to'lov qatori (admin: qo'lda tasdiqlashdan oldin provayderdan tekshirish uchun). */
+export const getPayment = (db: DatabaseSync, id: string): PaymentRow | undefined => get(db, id);
 const get = (db: DatabaseSync, id: string): PaymentRow | undefined => db.prepare('SELECT * FROM payments WHERE id = ?').get(id) as PaymentRow | undefined;
 
 /** Obunani `days` kunga uzaytiradi (amaldagi muddat tugagandan keyin boshlanadi). */
@@ -288,7 +290,7 @@ export function listPayments(db: DatabaseSync, f: { group?: string; track?: stri
   const g = (f.group ?? '') as PayGroup;
   const cond = g && GROUP_SQL[g as Exclude<PayGroup, ''>];
   const limit = Math.max(1, Math.min(1000, Math.floor(f.limit ?? 300)));
-  const rows = db.prepare(`SELECT p.id, p.player_id AS playerId, pl.nickname, p.track, p.days, p.amount, p.hamyon_amount, p.status, p.note, p.error, p.created_at, p.paid_at, p.claimed_at, p.promo_code ${base}${cond ? `${where.length ? ' AND' : ' WHERE'} ${cond}` : ''} ORDER BY p.created_at DESC LIMIT ?`).all(...args, limit);
+  const rows = db.prepare(`SELECT p.id, p.player_id AS playerId, pl.nickname, p.track, p.days, p.amount, p.hamyon_amount, p.status, p.note, p.error, p.created_at, p.paid_at, p.claimed_at, p.promo_code, CASE WHEN substr(p.hamyon_payment_id, 1, 3) = 'tz_' THEN 'tez' ELSE 'card' END AS method ${base}${cond ? `${where.length ? ' AND' : ' WHERE'} ${cond}` : ''} ORDER BY p.created_at DESC LIMIT ?`).all(...args, limit);
   return { payments: rows, counts, total: cond ? counts[g as Exclude<PayGroup, ''>] : counts.all };
 }
 export const recent = (db: DatabaseSync, limit = 100) => db.prepare('SELECT p.id, pl.nickname, p.track, p.days, p.amount, p.hamyon_amount, p.status, p.note, p.error, p.created_at, p.paid_at, p.claimed_at FROM payments p JOIN players pl ON pl.id = p.player_id ORDER BY p.created_at DESC LIMIT ?').all(limit);
