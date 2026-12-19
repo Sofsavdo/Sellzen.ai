@@ -243,10 +243,11 @@ def prep_line(spec, ln, i, workdir):
     raw = os.path.join(spec['rawDir'], ln['src'][0] + '.mp3'); a, b = ln['src'][1], ln['src'][2]
     out = os.path.join(workdir, f'line{i:02d}.wav')
     af = 'afade=t=in:d=0.03'
-    if ln['who'] == 'learner': af = PHONE + ',' + af
+    phone = ln['who'] == 'learner' and spec.get('phone', False)  # 2026-12-19: user preferred clean learner audio like video 1
+    if phone: af = PHONE + ',' + af
     if ln.get('beep'): af += f",volume=enable='between(t,{ln['beep'][0]},{ln['beep'][1]})':volume=0"
     cmd = ['ffmpeg', '-v', 'error', '-y', '-ss', str(a), '-to', str(b), '-i', raw]
-    if ln['who'] == 'learner':
+    if phone:
         cmd += ['-f', 'lavfi', '-i', f'anoisesrc=color=pink:amplitude=0.006:duration={b - a + 0.1:.2f}',
                 '-filter_complex', f'[0:a]aresample=44100,{af}[v];[1:a]aresample=44100,lowpass=f=1800[n];[v][n]amix=inputs=2:normalize=0:duration=first,aformat=channel_layouts=mono[o]', '-map', '[o]']
     else:
