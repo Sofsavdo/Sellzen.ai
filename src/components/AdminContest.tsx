@@ -27,7 +27,7 @@ function PhotoThumb({ id }: { id: number }) {
     void fetch(`/api/admin/contest/photo/${id}`, { headers: { 'x-token': getAccount()?.token ?? '' } }).then((r) => r.ok ? r.blob() : null).then((b) => { if (b) { url = URL.createObjectURL(b); setSrc(url); } }).catch(() => undefined);
     return () => { if (url) URL.revokeObjectURL(url); };
   }, [id]);
-  return src ? <img src={src} alt="" style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 8 }} /> : <div style={{ width: 72, height: 72, borderRadius: 8, background: 'var(--surface-2, #eee)' }} />;
+  return src ? <img className="contest-thumb" src={src} alt="" loading="lazy" /> : <div className="contest-thumb" />;
 }
 
 export function AdminContest() {
@@ -143,17 +143,23 @@ export function AdminContest() {
       </div>
       {shown.length === 0 && <p className="muted">{L('Hozircha rasm yo‘q.')}</p>}
       <div style={{ display: 'grid', gap: 10 }}>
-        {shown.map((e) => <div key={e.id} className="limit-row" style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+        {shown.map((e) => <div key={e.id} className="contest-entry">
           <PhotoThumb id={e.id} />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <b>{e.number ? `№${e.number} · ` : ''}{e.fullName}</b> <span className="muted">· {e.region}{e.username ? ` · @${e.username}` : ''}</span>
+          <div className="contest-entry-info">
+            <b className="contest-entry-name">{e.number ? `№${e.number} · ` : ''}{e.fullName}</b>
+            <div className="muted">{e.region}{e.username ? ` · @${e.username}` : ''}</div>
             <div className="muted">{statusText[e.status]}{place(e.id) ? ` · ${L('{0}-o‘rin', [place(e.id)!])}` : ''}{e.reason ? ` · ${e.reason}` : ''}</div>
-            {(e.status === 'approved' || e.status === 'disqualified') && <div>
-              ❤️ <b>{e.stats.valid}</b> {L('haqiqiy')} · {L('jami')} {e.stats.total} · {L('chiqib ketgan')} {e.stats.left} · {L('yangi qo‘shilgan')} {e.stats.fresh} · {L('username’siz')} {e.stats.noUsername} · {L('10 daqiqada eng ko‘p')} {e.stats.peak10}
-              {e.stats.suspicious && <b style={{ color: 'var(--danger, #c00)' }}> · {L('shubhali')}</b>}
-            </div>}
           </div>
-          <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          {(e.status === 'approved' || e.status === 'disqualified') && <div className="contest-entry-stats">
+            <span className="chip">❤️ <b>{e.stats.valid}</b> {L('haqiqiy')}</span>
+            <span className="chip">{L('jami')} {e.stats.total}</span>
+            <span className="chip">{L('chiqib ketgan')} {e.stats.left}</span>
+            <span className="chip">{L('yangi qo‘shilgan')} {e.stats.fresh}</span>
+            <span className="chip">{L('username’siz')} {e.stats.noUsername}</span>
+            <span className="chip">{L('10 daqiqada eng ko‘p')} {e.stats.peak10}</span>
+            {e.stats.suspicious && <span className="chip contest-entry-flag">{L('shubhali')}</span>}
+          </div>}
+          <div className="contest-entry-actions">
             {e.link && <a className="btn sm" href={e.link} target="_blank" rel="noreferrer">{L('Postni ochish')}</a>}
             {(e.status === 'pending' || e.status === 'rejected') && <button className="btn sm primary" disabled={busy} onClick={() => act(e, 'approve')}>{L('Kanalga chiqarish')}</button>}
             {e.status === 'pending' && <button className="btn sm" disabled={busy} onClick={() => act(e, 'reject')}>{L('Rad etish')}</button>}

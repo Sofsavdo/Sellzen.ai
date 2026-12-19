@@ -2493,3 +2493,14 @@ body.has-planrun main.container:has(> .home) { padding-bottom: 96px; }
 #root > main.container { flex: 1 0 auto; width: 100%; min-height: 0; }
 #root > .site-footer { flex: none; }
 @media (max-width: 979px) { #root { min-height: calc(100vh - 66px - env(safe-area-inset-bottom)); min-height: calc(100svh - 66px - env(safe-area-inset-bottom)); } }
+
+/* Admin → konkurs ishtirokchilari: telefonda ism tor ustunga siqilib qolmasin (rasm + ma'lumot yuqorida, belgilar va tugmalar pastda, to'liq kenglikda). */
+.contest-entry { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px 12px; align-items: start; padding: 12px; border-radius: 16px; background: var(--surface-2); }
+.contest-thumb { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; background: var(--surface); display: block; }
+.contest-entry-info { min-width: 0; display: grid; gap: 2px; font-size: 14px; }
+.contest-entry-name { font-size: 15px; overflow-wrap: anywhere; }
+.contest-entry-stats { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.contest-entry-stats .chip { cursor: default; height: auto; min-height: 28px; padding: 4px 10px; font-size: 12.5px; white-space: nowrap; }
+.contest-entry-flag { color: var(--danger, #c0392b); font-weight: 700; }
+.contest-entry-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+@media (min-width: 900px) { .contest-entry { grid-template-columns: 72px minmax(0, 1fr) auto; } .contest-entry-actions { grid-column: 3; grid-row: 1; justify-content: flex-end; } }
