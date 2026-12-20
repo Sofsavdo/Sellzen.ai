@@ -112,6 +112,11 @@ ${o.ld.map((x) => `<script type="application/ld+json">${json(x)}</script>`).join
 }
 const altsFor = (slug?: string): Record<string, string> => ({ ...Object.fromEntries(LANGS.map((l) => [l, url(l, slug)])), 'x-default': url('uz', slug) });
 
+/** Maqola tilidagi huquqiy sahifalar (gen.ts LEGAL_PATHS bilan bir xil): ilgari en/kk/ky/tg o'zbekcha sahifaga ketardi. */
+const LEGAL_HREF: Record<'privacy' | 'terms', Record<Lang6, string>> = {
+  privacy: { uz: '/maxfiylik', ru: '/ru/konfidentsialnost', en: '/en/privacy', kk: '/kk/qupiyalyq', ky: '/ky/kupuyaluuluk', tg: '/tg/mahfiyat' },
+  terms: { uz: '/shartlar', ru: '/ru/usloviya', en: '/en/terms', kk: '/kk/sharttar', ky: '/ky/sharttar', tg: '/tg/shartho' },
+};
 function frame(lang: Lang6, slug: string | undefined, inner: string): string {
   const u = UI[lang];
   const langNav = `<details class="lang-pick"><summary aria-label="${esc(u.langLabel)}: ${NAME[lang]}">${flag(lang)}<b>${lang.toUpperCase()}</b></summary><ul class="lang-menu" aria-label="${esc(u.langLabel)}">${LANGS.map((l) => `<li><a href="${artPath(l, slug)}" hreflang="${l}" lang="${l}" data-l="${l}"${l === lang ? ' class="on" aria-current="true"' : ''}>${flag(l)}<b>${l.toUpperCase()}</b><span>${NAME[l]}</span></a></li>`).join('')}</ul></details>`;
@@ -121,7 +126,7 @@ function frame(lang: Lang6, slug: string | undefined, inner: string): string {
 ${inner}
 <section class="card cta"><h2>${u.ctaH}</h2><p>${u.ctaP}</p><a class="btn" href="/#/placement" onclick="try{navigator.sendBeacon('/api/event',new Blob(['{&quot;name&quot;:&quot;seo_cta&quot;}'],{type:'application/json'}))}catch(e){}">${u.ctaB}</a></section>
 </main>
-<footer><a class="logo" href="/" aria-label="Sellzen">${LOGO_SVG}<span class="word">SELLZEN<em>.UZ</em></span></a><p>${u.tag}</p><p><a href="/#/">${u.footApp}</a><a href="/#/placement">${u.footTest}</a><a href="/#/pricing">${u.footPricing}</a><a href="https://t.me/Sellzenbot" rel="noopener">${u.footBot}</a><a href="${lang === 'ru' ? '/ru/konfidentsialnost' : '/maxfiylik'}">${u.footLegal[0]}</a><a href="${lang === 'ru' ? '/ru/usloviya' : '/shartlar'}">${u.footLegal[1]}</a></p></footer>
+<footer><a class="logo" href="/" aria-label="Sellzen">${LOGO_SVG}<span class="word">SELLZEN<em>.UZ</em></span></a><p>${u.tag}</p><p><a href="/#/">${u.footApp}</a><a href="/#/placement">${u.footTest}</a><a href="/#/pricing">${u.footPricing}</a><a href="https://t.me/Sellzenbot" rel="noopener">${u.footBot}</a><a href="${LEGAL_HREF.privacy[lang]}">${u.footLegal[0]}</a><a href="${LEGAL_HREF.terms[lang]}">${u.footLegal[1]}</a></p></footer>
 <script>${SCRIPT(lang)}</script>
 </body>
 </html>
