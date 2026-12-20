@@ -391,6 +391,33 @@ export function nextVideo(db: DatabaseSync): VideoItem | null {
 }
 const videoPost = (v: VideoItem): IgPost => ({ kind: 'reel', hookId: `reel-${v.n}`, hook: v.hook, image: `reels/${v.n}.mp4`, caption: videoCaption(v), video: true });
 
+// ---------- Video seriya 2 (2026-12-21, egasi: «Shu holatida post shaklida har kuni soat 15:00 ga joyla») ----------
+// public/ig/reels2/NN.mp4 — har kuni 15:00 da bittadan Reels (lentaga ham), story'siz. Chiqmasa 19:00 gacha qayta uriniladi.
+const VIDEOS2: { videos: VideoItem[] } = JSON.parse(readFileSync(new URL('./instagramVideos2.json', import.meta.url), 'utf8'));
+export const VIDEO_SERIES2: readonly VideoItem[] = VIDEOS2.videos;
+export const VIDEO2_HOUR = 15;
+export const VIDEO2_LAST_HOUR = 19;
+export function nextVideo2(db: DatabaseSync): VideoItem | null {
+  const used = new Set((db.prepare("SELECT image FROM ig_posts WHERE kind='reel' AND status IN ('published','unknown','pending')").all() as { image: string }[]).map((r) => r.image));
+  return VIDEO_SERIES2.find((v) => !used.has(`reels2/${v.n}.mp4`)) ?? null;
+}
+const videoPost2 = (v: VideoItem): IgPost => ({ kind: 'reel', hookId: `reel2-${v.n}`, hook: v.hook, image: `reels2/${v.n}.mp4`, caption: videoCaption(v), video: true });
+
+/** Bugungi 2-seriya Reels (15:00). Story chiqarilmaydi. */
+export async function videoTick2(db: DatabaseSync, d: IgDeps, now = Date.now()): Promise<{ reel: boolean }> {
+  const hour = new Date(now + TZ_OFFSET_MS).getUTCHours(); const day = tzDay(now); const key = `v2:${day}`;
+  if (hour < VIDEO2_HOUR || hour >= VIDEO2_LAST_HOUR) return { reel: false };
+  const failed = db.prepare("SELECT id, attempts, at, image FROM ig_posts WHERE slot_key=? AND status='failed'").get(key) as { id: string; attempts: number; at: number; image: string } | undefined;
+  if (failed && failed.attempts >= MAX_ATTEMPTS && now - failed.at >= VIDEO_RETRY_GAP_MS) db.prepare('UPDATE ig_posts SET attempts=? WHERE id=?').run(MAX_ATTEMPTS - 1, failed.id);
+  if (hour !== VIDEO2_HOUR && !failed) return { reel: false };
+  const v = db.prepare('SELECT 1 FROM ig_posts WHERE slot_key=?').get(key) ? null : nextVideo2(db);
+  const item = v ?? (failed ? VIDEO_SERIES2.find((x) => `reels2/${x.n}.mp4` === failed.image) ?? null : null);
+  if (!item) return { reel: false };
+  const r = await publishSlot(db, d, key, 'feed', () => videoPost2(item), () => {}, now);
+  if (r.error) console.warn('[instagram] reel2 failed: %s', r.error);
+  return { reel: r.posted };
+}
+
 /** Bugungi Reels (19:00) va o'sha videoning story'si (19:30). Reels chiqmagan kuni story ham chiqmaydi. */
 export async function videoTick(db: DatabaseSync, d: IgDeps, now = Date.now()): Promise<{ reel: boolean; story: boolean }> {
   const t = new Date(now + TZ_OFFSET_MS); const hour = t.getUTCHours(), minute = t.getUTCMinutes(); const day = tzDay(now);
@@ -606,6 +633,10 @@ export async function igTick(db: DatabaseSync, d: IgDeps, now = Date.now()): Pro
   if (s.videos) {
     const v = await videoTick(db, d, now).catch((e) => { console.warn('[instagram] video tick: %s', (e as Error).message.slice(0, 300)); return { reel: false, story: false }; });
     posted = posted || v.reel; story = story || v.story;
+  }
+  if (s.videos) {
+    const v2 = await videoTick2(db, d, now).catch((e) => { console.warn('[instagram] video2 tick: %s', (e as Error).message.slice(0, 300)); return { reel: false }; });
+    posted = posted || v2.reel;
   }
   let synced = false;
   const last = getState(db, 'last_sync');

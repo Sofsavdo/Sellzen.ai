@@ -5,7 +5,7 @@ import { DAILY_KINDS } from './dailyPost';
 import {
   COPY, buildIgPost, currentToken, ensureInstagramTables, hookOf, igAdminView, igAnalytics, igConfigFromEnv, igPostNow, igSettings, igTick,
   cleanToken, resolveAccount, type IgApi, IG_ROTATION, STORY_ORDER, buildIgStory, igKindForDay, igStoryNow, parseBreakdown, postStory, syncStories, type IgKind,
-  pickQuestion, postToInstagram, refreshTokenIfDue, tokenKind, updateIgSettings, type Fetch, type IgConfig, VIDEO_SERIES, videoTick,
+  pickQuestion, postToInstagram, refreshTokenIfDue, tokenKind, updateIgSettings, type Fetch, type IgConfig, VIDEO_SERIES, videoTick, VIDEO_SERIES2, videoTick2,
 } from './instagram';
 
 const DAY = 86_400_000;
@@ -153,7 +153,7 @@ updateIgSettings(db, { enabled: true });
   assert.ok(create.url.startsWith('https://graph.instagram.com/v23.0/'), 'Instagram tokeni — graph.instagram.com');
   assert.equal((await igTick(db, { cfg, fetch: f, sleep }, at(0, 20, 12))).posted, false, 'bir soatda bitta post');
   assert.equal(calls.filter((c) => c.url.endsWith('/media_publish')).length, 1);
-  assert.equal((await igTick(db, { cfg, fetch: f, sleep }, at(0, 15))).posted, false, 'boshqa soatda chiqmaydi');
+  assert.equal((await igTick(db, { cfg, fetch: f, sleep }, at(0, 16))).posted, false, 'boshqa soatda chiqmaydi');
 }
 
 // Stories: yoqilganda 09:00 da bitta stories (matnsiz, media_type=STORIES), qayta tekshiruvda takrorlanmaydi; o'chirilsa chiqmaydi
@@ -334,6 +334,36 @@ assert.equal(igConfigFromEnv({ INSTAGRAM_ACCESS_TOKEN: "'EAAx'" })!.token, 'EAAx
   assert.equal(bad2.calls.length, n2, '23:00 dan keyin qayta urinilmaydi');
   await videoTick(db, { cfg, fetch: bad2.f, sleep }, at(6, 21, 0));
   assert.ok(bad2.calls.length > n2, '21:00 da yana bir urinish');
+}
+
+// Video seriya 2: har kuni 15:00 da Reels (lentaga ham), story'siz; 19:00 seriyasiga xalal bermaydi; chiqmasa 19:00 gacha qayta uriniladi
+{
+  assert.equal(VIDEO_SERIES2.length, 15);
+  for (const v of VIDEO_SERIES2) assert.ok(existsSync(new URL(`../public/ig/reels2/${v.n}.mp4`, import.meta.url)), `reels2/${v.n}.mp4 bor`);
+  const { f, calls } = fakeMeta();
+  const media = () => calls.filter((c) => c.method === 'POST' && c.url.endsWith('/1784/media'));
+  assert.equal((await videoTick2(db, { cfg, fetch: f, sleep }, at(10, 14, 50))).reel, false, '15:00 dan oldin chiqmaydi');
+  assert.equal((await igTick(db, { cfg, fetch: f, sleep }, at(10, 15, 2))).posted, true);
+  const p1 = new URLSearchParams(media().at(-1)!.body);
+  assert.equal(p1.get('media_type'), 'REELS'); assert.equal(p1.get('share_to_feed'), 'true');
+  assert.equal(p1.get('video_url'), `https://sellzen.uz/ig/reels2/${VIDEO_SERIES2[0]!.n}.mp4`);
+  assert.equal(hookOf(p1.get('caption')), VIDEO_SERIES2[0]!.hook);
+  const n1 = media().length;
+  await igTick(db, { cfg, fetch: f, sleep }, at(10, 15, 40));
+  await igTick(db, { cfg, fetch: f, sleep }, at(10, 16, 10));
+  assert.equal(media().length, n1, 'kuniga bitta, story yo‘q');
+  await igTick(db, { cfg, fetch: f, sleep }, at(11, 15, 1));
+  assert.equal(new URLSearchParams(media().at(-1)!.body).get('video_url'), `https://sellzen.uz/ig/reels2/${VIDEO_SERIES2[1]!.n}.mp4`, 'ertasi kuni navbatdagisi');
+  const bad = fakeMeta({ failMedia: true });
+  for (const m of [3, 8, 13]) await videoTick2(db, { cfg, fetch: bad.f, sleep }, at(12, 15, m));
+  const good = fakeMeta();
+  assert.equal((await videoTick2(db, { cfg, fetch: good.f, sleep }, at(12, 15, 50))).reel, true, 'blok ochilgach o‘sha kuni chiqadi');
+  assert.equal(new URLSearchParams(good.calls.filter((c) => c.method === 'POST' && c.url.endsWith('/1784/media')).at(-1)!.body).get('video_url'), `https://sellzen.uz/ig/reels2/${VIDEO_SERIES2[2]!.n}.mp4`);
+  const bad2 = fakeMeta({ failMedia: true });
+  for (const m of [3, 8, 13]) await videoTick2(db, { cfg, fetch: bad2.f, sleep }, at(13, 15, m));
+  const n2 = bad2.calls.length;
+  await videoTick2(db, { cfg, fetch: bad2.f, sleep }, at(13, 19, 30));
+  assert.equal(bad2.calls.length, n2, '19:00 dan keyin qayta urinilmaydi');
 }
 
 console.log('instagram: OK');
