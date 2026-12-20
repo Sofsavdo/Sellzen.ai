@@ -34,19 +34,33 @@ interface Page { slug: string; title: string; short: string; blurb: string; ru?:
 /** O'zbekcha sahifalar; `ru` — ruscha versiyaning slug'i (hreflang juftligi). */
 const PAGES: Page[] = [
   { slug: 'ingliz-tili-darajasini-aniqlash', group: 'level', title: 'Ingliz tili darajasini aniqlash testi', short: 'Daraja testi', blurb: '20 tagacha savol, ~3 daqiqa: A1 dan C1 gacha darajangiz va shaxsiy reja — bepul.', ru: 'test-urovnya-angliyskogo' },
-  { slug: 'ielts-band-kalkulyator', group: 'score', title: 'IELTS band kalkulyatori', short: 'Band kalkulyatori', blurb: 'To‘g‘ri javoblar sonidan band va Overall ball, rasmiy yaxlitlash qoidasi bilan.' },
+  { slug: 'ielts-band-kalkulyator', group: 'score', title: 'IELTS band kalkulyatori', short: 'Band kalkulyatori', blurb: 'To‘g‘ri javoblar sonidan band va Overall ball, rasmiy yaxlitlash qoidasi bilan.', ru: 'kalkulyator-ballov-ielts' },
   { slug: 'multilevel-ball-hisoblash', group: 'score', title: 'CEFR Multilevel ball hisoblash', short: 'Multilevel ball', blurb: 'Multilevel balingiz (0–75) qaysi darajaga (B1, B2, C1) teng va imtihon formati.', ru: 'multilevel-bally' },
   { slug: 'cefr-darajalari', group: 'level', title: 'CEFR darajalari: A1 dan C2 gacha', short: 'CEFR darajalari', blurb: 'Har bir daraja nimani anglatadi, IELTS va Multilevel’dagi taxminiy mosligi.', ru: 'urovni-cefr' },
-  { slug: 'ielts-cefr-multilevel', group: 'level', title: 'IELTS ↔ CEFR ↔ Multilevel', short: 'IELTS ↔ CEFR', blurb: 'IELTS balini CEFR darajasi va O‘zbekiston Multilevel ballari bilan solishtirish.' },
-  { slug: 'ielts-speaking-part-2-mavzulari', group: 'prep', title: 'IELTS Speaking Part 2 mavzulari', short: 'Speaking Part 2', blurb: 'Part 2 kartochkalari ro‘yxati va har biriga Part 3 savollari.' },
-  { slug: 'ielts-writing-task-2-savollari', group: 'prep', title: 'IELTS Writing Task 2 savollari', short: 'Writing Task 2', blurb: 'Insho turlari bo‘yicha guruhlangan Task 2 savollari.' },
-  { slug: 'speaking-writing-mavzular', group: 'prep', title: 'IELTS Speaking va Writing mavzulari', short: 'Mavzu generatori', blurb: 'Tasodifiy Speaking va Writing mavzulari, imtihon taymeri bilan.' },
+  { slug: 'ielts-cefr-multilevel', group: 'level', title: 'IELTS ↔ CEFR ↔ Multilevel', short: 'IELTS ↔ CEFR', blurb: 'IELTS balini CEFR darajasi va O‘zbekiston Multilevel ballari bilan solishtirish.', ru: 'ielts-cefr-multilevel-sootvetstvie' },
+  { slug: 'ielts-speaking-part-2-mavzulari', group: 'prep', title: 'IELTS Speaking Part 2 mavzulari', short: 'Speaking Part 2', blurb: 'Part 2 kartochkalari ro‘yxati va har biriga Part 3 savollari.', ru: 'ielts-speaking-part-2-temy' },
+  { slug: 'ielts-writing-task-2-savollari', group: 'prep', title: 'IELTS Writing Task 2 savollari', short: 'Writing Task 2', blurb: 'Insho turlari bo‘yicha guruhlangan Task 2 savollari.', ru: 'ielts-writing-task-2-voprosy' },
+  { slug: 'speaking-writing-mavzular', group: 'prep', title: 'IELTS Speaking va Writing mavzulari', short: 'Mavzu generatori', blurb: 'Tasodifiy Speaking va Writing mavzulari, imtihon taymeri bilan.', ru: 'generator-tem-speaking-writing' },
+];
+/** O'zbekcha vositalarning ruscha nusxalari (2026-12-20): ilgari ruschada faqat 3 ta vosita bor edi. */
+const RU_NEW: Page[] = [
+  { slug: 'kalkulyator-ballov-ielts', group: 'score', title: 'Калькулятор баллов IELTS', short: 'Калькулятор IELTS', blurb: 'Band и Overall по числу правильных ответов, с официальным правилом округления.' },
+  { slug: 'ielts-cefr-multilevel-sootvetstvie', group: 'level', title: 'IELTS ↔ CEFR ↔ Multilevel', short: 'IELTS ↔ CEFR', blurb: 'Сравнение балла IELTS с уровнем CEFR и баллами Multilevel в Узбекистане.' },
+  { slug: 'ielts-speaking-part-2-temy', group: 'prep', title: 'Темы IELTS Speaking Part 2', short: 'Speaking Part 2', blurb: 'Список карточек Part 2 и вопросы Part 3 к каждой.' },
+  { slug: 'ielts-writing-task-2-voprosy', group: 'prep', title: 'Вопросы IELTS Writing Task 2', short: 'Writing Task 2', blurb: 'Вопросы Task 2, сгруппированные по типам эссе.' },
+  { slug: 'generator-tem-speaking-writing', group: 'prep', title: 'Темы IELTS Speaking и Writing', short: 'Генератор тем', blurb: 'Случайные темы Speaking и Writing с таймером экзамена.' },
 ];
 const RU_PAGES: Page[] = [
   { slug: 'test-urovnya-angliyskogo', group: 'level', title: 'Тест на уровень английского', short: 'Тест уровня', blurb: 'До 20 вопросов, ~3 минуты: ваш уровень от A1 до C1 и личный план — бесплатно.' },
   { slug: 'multilevel-bally', group: 'score', title: 'Баллы CEFR Multilevel', short: 'Баллы Multilevel', blurb: 'Какому уровню (B1, B2, C1) соответствуют баллы Multilevel (0–75) и формат экзамена.' },
   { slug: 'urovni-cefr', group: 'level', title: 'Уровни CEFR: от A1 до C2', short: 'Уровни CEFR', blurb: 'Что означает каждый уровень и примерное соответствие IELTS и Multilevel.' },
+  ...RU_NEW,
 ];
+/** Ruscha son shakli: 1 карточка, 2 карточки, 5 карточек. */
+const ruN = (n: number, one: string, few: string, many: string) => { const a = n % 10, b = n % 100; return `${n} ${a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many}`; };
+/** Ilova havolalari sahifa tilida ochilsin: /#/placement → /?lang=ru#/placement (ilova ?lang= ni tanlangan til sifatida eslab qoladi). Bosh sahifa ham. */
+const PAGE_LANGS = ['ru', 'en', 'kk', 'ky', 'tg'] as const;
+export const withAppLang = (html: string, lang: string) => html.replaceAll('href="/#/', `href="/?lang=${lang}#/`).replaceAll('href="/"', `href="/?lang=${lang}"`);
 const pathOf = (lang: Lang, slug: string) => `${toolLang(lang) === 'ru' ? '/ru' : ''}/vositalar/${slug}`;
 const pairOf = (lang: Lang, slug: string): { uz: string; ru: string } | null => {
   const uz = lang === 'uz' ? PAGES.find((p) => p.slug === slug) : PAGES.find((p) => p.ru === slug);
@@ -130,15 +144,16 @@ ${o.script ? `<script>${o.script}</script>` : ''}
 `;
 }
 
-function bandPage(): string {
+function bandPage(lang: Lang = 'uz'): string {
+  const ru = lang === 'ru';
   const opts = Array.from({ length: 19 }, (_, i) => i / 2).reverse().map((b) => `<option value="${b}"${b === 6 ? ' selected' : ''}>${b.toFixed(1)}</option>`).join('');
-  const body = `<h1>IELTS band kalkulyatori</h1>
-<p class="lead">Listening va Reading’dagi to‘g‘ri javoblar sonini kiriting, Writing va Speaking balingizni tanlang — umumiy (Overall) IELTS balingiz va keyingi yarim ballga nima yetmayotgani darhol chiqadi.</p>
+  const body = `<h1>${ru ? 'Калькулятор баллов IELTS' : 'IELTS band kalkulyatori'}</h1>
+<p class="lead">${ru ? 'Введите число правильных ответов в Listening и Reading, выберите баллы за Writing и Speaking — сразу увидите общий балл IELTS (Overall) и сколько не хватает до следующей половины балла.' : 'Listening va Reading’dagi to‘g‘ri javoblar sonini kiriting, Writing va Speaking balingizni tanlang — umumiy (Overall) IELTS balingiz va keyingi yarim ballga nima yetmayotgani darhol chiqadi.'}</p>
 <section class="card">
 <div class="grid">
-<div><label for="l">Listening: to‘g‘ri javoblar (0–40)</label><input id="l" type="number" min="0" max="40" value="28" inputmode="numeric"></div>
-<div><label for="r">Reading: to‘g‘ri javoblar (0–40)</label><input id="r" type="number" min="0" max="40" value="27" inputmode="numeric"></div>
-<div><label for="m">Reading moduli</label><select id="m"><option value="a">Academic</option><option value="g">General Training</option></select></div>
+<div><label for="l">${ru ? 'Listening: правильные ответы (0–40)' : 'Listening: to‘g‘ri javoblar (0–40)'}</label><input id="l" type="number" min="0" max="40" value="28" inputmode="numeric"></div>
+<div><label for="r">${ru ? 'Reading: правильные ответы (0–40)' : 'Reading: to‘g‘ri javoblar (0–40)'}</label><input id="r" type="number" min="0" max="40" value="27" inputmode="numeric"></div>
+<div><label for="m">${ru ? 'Модуль Reading' : 'Reading moduli'}</label><select id="m"><option value="a">Academic</option><option value="g">General Training</option></select></div>
 <div><label for="w">Writing band</label><select id="w">${opts}</select></div>
 <div><label for="s">Speaking band</label><select id="s">${opts}</select></div>
 </div>
@@ -147,83 +162,98 @@ function bandPage(): string {
 <div class="grid"><div><div class="muted">Overall</div><div class="big" id="ov">–</div></div><div id="parts"></div></div>
 <p id="why" style="margin:12px 0 0"></p><p id="tip" style="margin:6px 0 0"></p>
 </section>
-<h2>Overall ball qanday hisoblanadi</h2>
-<p>To‘rtta bo‘lim (Listening, Reading, Writing, Speaking) balining o‘rtachasi olinadi va eng yaqin yarim ballga yaxlitlanadi. O‘rtacha .25 bilan tugasa, keyingi yarim ballga (masalan, 6.25 → 6.5), .75 bilan tugasa, keyingi butun ballga (6.75 → 7.0) ko‘tariladi. Shu sababli bitta bo‘limni yarim ballga oshirish ko‘pincha umumiy balni ham ko‘taradi.</p>
-<h2>To‘g‘ri javoblar → band jadvali</h2>
-<p class="note">Listening va Reading uchun 40 ta savol beriladi. Quyidagi jadvallar ommaviy e’lon qilingan taxminiy o‘tkazish jadvallariga asoslangan: haqiqiy imtihonda chegaralar test versiyasiga qarab bir-ikki ballga farq qilishi mumkin.</p>
+<h2>${ru ? 'Как считается Overall' : 'Overall ball qanday hisoblanadi'}</h2>
+<p>${ru ? 'Берётся среднее четырёх частей (Listening, Reading, Writing, Speaking) и округляется до ближайшей половины балла. Если среднее заканчивается на .25, оно повышается до следующей половины (например, 6.25 → 6.5), если на .75 — до следующего целого (6.75 → 7.0). Поэтому повышение одной части на полбалла часто поднимает и общий балл.' : 'To‘rtta bo‘lim (Listening, Reading, Writing, Speaking) balining o‘rtachasi olinadi va eng yaqin yarim ballga yaxlitlanadi. O‘rtacha .25 bilan tugasa, keyingi yarim ballga (masalan, 6.25 → 6.5), .75 bilan tugasa, keyingi butun ballga (6.75 → 7.0) ko‘tariladi. Shu sababli bitta bo‘limni yarim ballga oshirish ko‘pincha umumiy balni ham ko‘taradi.'}</p>
+<h2>${ru ? 'Таблица: правильные ответы → band' : 'To‘g‘ri javoblar → band jadvali'}</h2>
+<p class="note">${ru ? 'В Listening и Reading по 40 вопросов. Таблицы основаны на публично опубликованных примерных шкалах перевода: на реальном экзамене границы могут отличаться на один-два балла в зависимости от версии теста.' : 'Listening va Reading uchun 40 ta savol beriladi. Quyidagi jadvallar ommaviy e’lon qilingan taxminiy o‘tkazish jadvallariga asoslangan: haqiqiy imtihonda chegaralar test versiyasiga qarab bir-ikki ballga farq qilishi mumkin.'}</p>
 <div class="card" style="overflow-x:auto"><table><thead><tr><th>Band</th><th>Listening</th><th>Reading (Academic)</th><th>Reading (General)</th></tr></thead><tbody>
 ${[9, 8.5, 8, 7.5, 7, 6.5, 6, 5.5, 5, 4.5, 4].map((b) => { const f = (t: ReadonlyArray<readonly [number, number]>) => { const i = t.findIndex((x) => x[1] === b); return i < 0 ? '–' : `${t[i]![0]}${i > 0 ? `–${t[i - 1]![0] - 1}` : '–40'}`.replace(/^(\d+)–\1$/, '$1'); }; return `<tr><td><b>${b.toFixed(1)}</b></td><td>${f(LISTENING_TABLE)}</td><td>${f(READING_ACADEMIC_TABLE)}</td><td>${f(READING_GENERAL_TABLE)}</td></tr>`; }).join('\n')}
 </tbody></table></div>
-<p class="note">Writing va Speaking’ni imtihonchi 4 mezon bo‘yicha baholaydi. Ularni o‘zingiz aniqlash qiyin — Sellzen’da yozma ish va gapirish AI tomonidan shu mezonlar bo‘yicha baholanadi.</p>`;
+<p class="note">${ru ? 'Writing и Speaking экзаменатор оценивает по 4 критериям. Определить их самостоятельно сложно — в Sellzen письменные работы и речь оценивает AI по этим же критериям.' : 'Writing va Speaking’ni imtihonchi 4 mezon bo‘yicha baholaydi. Ularni o‘zingiz aniqlash qiyin — Sellzen’da yozma ish va gapirish AI tomonidan shu mezonlar bo‘yicha baholanadi.'}</p>`;
+  const B = ru ? { avg: 'Среднее: ', max: 'Максимальный балл!', one: ['Для следующего балла (', ') достаточно поднять одну из четырёх частей на полбалла.'], more: ['Для следующего балла (', ') сумма частей должна вырасти ещё примерно на ', ' балла.'] }
+    : { avg: 'O‘rtacha: ', max: 'Maksimal ball!', one: ['Keyingi ball (', ') uchun to‘rt bo‘limdan bittasini yarim ballga oshirish yetadi.'], more: ['Keyingi ball (', ') uchun bo‘limlar yig‘indisi yana taxminan ', ' ballga oshishi kerak.'] };
   const script = `const T={l:${json(LISTENING_TABLE)},a:${json(READING_ACADEMIC_TABLE)},g:${json(READING_GENERAL_TABLE)}};
 const band=(raw,t)=>{raw=Math.max(0,Math.min(40,Math.floor(+raw||0)));for(const [m,b] of t)if(raw>=m)return b;return 0};
 const round=a=>Math.floor(a*2+0.5)/2;const $=id=>document.getElementById(id);
 function calc(){const L=band($('l').value,T.l),R=band($('r').value,T[$('m').value]),W=+$('w').value,S=+$('s').value;const avg=(L+R+W+S)/4,o=round(avg);
 $('ov').textContent=o.toFixed(1);$('parts').innerHTML=[['Listening',L],['Reading',R],['Writing',W],['Speaking',S]].map(([n,b])=>'<span class="pill">'+n+': <b>'+b.toFixed(1)+'</b></span>').join('');
-$('why').textContent='O‘rtacha: ('+[L,R,W,S].map(x=>x.toFixed(1)).join(' + ')+') ÷ 4 = '+avg.toFixed(3).replace(/0+$/,'').replace(/\\.$/,'')+' → '+o.toFixed(1);
-if(o>=9){$('tip').textContent='Maksimal ball!';return}const need=(o+0.5)*4-0.25*4-(L+R+W+S);const half=Math.max(0.5,Math.ceil(need*2)/2);
-$('tip').textContent=need<=0.5?'Keyingi ball ('+(o+0.5).toFixed(1)+') uchun to‘rt bo‘limdan bittasini yarim ballga oshirish yetadi.':'Keyingi ball ('+(o+0.5).toFixed(1)+') uchun bo‘limlar yig‘indisi yana taxminan '+half.toFixed(1)+' ballga oshishi kerak.'}
+$('why').textContent='${B.avg}('+[L,R,W,S].map(x=>x.toFixed(1)).join(' + ')+') ÷ 4 = '+avg.toFixed(3).replace(/0+$/,'').replace(/\\.$/,'')+' → '+o.toFixed(1);
+if(o>=9){$('tip').textContent='${B.max}';return}const need=(o+0.5)*4-0.25*4-(L+R+W+S);const half=Math.max(0.5,Math.ceil(need*2)/2);
+$('tip').textContent=need<=0.5?'${B.one[0]}'+(o+0.5).toFixed(1)+'${B.one[1]}':'${B.more[0]}'+(o+0.5).toFixed(1)+'${B.more[1]}'+half.toFixed(1)+'${B.more[2]}'}
 ['l','r','m','w','s'].forEach(i=>$(i).addEventListener('input',calc));calc();`;
-  return layout({ slug: 'ielts-band-kalkulyator', title: 'IELTS band kalkulyatori (Overall ball hisoblash)', description: 'IELTS Listening va Reading to‘g‘ri javoblarini band’ga o‘tkazing va Overall balni rasmiy yaxlitlash qoidasi bilan hisoblang. Bepul, o‘zbek tilida.', body, script });
+  return ru
+    ? layout({ slug: 'kalkulyator-ballov-ielts', title: 'Калькулятор баллов IELTS (расчёт Overall)', description: 'Переведите правильные ответы IELTS Listening и Reading в band и рассчитайте Overall по официальному правилу округления. Бесплатно, на русском.', body, script, lang })
+    : layout({ slug: 'ielts-band-kalkulyator', title: 'IELTS band kalkulyatori (Overall ball hisoblash)', description: 'IELTS Listening va Reading to‘g‘ri javoblarini band’ga o‘tkazing va Overall balni rasmiy yaxlitlash qoidasi bilan hisoblang. Bepul, o‘zbek tilida.', body, script });
 }
 
-function cefrPage(): string {
+function cefrPage(lang: Lang = 'uz'): string {
+  const ru = lang === 'ru';
+  const below = ru ? 'ниже B1' : 'B1 dan past';
   const ml = UZ_MULTILEVEL.scoring.value.cutoffs;
   const mlOf = (lv: string) => ml.find((c) => c.level === lv)?.range ?? '—';
   const body = `<h1>IELTS ↔ CEFR ↔ Multilevel</h1>
-<p class="lead">IELTS balingiz qaysi CEFR darajasiga to‘g‘ri keladi va O‘zbekistondagi CEFR Multilevel imtihonida bu daraja qaysi ball oralig‘iga teng — bir sahifada.</p>
+<p class="lead">${ru ? 'Какому уровню CEFR соответствует ваш балл IELTS и какому диапазону баллов этот уровень равен на экзамене CEFR Multilevel в Узбекистане — на одной странице.' : 'IELTS balingiz qaysi CEFR darajasiga to‘g‘ri keladi va O‘zbekistondagi CEFR Multilevel imtihonida bu daraja qaysi ball oralig‘iga teng — bir sahifada.'}</p>
 <section class="card" aria-live="polite">
 <div class="grid">
 <div><label for="i">IELTS band</label><select id="i">${Array.from({ length: 11 }, (_, k) => 9 - k / 2).map((b) => `<option value="${b}"${b === 6.5 ? ' selected' : ''}>${b.toFixed(1)}</option>`).join('')}</select><p id="io" style="margin:10px 0 0"></p></div>
-<div><label for="mlv">Multilevel balingiz (0–75)</label><input id="mlv" type="number" min="0" max="75" value="55" inputmode="numeric"><p id="mo" style="margin:10px 0 0"></p></div>
+<div><label for="mlv">${ru ? 'Ваш балл Multilevel (0–75)' : 'Multilevel balingiz (0–75)'}</label><input id="mlv" type="number" min="0" max="75" value="55" inputmode="numeric"><p id="mo" style="margin:10px 0 0"></p></div>
 </div>
 </section>
-<div class="card" style="overflow-x:auto"><table><thead><tr><th>CEFR</th><th>IELTS band</th><th>Multilevel ball</th></tr></thead><tbody>
-${IELTS_CEFR.map((r) => `<tr><td><b>${r.cefr}</b></td><td>${r.ielts}</td><td>${r.cefr === 'C2' ? '— (Multilevel’da C2 yo‘q)' : mlOf(r.cefr)}</td></tr>`).join('\n')}
-<tr><td>B1 dan past</td><td>4.0 dan past</td><td>${mlOf('B1 dan past')}</td></tr>
+<div class="card" style="overflow-x:auto"><table><thead><tr><th>CEFR</th><th>IELTS band</th><th>${ru ? 'Баллы Multilevel' : 'Multilevel ball'}</th></tr></thead><tbody>
+${IELTS_CEFR.map((r) => `<tr><td><b>${r.cefr}</b></td><td>${r.ielts}</td><td>${r.cefr === 'C2' ? (ru ? '— (в Multilevel нет C2)' : '— (Multilevel’da C2 yo‘q)') : mlOf(r.cefr)}</td></tr>`).join('\n')}
+<tr><td>${below}</td><td>${ru ? 'ниже 4.0' : '4.0 dan past'}</td><td>${mlOf('B1 dan past')}</td></tr>
 </tbody></table></div>
-<h2>Bu moslik qanchalik aniq?</h2>
-<p>IELTS’ning o‘zi ta’kidlaganidek, IELTS ballari va CEFR darajalari bir-biriga aynan teng emas: bu taxminiy moslik. Chegaradagi ballar ikki darajaga ham to‘g‘ri kelishi mumkin — masalan, 5.0 B1 yoki B2, 8.0 esa C1 yoki C2 bo‘lishi mumkin. Universitetlar odatda C1 uchun IELTS 7.0 ni talab qiladi.</p>
-<p>Multilevel va IELTS to‘g‘ridan-to‘g‘ri taqqoslanmaydi: ikkalasi ham CEFR darajasiga bog‘langan, shuning uchun yuqoridagi jadval umumiy daraja orqali moslik ko‘rsatadi. Multilevel B1, B2 va C1 darajalarini beradi.</p>
-<h2>Manbalar</h2>
-<ul class="src"><li><a href="${IELTS_SRC.url}" rel="nofollow">${esc(IELTS_SRC.title)}</a> (2026-11-18 da o‘qildi)</li>${UZ_MULTILEVEL.sources.map((s) => `<li><a href="${esc(s.url)}" rel="nofollow">${esc(s.title)}</a> (${UZ_MULTILEVEL.verifiedAt} da o‘qildi)</li>`).join('')}</ul>
-<p class="note">Multilevel ball chegaralari ${esc(UZ_MULTILEVEL.scoring.source ?? '')} dan olingan; keyinchalik o‘zgargan bo‘lishi mumkin.</p>`;
-  const script = `const M=${json(IELTS_CEFR)};const ML=${json(ml.map((c) => ({ level: c.level, lo: Number(c.range.split('–')[0]), hi: Number(c.range.split('–')[1]) })))};const $=id=>document.getElementById(id);
-function f(){const b=+$('i').value;const r=M.find(x=>b>=x.min);const border=b===5||b===8;$('io').innerHTML=r?'CEFR: <b>'+r.cefr+'</b>'+(border?' <span class="muted">(chegara ball — '+(b===5?'B1 yoki B2':'C1 yoki C2')+')</span>':''):'CEFR: B1 dan past';
-const v=Math.max(0,Math.min(75,Math.round(+$('mlv').value||0)));const m=ML.find(x=>v>=x.lo&&v<=x.hi);const ie=m&&M.find(x=>x.cefr===m.level);$('mo').innerHTML=m?'Daraja: <b>'+m.level+'</b>'+(ie?' · IELTS’da taxminan <b>'+ie.ielts+'</b>':''):'Daraja aniqlanmadi'}
+<h2>${ru ? 'Насколько точно это соответствие?' : 'Bu moslik qanchalik aniq?'}</h2>
+<p>${ru ? 'Как подчёркивает сам IELTS, баллы IELTS и уровни CEFR не равны друг другу в точности: это примерное соответствие. Пограничные баллы могут относиться к двум уровням — например, 5.0 может быть B1 или B2, а 8.0 — C1 или C2. Университеты обычно требуют IELTS 7.0 для уровня C1.' : 'IELTS’ning o‘zi ta’kidlaganidek, IELTS ballari va CEFR darajalari bir-biriga aynan teng emas: bu taxminiy moslik. Chegaradagi ballar ikki darajaga ham to‘g‘ri kelishi mumkin — masalan, 5.0 B1 yoki B2, 8.0 esa C1 yoki C2 bo‘lishi mumkin. Universitetlar odatda C1 uchun IELTS 7.0 ni talab qiladi.'}</p>
+<p>${ru ? 'Multilevel и IELTS напрямую не сравниваются: оба привязаны к уровням CEFR, поэтому таблица выше показывает соответствие через общий уровень. Multilevel присваивает уровни B1, B2 и C1.' : 'Multilevel va IELTS to‘g‘ridan-to‘g‘ri taqqoslanmaydi: ikkalasi ham CEFR darajasiga bog‘langan, shuning uchun yuqoridagi jadval umumiy daraja orqali moslik ko‘rsatadi. Multilevel B1, B2 va C1 darajalarini beradi.'}</p>
+<h2>${ru ? 'Источники' : 'Manbalar'}</h2>
+<ul class="src"><li><a href="${IELTS_SRC.url}" rel="nofollow">${esc(IELTS_SRC.title)}</a> (${ru ? 'прочитано 2026-11-18' : '2026-11-18 da o‘qildi'})</li>${UZ_MULTILEVEL.sources.map((s) => `<li><a href="${esc(s.url)}" rel="nofollow">${esc(s.title)}</a> (${ru ? `прочитано ${UZ_MULTILEVEL.verifiedAt}` : `${UZ_MULTILEVEL.verifiedAt} da o‘qildi`})</li>`).join('')}</ul>
+<p class="note">${ru ? `Пороговые баллы Multilevel взяты из источника «${esc(UZ_MULTILEVEL.scoring.source ?? '')}»; позже они могли измениться.` : `Multilevel ball chegaralari ${esc(UZ_MULTILEVEL.scoring.source ?? '')} dan olingan; keyinchalik o‘zgargan bo‘lishi mumkin.`}</p>`;
+  const S = ru ? { border: 'пограничный балл — ', b5: 'B1 или B2', b8: 'C1 или C2', below: 'CEFR: ниже B1', lvl: 'Уровень: ', ie: ' · в IELTS примерно ', none: 'Уровень не определён' }
+    : { border: 'chegara ball — ', b5: 'B1 yoki B2', b8: 'C1 yoki C2', below: 'CEFR: B1 dan past', lvl: 'Daraja: ', ie: ' · IELTS’da taxminan ', none: 'Daraja aniqlanmadi' };
+  const script = `const M=${json(IELTS_CEFR)};const ML=${json(ml.map((c) => ({ level: c.level === 'B1 dan past' ? below : c.level, lo: Number(c.range.split('–')[0]), hi: Number(c.range.split('–')[1]) })))};const $=id=>document.getElementById(id);
+function f(){const b=+$('i').value;const r=M.find(x=>b>=x.min);const border=b===5||b===8;$('io').innerHTML=r?'CEFR: <b>'+r.cefr+'</b>'+(border?' <span class="muted">(${S.border}'+(b===5?'${S.b5}':'${S.b8}')+')</span>':''):'${S.below}';
+const v=Math.max(0,Math.min(75,Math.round(+$('mlv').value||0)));const m=ML.find(x=>v>=x.lo&&v<=x.hi)||(v<ML[ML.length-1].lo?ML[ML.length-1]:null);const ie=m&&M.find(x=>x.cefr===m.level);$('mo').innerHTML=m?'${S.lvl}<b>'+m.level+'</b>'+(ie?'${S.ie}<b>'+ie.ielts+'</b>':''):'${S.none}'}
 ['i','mlv'].forEach(i=>$(i).addEventListener('input',f));f();`;
-  return layout({ slug: 'ielts-cefr-multilevel', title: 'IELTS ↔ CEFR ↔ Multilevel: ballar mosligi', description: 'IELTS balini CEFR darajasiga (B1, B2, C1, C2) va O‘zbekistondagi CEFR Multilevel ballariga solishtiring. Rasmiy manbalar asosida, o‘zbek tilida.', body, script });
+  return ru
+    ? layout({ slug: 'ielts-cefr-multilevel-sootvetstvie', title: 'IELTS ↔ CEFR ↔ Multilevel: соответствие баллов', description: 'Сравните балл IELTS с уровнем CEFR (B1, B2, C1, C2) и баллами CEFR Multilevel в Узбекистане. На основе официальных источников, на русском.', body, script, lang })
+    : layout({ slug: 'ielts-cefr-multilevel', title: 'IELTS ↔ CEFR ↔ Multilevel: ballar mosligi', description: 'IELTS balini CEFR darajasiga (B1, B2, C1, C2) va O‘zbekistondagi CEFR Multilevel ballariga solishtiring. Rasmiy manbalar asosida, o‘zbek tilida.', body, script });
 }
 
-function topicsPage(): string {
+function topicsPage(lang: Lang = 'uz'): string {
+  const ru = lang === 'ru';
+  const T = ru ? { h: 'Генератор тем IELTS Speaking и Writing', l: 'Тренируйтесь со случайной темой и реальным временем экзамена: Speaking Part 1, карточка Part 2 (1 минута на подготовку + 2 минуты речи), вопросы Part 3 и эссе Writing Task 2 (40 минут).', other: 'Другая тема', card: 'Карточка Speaking Part 2', about: 'Расскажите о следующем:', prep: 'Подготовка: 1 минута, затем говорите 2 минуты.', go: 'Запустить таймер', otherCard: 'Другая карточка', p3: 'Part 3 (по этой теме)', min: 'Не менее 250 слов, 40 минут.', talk: 'Говорите! 2 минуты.', end: 'Время вышло. Переходите к вопросам Part 3.' }
+    : { h: 'IELTS Speaking va Writing mavzu generatori', l: 'Tasodifiy imtihon mavzusi va haqiqiy vaqt bilan mashq qiling: Speaking Part 1, Part 2 kartochkasi (1 daqiqa tayyorgarlik + 2 daqiqa nutq), Part 3 savollari va Writing Task 2 inshosi (40 daqiqa).', other: 'Boshqa mavzu', card: 'Speaking Part 2 kartochkasi', about: 'Quyidagilar haqida gapiring:', prep: 'Tayyorgarlik: 1 daqiqa, keyin 2 daqiqa gapiring.', go: 'Taymerni boshlash', otherCard: 'Boshqa kartochka', p3: 'Part 3 (shu mavzu bo‘yicha)', min: 'Kamida 250 so‘z, 40 daqiqa.', talk: 'Gapiring! 2 daqiqa.', end: 'Vaqt tugadi. Part 3 savollariga o‘ting.' };
   const p1 = part1Topics.map((t) => ({ t: t.topic, q: t.questions }));
   const p2 = part2Cards.map((c) => ({ t: c.title, p: c.points, q: c.part3 }));
   const w2 = writingPrompts.filter((w) => w.task === 2).map((w) => w.prompt);
-  const body = `<h1>IELTS Speaking va Writing mavzu generatori</h1>
-<p class="lead">Tasodifiy imtihon mavzusi va haqiqiy vaqt bilan mashq qiling: Speaking Part 1, Part 2 kartochkasi (1 daqiqa tayyorgarlik + 2 daqiqa nutq), Part 3 savollari va Writing Task 2 inshosi (40 daqiqa).</p>
-<section class="card"><h2 style="margin-top:0">Speaking Part 1</h2><p class="muted" id="p1t"></p><ol id="p1"></ol><button class="btn alt" data-new="p1">Boshqa mavzu</button></section>
-<section class="card"><h2 style="margin-top:0">Speaking Part 2 kartochkasi</h2><p><b id="p2t"></b></p><p class="muted" style="margin:0">Quyidagilar haqida gapiring:</p><ul id="p2"></ul>
-<div class="timer" id="t2">1:00</div><p class="note" id="t2l">Tayyorgarlik: 1 daqiqa, keyin 2 daqiqa gapiring.</p>
-<button class="btn" id="go2">Taymerni boshlash</button> <button class="btn alt" data-new="p2">Boshqa kartochka</button>
-<h2>Part 3 (shu mavzu bo‘yicha)</h2><ol id="p3"></ol></section>
-<section class="card"><h2 style="margin-top:0">Writing Task 2</h2><p id="w2"></p><div class="timer" id="tw">40:00</div><p class="note">Kamida 250 so‘z, 40 daqiqa.</p><button class="btn" id="gow">Taymerni boshlash</button> <button class="btn alt" data-new="w2">Boshqa mavzu</button></section>
-<p class="note">Bu bazada ${p1.length} ta Part 1 mavzusi, ${p2.length} ta Part 2 kartochkasi va ${w2.length} ta Writing Task 2 savoli bor. Mavzular Sellzen’ning o‘z mashq materiali (rasmiy IELTS savollari emas). Javobingizni Sellzen’da yozib yoki aytib, AI bahosini olishingiz mumkin.</p>`;
+  const body = `<h1>${T.h}</h1>
+<p class="lead">${T.l}</p>
+<section class="card"><h2 style="margin-top:0">Speaking Part 1</h2><p class="muted" id="p1t"></p><ol id="p1"></ol><button class="btn alt" data-new="p1">${T.other}</button></section>
+<section class="card"><h2 style="margin-top:0">${T.card}</h2><p><b id="p2t"></b></p><p class="muted" style="margin:0">${T.about}</p><ul id="p2"></ul>
+<div class="timer" id="t2">1:00</div><p class="note" id="t2l">${T.prep}</p>
+<button class="btn" id="go2">${T.go}</button> <button class="btn alt" data-new="p2">${T.otherCard}</button>
+<h2>${T.p3}</h2><ol id="p3"></ol></section>
+<section class="card"><h2 style="margin-top:0">Writing Task 2</h2><p id="w2"></p><div class="timer" id="tw">40:00</div><p class="note">${T.min}</p><button class="btn" id="gow">${T.go}</button> <button class="btn alt" data-new="w2">${T.other}</button></section>
+<p class="note">${ru ? `В базе ${ruN(p1.length, 'тема', 'темы', 'тем')} Part 1, ${ruN(p2.length, 'карточка', 'карточки', 'карточек')} Part 2 и ${ruN(w2.length, 'вопрос', 'вопроса', 'вопросов')} Writing Task 2. Темы — собственные учебные материалы Sellzen (не официальные вопросы IELTS). Напишите или проговорите ответ в Sellzen и получите оценку AI.` : `Bu bazada ${p1.length} ta Part 1 mavzusi, ${p2.length} ta Part 2 kartochkasi va ${w2.length} ta Writing Task 2 savoli bor. Mavzular Sellzen’ning o‘z mashq materiali (rasmiy IELTS savollari emas). Javobingizni Sellzen’da yozib yoki aytib, AI bahosini olishingiz mumkin.`}</p>`;
   const script = `const D={p1:${json(p1)},p2:${json(p2)},w2:${json(w2)}};const $=id=>document.getElementById(id);const pick=a=>a[Math.floor(Math.random()*a.length)];
 const li=a=>a.map(x=>'<li>'+x.replace(/[<>&]/g,'')+'</li>').join('');
 function n1(){const t=pick(D.p1);$('p1t').textContent=t.t;$('p1').innerHTML=li(t.q)}
-function n2(){const c=pick(D.p2);$('p2t').textContent=c.t;$('p2').innerHTML=li(c.p);$('p3').innerHTML=li(c.q);stop();$('t2').textContent='1:00';$('t2l').textContent='Tayyorgarlik: 1 daqiqa, keyin 2 daqiqa gapiring.'}
+function n2(){const c=pick(D.p2);$('p2t').textContent=c.t;$('p2').innerHTML=li(c.p);$('p3').innerHTML=li(c.q);stop();$('t2').textContent='1:00';$('t2l').textContent='${T.prep}'}
 function nw(){$('w2').textContent=pick(D.w2);stopW();$('tw').textContent='40:00'}
 const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');let iv=null,ivw=null;
 function stop(){clearInterval(iv);iv=null}function stopW(){clearInterval(ivw);ivw=null}
-$('go2').onclick=()=>{stop();let phase=0,left=60;$('t2').textContent=fmt(left);iv=setInterval(()=>{left--;if(left<0){if(phase===0){phase=1;left=120;$('t2l').textContent='Gapiring! 2 daqiqa.'}else{stop();$('t2l').textContent='Vaqt tugadi. Part 3 savollariga o‘ting.';return}}$('t2').textContent=fmt(left)},1000)};
+$('go2').onclick=()=>{stop();let phase=0,left=60;$('t2').textContent=fmt(left);iv=setInterval(()=>{left--;if(left<0){if(phase===0){phase=1;left=120;$('t2l').textContent='${T.talk}'}else{stop();$('t2l').textContent='${T.end}';return}}$('t2').textContent=fmt(left)},1000)};
 $('gow').onclick=()=>{stopW();let left=2400;ivw=setInterval(()=>{left--;$('tw').textContent=fmt(Math.max(0,left));if(left<=0)stopW()},1000)};
 document.querySelectorAll('[data-new]').forEach(b=>b.addEventListener('click',()=>({p1:n1,p2:n2,w2:nw})[b.dataset.new]()));n1();n2();nw();`;
-  return layout({ slug: 'speaking-writing-mavzular', title: 'IELTS Speaking va Writing mavzu generatori (taymer bilan)', description: 'Tasodifiy IELTS Speaking Part 1, 2, 3 va Writing Task 2 mavzulari, haqiqiy imtihon vaqti bilan. Bepul, ro‘yxatdan o‘tishsiz.', body, script });
+  return ru
+    ? layout({ slug: 'generator-tem-speaking-writing', title: 'Генератор тем IELTS Speaking и Writing (с таймером)', description: 'Случайные темы IELTS Speaking Part 1, 2, 3 и Writing Task 2 с реальным временем экзамена. Бесплатно, без регистрации.', body, script, lang })
+    : layout({ slug: 'speaking-writing-mavzular', title: 'IELTS Speaking va Writing mavzu generatori (taymer bilan)', description: 'Tasodifiy IELTS Speaking Part 1, 2, 3 va Writing Task 2 mavzulari, haqiqiy imtihon vaqti bilan. Bepul, ro‘yxatdan o‘tishsiz.', body, script });
 }
 
 function indexPage(lang: Lang = 'uz'): string {
   const pages = lang === 'ru' ? RU_PAGES : PAGES;
-  const h = lang === 'ru' ? { t: 'Бесплатные инструменты для английского и IELTS', l: 'Работают без регистрации.', d: 'Тест на уровень английского, баллы CEFR Multilevel и уровни CEFR — бесплатно.' } : { t: 'Bepul ingliz tili va IELTS vositalari', l: 'Ro‘yxatdan o‘tishsiz ishlaydigan, o‘zbek tilidagi bepul vositalar.', d: 'Ingliz tili daraja testi, IELTS band kalkulyatori, Multilevel ball hisoblash, CEFR darajalari va IELTS Speaking/Writing mavzulari — bepul, o‘zbek tilida.' };
+  const h = lang === 'ru' ? { t: 'Бесплатные инструменты для английского и IELTS', l: 'Работают без регистрации.', d: 'Тест на уровень английского, калькулятор баллов IELTS, баллы CEFR Multilevel, уровни CEFR и темы IELTS Speaking/Writing — бесплатно.' } : { t: 'Bepul ingliz tili va IELTS vositalari', l: 'Ro‘yxatdan o‘tishsiz ishlaydigan, o‘zbek tilidagi bepul vositalar.', d: 'Ingliz tili daraja testi, IELTS band kalkulyatori, Multilevel ball hisoblash, CEFR darajalari va IELTS Speaking/Writing mavzulari — bepul, o‘zbek tilida.' };
   const body = `<h1>${h.t}</h1>
 <p class="lead">${h.l}</p>
 <div class="groups">${(['level', 'score', 'prep'] as const).filter((g) => pages.some((p) => p.group === g)).map((g) => `<h2>${UI[lang].groups[g]}</h2><div class="tiles">${pages.filter((p) => p.group === g).map((p) => `<a class="tile" href="${pathOf(lang, p.slug)}"><b>${esc(p.title)}</b><span>${esc(p.blurb)}</span><i>${UI[lang].open} →</i></a>`).join('')}</div>`).join('\n')}</div>`;
@@ -236,7 +266,7 @@ const ML_SRC = () => `<ul class="src">${UZ_MULTILEVEL.sources.map((x) => `<li><a
 function multilevelPage(lang: Lang): string {
   const ru = lang === 'ru';
   const secName: Record<string, [string, string]> = { listening: ['Tinglab tushunish (Listening)', 'Аудирование (Listening)'], reading: ['O‘qish (Reading)', 'Чтение (Reading)'], writing: ['Yozma ish (Writing)', 'Письмо (Writing)'], speaking: ['Gapirish (Speaking)', 'Говорение (Speaking)'] };
-  const items = (v: string) => (ru ? v.replace('ta topshiriq', 'заданий').replace('2 ta topshiriq: 1-topshiriq', '2 задания: 1-е').replace('2-topshiriq', '2-е').replace(/so‘z/g, 'слов').replace('3 turdagi topshiriq', '3 типа заданий') : v);
+  const items = (v: string) => (ru ? v.replace('2 ta topshiriq: 1-topshiriq', '2 задания: 1-е').replace('2-topshiriq', '2-е').replace('ta topshiriq', 'заданий').replace(/so‘z/g, 'слов').replace('3 turdagi topshiriq', '3 типа заданий') : v);
   const t = ru
     ? { h: 'Баллы CEFR Multilevel: калькулятор уровня', l: 'Введите свой балл Multilevel (0–75) — узнаете уровень (B1, B2 или C1). Ниже — пороговые баллы и формат экзамена по официальным источникам.', in: 'Ваш балл Multilevel (0–75)', cut: 'Пороговые баллы', fmt: 'Формат экзамена', sec: 'Раздел', it: 'Задания', min: 'Время (мин)', lv: 'Уровень', sc: 'Балл', src: 'Источники', below: 'ниже B1', note: 'Пороговые значения взяты из публикации UzBMB; со временем они могут измениться — проверяйте на официальном сайте.', none: 'Уровень не определён', d: 'Калькулятор баллов CEFR Multilevel (0–75): какой уровень B1, B2 или C1. Пороговые баллы и формат экзамена по официальным источникам.' }
     : { h: 'CEFR Multilevel ball hisoblash', l: 'Multilevel balingizni (0–75) kiriting — qaysi darajaga (B1, B2 yoki C1) teng ekanini ko‘rasiz. Quyida ball chegaralari va imtihon formati rasmiy manbalar asosida.', in: 'Multilevel balingiz (0–75)', cut: 'Ball chegaralari', fmt: 'Imtihon formati', sec: 'Bo‘lim', it: 'Topshiriqlar', min: 'Vaqt (daq)', lv: 'Daraja', sc: 'Ball', src: 'Manbalar', below: 'B1 dan past', note: 'Chegaralar UzBMB nashridan olingan; keyinchalik o‘zgargan bo‘lishi mumkin — rasmiy saytda tekshiring.', none: 'Daraja aniqlanmadi', d: 'CEFR Multilevel ballini (0–75) darajaga aylantiring: B1, B2 yoki C1. Ball chegaralari va imtihon formati rasmiy manbalar asosida, bepul.' };
@@ -255,7 +285,7 @@ ${UZ_MULTILEVEL.sections.map((x) => `<tr><td>${secName[x.id]![ru ? 1 : 0]}</td><
 <p class="note">${t.note}</p>
 <h2>${t.src}</h2>${ML_SRC()}`;
   const script = `const C=${json(cut.map((c) => ({ ...c, level: c.level === 'B1 dan past' ? t.below : c.level })))};const $=id=>document.getElementById(id);
-function f(){const v=Math.max(0,Math.min(75,Math.round(+$('mlv').value||0)));const m=C.find(x=>v>=x.lo&&v<=x.hi);$('lvl').textContent=m?m.level:${json(t.none)}}
+function f(){const v=Math.max(0,Math.min(75,Math.round(+$('mlv').value||0)));const m=C.find(x=>v>=x.lo&&v<=x.hi)||(v<C[C.length-1].lo?C[C.length-1]:null);$('lvl').textContent=m?m.level:${json(t.none)}}
 $('mlv').addEventListener('input',f);f();`;
   return layout({ slug: ru ? 'multilevel-bally' : 'multilevel-ball-hisoblash', title: t.h, description: t.d, body, script, lang });
 }
@@ -299,22 +329,29 @@ function placementLanding(lang: Lang): string {
   return layout({ slug: ru ? 'test-urovnya-angliyskogo' : 'ingliz-tili-darajasini-aniqlash', title: t.h, description: t.d, body, lang, kind: 'page', faq: t.faq });
 }
 
-function part2ListPage(): string {
-  const body = `<h1>IELTS Speaking Part 2 mavzulari (${part2Cards.length} ta kartochka)</h1>
-<p class="lead">Har bir kartochka uchun 1 daqiqa tayyorgarlik va 1–2 daqiqa nutq. Ostida shu mavzu bo‘yicha Part 3 savollari. Bular Sellzen’ning o‘z mashq kartochkalari (rasmiy IELTS savollari emas).</p>
-<p><a class="btn alt" href="/vositalar/speaking-writing-mavzular">Tasodifiy kartochka + taymer</a></p>
-${part2Cards.map((c, i) => `<section class="card"><h2 style="margin-top:0">${i + 1}. ${esc(c.title)}</h2><ul>${c.points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><details><summary>Part 3 savollari</summary><ol>${c.part3.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></details></section>`).join('\n')}`;
-  return layout({ slug: 'ielts-speaking-part-2-mavzulari', title: `IELTS Speaking Part 2 mavzulari: ${part2Cards.length} ta kartochka va Part 3 savollari`, description: `IELTS Speaking Part 2 uchun ${part2Cards.length} ta mashq kartochkasi va har biriga Part 3 savollari. O‘zbek tilida tushuntirish, bepul.`, body, kind: 'page' });
+function part2ListPage(lang: Lang = 'uz'): string {
+  const ru = lang === 'ru';
+  const n = part2Cards.length;
+  const body = `<h1>${ru ? `Темы IELTS Speaking Part 2 (${ruN(n, 'карточка', 'карточки', 'карточек')})` : `IELTS Speaking Part 2 mavzulari (${n} ta kartochka)`}</h1>
+<p class="lead">${ru ? 'На каждую карточку — 1 минута подготовки и 1–2 минуты речи. Под ней — вопросы Part 3 по этой теме. Это собственные учебные карточки Sellzen (не официальные вопросы IELTS).' : 'Har bir kartochka uchun 1 daqiqa tayyorgarlik va 1–2 daqiqa nutq. Ostida shu mavzu bo‘yicha Part 3 savollari. Bular Sellzen’ning o‘z mashq kartochkalari (rasmiy IELTS savollari emas).'}</p>
+<p><a class="btn alt" href="${ru ? pathOf('ru', 'generator-tem-speaking-writing') : '/vositalar/speaking-writing-mavzular'}">${ru ? 'Случайная карточка + таймер' : 'Tasodifiy kartochka + taymer'}</a></p>
+${part2Cards.map((c, i) => `<section class="card"><h2 style="margin-top:0">${i + 1}. ${esc(c.title)}</h2><ul>${c.points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><details><summary>${ru ? 'Вопросы Part 3' : 'Part 3 savollari'}</summary><ol>${c.part3.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></details></section>`).join('\n')}`;
+  return ru
+    ? layout({ slug: 'ielts-speaking-part-2-temy', title: `Темы IELTS Speaking Part 2: ${ruN(n, 'карточка', 'карточки', 'карточек')} и вопросы Part 3`, description: `${ruN(n, 'учебная карточка', 'учебные карточки', 'учебных карточек')} для IELTS Speaking Part 2 и вопросы Part 3 к каждой. Пояснения на русском, бесплатно.`, body, kind: 'page', lang })
+    : layout({ slug: 'ielts-speaking-part-2-mavzulari', title: `IELTS Speaking Part 2 mavzulari: ${n} ta kartochka va Part 3 savollari`, description: `IELTS Speaking Part 2 uchun ${n} ta mashq kartochkasi va har biriga Part 3 savollari. O‘zbek tilida tushuntirish, bepul.`, body, kind: 'page' });
 }
 
+const W2_TYPE_RU: Record<string, string> = { agree: 'Agree / disagree (ваше мнение)', discuss: 'Discuss both views (две точки зрения)', advdis: 'Advantages / disadvantages (плюсы и минусы)', evaluate: 'Positive or negative development (оценка)', cause: 'Causes and effects (причины и следствия)', problem: 'Problem / solution (проблема и решение)', two: 'Two-part question (два вопроса)' };
 const W2_TYPE: Record<string, string> = { agree: 'Agree / disagree (fikringiz)', discuss: 'Discuss both views (ikki fikr)', advdis: 'Advantages / disadvantages', evaluate: 'Positive or negative development (baholash)', cause: 'Causes and effects (sabab va oqibat)', problem: 'Problem / solution (muammo va yechim)', two: 'Two-part question (ikki savol)' };
-function task2ListPage(): string {
+function task2ListPage(lang: Lang = 'uz'): string {
+  const ru = lang === 'ru';
   const w2 = writingPrompts.filter((w) => w.task === 2) as { prompt: string; type?: string }[];
   const groups = new Map<string, string[]>();
   for (const w of w2) { const k = w.type ?? 'other'; groups.set(k, [...(groups.get(k) ?? []), w.prompt]); }
-  const body = `<h1>IELTS Writing Task 2 savollari (${w2.length} ta)</h1>
-<p class="lead">Insho turi bo‘yicha guruhlangan Task 2 savollari: kamida 250 so‘z, 40 daqiqa. Bular Sellzen’ning o‘z mashq savollari (rasmiy IELTS savollari emas). Inshoingizni Sellzen’da yozib, 4 mezon bo‘yicha AI bahosini olishingiz mumkin.</p>
-${[...groups].map(([k, list]) => `<section class="card"><h2 style="margin-top:0">${esc(W2_TYPE[k] ?? k)} — ${list.length} ta</h2><ol>${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></section>`).join('\n')}`;
+  const body = `<h1>${ru ? `Вопросы IELTS Writing Task 2 (${w2.length})` : `IELTS Writing Task 2 savollari (${w2.length} ta)`}</h1>
+<p class="lead">${ru ? 'Вопросы Task 2, сгруппированные по типу эссе: не менее 250 слов, 40 минут. Это собственные учебные вопросы Sellzen (не официальные вопросы IELTS). Напишите эссе в Sellzen и получите оценку AI по 4 критериям.' : 'Insho turi bo‘yicha guruhlangan Task 2 savollari: kamida 250 so‘z, 40 daqiqa. Bular Sellzen’ning o‘z mashq savollari (rasmiy IELTS savollari emas). Inshoingizni Sellzen’da yozib, 4 mezon bo‘yicha AI bahosini olishingiz mumkin.'}</p>
+${[...groups].map(([k, list]) => `<section class="card"><h2 style="margin-top:0">${esc((ru ? W2_TYPE_RU : W2_TYPE)[k] ?? k)} — ${ru ? list.length : `${list.length} ta`}</h2><ol>${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></section>`).join('\n')}`;
+  if (ru) return layout({ slug: 'ielts-writing-task-2-voprosy', title: `Вопросы IELTS Writing Task 2: ${ruN(w2.length, 'тема', 'темы', 'тем')} по типам эссе`, description: `${ruN(w2.length, 'учебный вопрос', 'учебных вопроса', 'учебных вопросов')} для IELTS Writing Task 2: agree/disagree, discuss, advantages/disadvantages, problem/solution. Бесплатно, на русском.`, body, kind: 'page', lang });
   return layout({ slug: 'ielts-writing-task-2-savollari', title: `IELTS Writing Task 2 savollari: ${w2.length} ta mavzu insho turlari bo‘yicha`, description: `IELTS Writing Task 2 uchun ${w2.length} ta mashq savoli: agree/disagree, discuss, advantages/disadvantages, problem/solution. Bepul, o‘zbek tilida.`, body, kind: 'page' });
 }
 
@@ -480,6 +517,11 @@ export function generate(): Record<string, string> {
     'ru/vositalar/test-urovnya-angliyskogo.html': placementLanding('ru'),
     'ru/vositalar/multilevel-bally.html': multilevelPage('ru'),
     'ru/vositalar/urovni-cefr.html': cefrLevelsPage('ru'),
+    'ru/vositalar/kalkulyator-ballov-ielts.html': bandPage('ru'),
+    'ru/vositalar/ielts-cefr-multilevel-sootvetstvie.html': cefrPage('ru'),
+    'ru/vositalar/ielts-speaking-part-2-temy.html': part2ListPage('ru'),
+    'ru/vositalar/ielts-writing-task-2-voprosy.html': task2ListPage('ru'),
+    'ru/vositalar/generator-tem-speaking-writing.html': topicsPage('ru'),
     'maxfiylik.html': legalPage('privacy', 'uz'),
     'shartlar.html': legalPage('terms', 'uz'),
     'ru/konfidentsialnost.html': legalPage('privacy', 'ru'),
@@ -490,8 +532,14 @@ export function generate(): Record<string, string> {
   };
   // lastmod — qidiruv tizimlari yangilangan sahifalarni tezroq qayta o'qishi uchun (kontent o'zgarganda yangilang)
   const LASTMOD = '2026-12-01';
+  // Har sahifaning o'z sanasi: hujjatlar 4-dekabrda, shu sahifalar 20-dekabrda o'zgargan (hammasiga bitta sana qo'yilmasin)
+  const LEGAL_ISO = '2026-12-04';
+  const CHANGED: Record<string, string> = { '/ru/vositalar/multilevel-bally': '2026-12-20', '/vositalar/multilevel-ball-hisoblash': '2026-12-20', '/vositalar/ielts-cefr-multilevel': '2026-12-20', ...Object.fromEntries(RU_NEW.map((p) => [pathOf('ru', p.slug), '2026-12-20'])), '/ru/vositalar/': '2026-12-20' };
+  const legalUrls = new Set<string>(Object.values(LEGAL_PATHS).flatMap((v) => Object.values(v)));
+  const modOf = (u: string) => CHANGED[u] ?? (legalUrls.has(u) ? LEGAL_ISO : LASTMOD);
   const urls = ['/', '/vositalar/', ...PAGES.map((p) => pathOf('uz', p.slug)), '/ru/vositalar/', ...RU_PAGES.map((p) => pathOf('ru', p.slug)), ...Object.values(LEGAL_PATHS).flatMap((v) => Object.values(v)), ...articleUrls()];
-  files['sitemap.xml'] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${SITE}${u}</loc><lastmod>${LASTMOD}</lastmod>${u === '/' ? '<changefreq>weekly</changefreq><priority>1.0</priority>' : ''}</url>`).join('\n')}\n</urlset>\n`;
+  files['sitemap.xml'] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${SITE}${u}</loc><lastmod>${modOf(u)}</lastmod>${u === '/' ? '<changefreq>weekly</changefreq><priority>1.0</priority>' : ''}</url>`).join('\n')}\n</urlset>\n`;
+  for (const [p, h] of Object.entries(files)) { const l = PAGE_LANGS.find((x) => p.startsWith(`${x}/`)); if (l && p.endsWith('.html')) files[p] = withAppLang(h, l); }
   return files;
 }
 

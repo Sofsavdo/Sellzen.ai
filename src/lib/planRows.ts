@@ -17,12 +17,15 @@ function values(t: Tier): Record<string, { v: string; weak?: boolean }> {
   const ai = (id: PlanId) => { const p = plan(id); return p.writing > 0 || p.speaking > 0 ? { v: L('oyiga {0} Writing + {1} Speaking', [p.writing, p.speaking]) } : freeAi; };
   const voice = (id: PlanId) => { const p = plan(id); return { v: p.voiceDaily ? L('kuniga {0} daqiqa', [p.voiceDaily]) : L('oyiga {0} daqiqa', [p.voiceMin]) }; };
   const per = f.windowHours >= 24 ? L('kuniga {0} ta yangi dars', [f.lessonsPerDay]) : L('har {0} soatda {1} ta yangi dars', [f.windowHours, f.lessonsPerDay]); // admin paneldagi oyna (ilgari «5 soat» qattiq yozilgan edi)
-  const dailyOne = { v: per, weak: true };
+  // Admin bepul darslarni 0 qilsa — «har 12 soatda 0 ta yangi dars» emas: darslar faqat tarifda, imtihonda faqat mock testlar
+  const noFree = f.lessonsPerDay <= 0;
+  const dailyOne = noFree ? none : { v: per, weak: true };
+  const examFree = { v: noFree ? L('Mock testlar') : L('mock testlar + {0}', [per]), weak: true };
   if (t === 'free') return {
-    en: dailyOne, lang: { v: L('boshlanish bepul'), weak: true }, exam: { v: L('mock testlar + {0}', [per]), weak: true },
+    en: dailyOne, lang: { v: L('boshlanish bepul'), weak: true }, exam: examFree,
     ai: freeAi, voice: f.liveMinutesPerWeek > 0 ? { v: L('haftasiga {0} daqiqa', [f.liveMinutesPerWeek]), weak: true } : { v: L('daqiqa paketi bilan'), weak: true }, // bepul o'quvchi ham 5/15 daqiqalik paket oladi (#367)
   };
-  if (t === 'general') return { en: { v: L('cheksiz') }, lang: { v: L('hammasi ochiq') }, exam: { v: L('mock testlar + {0}', [per]), weak: true }, ai: ai('general'), voice: voice('general') };
+  if (t === 'general') return { en: { v: L('cheksiz') }, lang: { v: L('hammasi ochiq') }, exam: examFree, ai: ai('general'), voice: voice('general') };
   return { en: { v: L('cheksiz') }, lang: { v: L('hammasi ochiq') }, exam: { v: L('to‘liq tayyorgarlik') }, ai: ai(t), voice: voice(t) };
 }
 
