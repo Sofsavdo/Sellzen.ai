@@ -18078,5 +18078,9 @@
  "jarayonda": "дар ҷараён",
  "seriya tugadi": "силсила ба охир расид",
  "xato: {0}": "хато: {0}",
- "{0} Pul baribir tushganini aniq bilsangiz, obunani qo‘lda yoqing. Yoqilsinmi?": "{0} Агар аниқ донед, ки пул ба ҳар ҳол омадааст, обунаро дастӣ фаъол кунед. Фаъол кунем?"
+ "{0} Pul baribir tushganini aniq bilsangiz, obunani qo‘lda yoqing. Yoqilsinmi?": "{0} Агар аниқ донед, ки пул ба ҳар ҳол омадааст, обунаро дастӣ фаъол кунед. Фаъол кунем?",
+ "Juda ko‘p urinish. Bir soatdan keyin qayta urinib ko‘ring.": "Кӯшишҳо аз ҳад зиёд. Пас аз як соат дубора кӯшиш кунед.",
+ "Tarifni tanlang — Click yoki Payme to‘lov sahifasi ochiladi. Summani tasdiqlang, obuna bir necha soniyada o‘zi yoqiladi.": "Тарифро интихоб кунед — саҳифаи пардохти Click ё Payme кушода мешавад. Маблағро тасдиқ кунед, обуна дар чанд сония худ фаъол мешавад.",
+ "To‘lovdan keyin ilovaga qayting: tabrik oynasi chiqadi. Obuna yoqilmasa, chek rasmini adminga yuboring.": "Пас аз пардохт ба барнома баргардед: равзанаи табрик пайдо мешавад. Агар обуна фаъол нашавад, акси чекро ба админ фиристед.",
+ "Yordamchi hozir band. Savolingizni qayta yuboring yoki adminga yozing.": "Ёрдамчӣ ҳоло банд аст. Саволатонро дубора фиристед ё ба админ нависед."
 }

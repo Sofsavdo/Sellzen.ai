@@ -30,7 +30,7 @@ async function post<T>(path: string, body: Record<string, unknown>, timeoutMs: n
   try {
     const res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: a.token, ...body }), signal: ctl.signal });
     const j = (await res.json().catch(() => ({}))) as T & { error?: string };
-    if (!res.ok) throw new Error(j.error ?? L('Xato {0}', [res.status]));
+    if (!res.ok) throw Object.assign(new Error(j.error ?? L('Xato {0}', [res.status])), { status: res.status });
     return j;
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw new Error(L('AI javob bermadi'));
@@ -39,8 +39,12 @@ async function post<T>(path: string, body: Record<string, unknown>, timeoutMs: n
 }
 
 /** Suhbat paytida: xato bo'lsa null qaytaradi, shunda skriptdagi savol ishlatiladi. */
-export async function aiFollowup(question: string, answer: string, level = 0): Promise<{ question: string | null; reaction: Reaction | null }> {
-  try { return await post<{ question: string | null; reaction: Reaction | null }>('/api/ai/followup', { question, answer, level }, 7000); } catch { return { question: null, reaction: null }; }
+/** `closed` — AI savollari bu o'quvchiga yopiq (402: tarif yo'q / 429: limit tugagan): suhbat oxirigacha qayta so'ralmaydi. */
+export async function aiFollowup(question: string, answer: string, level = 0): Promise<{ question: string | null; reaction: Reaction | null; closed?: boolean }> {
+  try { return await post<{ question: string | null; reaction: Reaction | null }>('/api/ai/followup', { question, answer, level }, 7000); } catch (e) {
+    const st = (e as { status?: number }).status;
+    return { question: null, reaction: null, closed: st === 402 || st === 429 };
+  }
 }
 /** Speaking baho. audio berilsa (javoblarning ovozi) — AI ovozni eshitib Pronunciation'ni ham baholaydi; ovoz serverda saqlanmaydi. */
 export async function aiEvaluateSpeaking(turns: { q: string; text: string }[], audio?: { turn: number; mime: string; data: string }[]): Promise<Evaluation> {

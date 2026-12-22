@@ -5,7 +5,7 @@ import { L } from '../i18n';
 // xato faqat shu sahifa o'rnida xabar bilan ko'rinadi, menyu va qolgan bo'limlar ishlab turadi. Xato qisqa ko'rinishda
 // serverga yoziladi (jurnalda «[client-error]») — foydalanuvchi aytmasa ham ko'rinadi. Sahifa almashganda (hash) tiklanadi.
 
-const CHUNK = /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|ChunkLoadError/i;
+const CHUNK = /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|ChunkLoadError|reading 'default'|_result\.default/i;
 
 /** Xatoni serverga yuborish: faqat xabar, sahifa yo'li va stekning boshi — shaxsiy ma'lumot yo'q. Xato bo'lsa jim. */
 export function reportClientError(err: unknown, route: string): void {

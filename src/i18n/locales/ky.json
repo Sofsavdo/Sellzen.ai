@@ -18078,5 +18078,9 @@
  "jarayonda": "аткарылууда",
  "seriya tugadi": "серия бүттү",
  "xato: {0}": "ката: {0}",
- "{0} Pul baribir tushganini aniq bilsangiz, obunani qo‘lda yoqing. Yoqilsinmi?": "{0} Акча баары бир түшкөнүн так билсеңиз, жазылууну кол менен күйгүзүңүз. Күйгүзүлсүнбү?"
+ "{0} Pul baribir tushganini aniq bilsangiz, obunani qo‘lda yoqing. Yoqilsinmi?": "{0} Акча баары бир түшкөнүн так билсеңиз, жазылууну кол менен күйгүзүңүз. Күйгүзүлсүнбү?",
+ "Juda ko‘p urinish. Bir soatdan keyin qayta urinib ko‘ring.": "Өтө көп аракет. Бир сааттан кийин кайра аракет кылыңыз.",
+ "Tarifni tanlang — Click yoki Payme to‘lov sahifasi ochiladi. Summani tasdiqlang, obuna bir necha soniyada o‘zi yoqiladi.": "Тарифти тандаңыз — Click же Payme төлөм барагы ачылат. Сумманы ырастаңыз, жазылуу бир нече секундда өзү күйөт.",
+ "To‘lovdan keyin ilovaga qayting: tabrik oynasi chiqadi. Obuna yoqilmasa, chek rasmini adminga yuboring.": "Төлөгөндөн кийин колдонмого кайтыңыз: куттуктоо терезеси чыгат. Жазылуу күйбөсө, чектин сүрөтүн админге жөнөтүңүз.",
+ "Yordamchi hozir band. Savolingizni qayta yuboring yoki adminga yozing.": "Жардамчы азыр бош эмес. Сурооңузду кайра жөнөтүңүз же админге жазыңыз."
 }

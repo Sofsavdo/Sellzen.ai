@@ -109,6 +109,7 @@ export function PaySheet() {
           const v = await payStatus(id);
           if (v.status === 'success') return won(v);
           if (v.status !== 'pending' && v.status !== 'prepared') { rememberOpen(null); return; }
+          if (v.expire_at && v.expires_in <= 0) { rememberOpen(null); return; } // to'lov sahifasi muddati o'tgan: endi kutmaymiz
         } catch { /* tarmoq: keyingi urinish */ }
         if (Date.now() < until && g === gen) watchTez(id, until, g);
       }, 4000);
@@ -124,9 +125,13 @@ export function PaySheet() {
           const v = await payStatus(id);
           if (v.status === 'success') { won(v); return; }
           if (v.status !== 'pending' && v.status !== 'prepared') { rememberOpen(null); return; }
-          if (v.method === 'tez') { watchTez(id, Date.now() + 600_000, g); return; }
+          if (v.method === 'tez') { if (v.expire_at && v.expires_in <= 0) { rememberOpen(null); return; } watchTez(id, Date.now() + 600_000, g); return; }
           setPay(v); deadline.current = Date.now() + v.expires_in * 1000; setLeft(v.expires_in); setStage('pending'); setOpen(true);
-        } catch { rememberOpen(null); }
+        } catch (e) {
+          // Tarmoq uzilishi yoki server xatosida to'lovni unutmaymiz (keyingi ochilishda yana tekshiriladi); server rad etsa (4xx) — unutamiz
+          const st = (e as { status?: number }).status;
+          if (st !== undefined && st < 500) rememberOpen(null);
+        }
       });
     };
     resume();

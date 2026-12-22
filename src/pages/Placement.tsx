@@ -13,6 +13,7 @@ import { getAccount, myRefCode } from '../lib/account';
 import { renderStory, resultLink, shareCard } from '../lib/shareCard';
 import { track } from '../lib/track';
 import { takeGo } from '../lib/setupGate';
+import { loadAnswers, targetBand } from '../lib/onboarding';
 
 const TARGETS = [5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0];
 
@@ -33,7 +34,9 @@ export default function Placement() {
   const [prev] = useState(() => p.checkpoints[p.checkpoints.length - 1]?.level ?? null);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [target, setTargetState] = useState<number | null>(null);
-  const [date, setDate] = useState('');
+  const [date, setDate] = useState(() => p.examDate ?? '');
+  // Shaxsiy reja savolnomasida tanlangan maqsad (IELTS/CEFR) test natijasi bilan o'chib ketmasin
+  const [goal] = useState(() => { const a = loadAnswers(); return { kind: a?.goal ?? null, band: a ? targetBand(a.goal, a.target) : null }; });
   const [saved, setSaved] = useState(false);
   const [ref, setRef] = useState<string | null>(null);
   useEffect(() => { void myRefCode().then(setRef); }, []);
@@ -48,7 +51,7 @@ export default function Placement() {
   const lvlName = (l: Cefr) => `${l} · ${LEVEL_INFO[l].name}`;
 
   const finish = () => {
-    const t = target ?? suggestedTarget(result.level);
+    const t = target ?? goal.band ?? suggestedTarget(result.level);
     setLevel(result.level, t, date || null);
     if (!p.placementAt) addXp(30);
     setSaved(true);
@@ -100,7 +103,7 @@ export default function Placement() {
 
   const lvl = result.level;
   const info = LEVEL_INFO[lvl];
-  const t = target ?? suggestedTarget(lvl);
+  const t = target ?? goal.band ?? suggestedTarget(lvl);
   const link = resultLink('/placement', ref);
   const shareStory = async () => {
     const blob = await renderStory({
@@ -133,7 +136,7 @@ export default function Placement() {
         <div className="card"><b>{L('Oldingi natija: {0}', [prev])}</b> → <b>{L('yangi: {0}', [lvl])}</b>{LEVEL_BAND[lvl] > LEVEL_BAND[prev] ? <span className="ok"> · +{(LEVEL_BAND[lvl] - LEVEL_BAND[prev]).toFixed(1)}  {L('band o‘sdingiz')}</span> : null}</div>
       )}
 
-      <div className="card">
+      {(goal.kind === null || goal.kind === 'ielts') && <div className="card">
         <h3><Target size={18} style={{ verticalAlign: -3 }} />  {L('Maqsadingiz: IELTS {0}', [t.toFixed(1)])}</h3>
         <p className="evidence">{L('Maqsadga qarab kunlik reja va tavsiyalar o‘zgaradi. Hozir tavsiya:')} {suggestedTarget(lvl).toFixed(1)}.</p>
         <div className="row" style={{ marginBottom: 12 }}>
@@ -143,7 +146,7 @@ export default function Placement() {
           <CalendarDays size={16} />  {L('Imtihon sanasi (ixtiyoriy):')}
           <input type="date" value={date} onChange={(e) => { setDate(e.target.value); if (saved) setTarget(t, e.target.value || null); }} className="input" style={{ width: 'auto' }} />
         </label>
-      </div>
+      </div>}
 
       <div className="card">
         <h3>{L('Sizga tuzilgan dastur')}</h3>

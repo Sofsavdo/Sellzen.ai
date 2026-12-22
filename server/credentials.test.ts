@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { AttemptLimiter, hashPassword, loginGoogle, normPhone, passwordProblem, phoneRecord, registerPhone, sessionFor, verifyPassword } from './credentials';
+import { AttemptLimiter, HOUR_MSG, hashPassword, loginGoogle, normPhone, passwordProblem, phoneRecord, registerPhone, sessionFor, verifyPassword } from './credentials';
 import { ApiError, createDb, getProgress, join, playerIdOf, putProgress } from './db';
 
 // ---- Telefon raqam ----
@@ -28,6 +28,9 @@ for (const broken of [null, undefined, '', 'plain', 'scrypt$1$x$y', 'scrypt$1638
   l.check('b', 40); // boshqa kalit ta'sirlanmaydi
   l.check('a', 1500); // oyna tugadi
   l.fail('a', 1500); l.fail('a', 1501); l.ok('a'); l.check('a', 1502); // muvaffaqiyatdan keyin tozalanadi
+  // Soatlik cheklov o'z vaqtini aytadi («15 daqiqadan keyin» emas)
+  const h = new AttemptLimiter(1, 3_600_000, HOUR_MSG); h.fail('x', 0);
+  assert.throws(() => h.check('x', 10), (e: unknown) => e instanceof ApiError && e.status === 429 && e.message === HOUR_MSG && !e.message.includes('15'));
 }
 
 // ---- Baza: ro'yxatdan o'tish, kirish, bog'lash ----

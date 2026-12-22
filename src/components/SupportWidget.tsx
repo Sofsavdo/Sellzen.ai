@@ -1,12 +1,13 @@
 // Suzuvchi yordamchi: dumaloq tugma → chat oynasi. «AI yordamchi» umumiy savollarga javob beradi, «Admin» — adminga yozish (alohida suhbat).
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Bot, MessageCircle, Send, X } from 'lucide-react';
 import { SupportAvatar } from './SupportAvatar';
 import { getAccount } from '../lib/account';
 import { L } from '../i18n';
 import '../support.css';
+import { lazyPage } from '../lib/lazyPage';
 
-const AdminChat = lazy(() => import('../pages/Support'));
+const AdminChat = lazyPage(() => import('../pages/Support'));
 interface AiMsg { role: 'user' | 'ai'; text: string; needAdmin?: boolean }
 const KEY = 'sellzen.help.v1';
 // Diqqat talab qiladigan sahifalarda (imtihon, duel, bossfight, test) tugma chiqmaydi
@@ -57,13 +58,20 @@ export function SupportWidget({ hash }: { hash: string }) {
     if (!q || busy) return;
     const next = [...msgs, { role: 'user' as const, text: q }];
     setMsgs(next); setText(''); setBusy(true); setErr('');
+    // Jurnal (2026-12-15..21): AI band bo'lganda server 11–36 soniyadan keyin 503 qaytargan, savol esa yo'qolardi.
+    // 15 soniyada to'xtatamiz, savolni maydonga qaytaramiz (qayta yuborish bir bosish) va adminga yozishni taklif qilamiz.
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 15_000);
     try {
-      const r = await fetch('/api/support/ask', { method: 'POST', headers: { 'content-type': 'application/json', 'x-token': acc.token, 'x-lang': document.documentElement.lang || '' }, body: JSON.stringify({ text: q, history: msgs.slice(-6).map(({ role, text: t }) => ({ role, text: t })) }) });
+      const r = await fetch('/api/support/ask', { method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json', 'x-token': acc.token, 'x-lang': document.documentElement.lang || '' }, body: JSON.stringify({ text: q, history: msgs.slice(-6).map(({ role, text: t }) => ({ role, text: t })) }) });
       const j = (await r.json().catch(() => ({}))) as { reply?: string; needAdmin?: boolean; error?: string };
-      if (!r.ok || !j.reply) throw new Error(j.error ?? L('Xatolik yuz berdi'));
+      if (!r.ok || !j.reply) throw new Error(r.status >= 500 ? L('Yordamchi hozir band. Savolingizni qayta yuboring yoki adminga yozing.') : (j.error ?? L('Xatolik yuz berdi')));
       const out = [...next, { role: 'ai' as const, text: clean(j.reply), needAdmin: j.needAdmin }]; setMsgs(out); save(out);
-    } catch (e) { setErr((e as Error).message); }
-    finally { setBusy(false); }
+    } catch (e) {
+      setMsgs(msgs); setText(q);
+      setErr((e as Error).name === 'AbortError' ? L('Yordamchi hozir band. Savolingizni qayta yuboring yoki adminga yozing.') : (e as Error).message);
+    }
+    finally { clearTimeout(timer); setBusy(false); }
   };
   const chips = [L('Tariflar qanday?'), L('Qanday to‘layman?'), L('Qaysi tillarni o‘rgatasiz?'), L('Darslar qanday ishlaydi?')];
 
