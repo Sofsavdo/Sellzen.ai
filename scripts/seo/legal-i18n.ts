@@ -4,6 +4,7 @@ export interface LegalSec { h: string; p?: string[]; ul?: string[] }
 export interface LegalDoc { title: string; desc: string; lead: string; secs: LegalSec[] }
 export type ExtraLang = 'en' | 'kk' | 'ky' | 'tg';
 
+export const PRIVACY_DATE_X: Record<ExtraLang, string> = { en: '22 December 2026', kk: '2026 жылғы 22 желтоқсан', ky: '2026-жылдын 22-декабры', tg: '22 декабри соли 2026' };
 export const LEGAL_DATE_X: Record<ExtraLang, string> = { en: '4 December 2026', kk: '2026 жылғы 4 желтоқсан', ky: '2026-жылдын 4-декабры', tg: '4 декабри соли 2026' };
 export const LEGAL_UPDATED_X: Record<ExtraLang, string> = { en: 'Last updated', kk: 'Соңғы жаңарту', ky: 'Акыркы жаңыртуу', tg: 'Навсозии охирин' };
 
@@ -34,7 +35,7 @@ export const PRIVACY_X: Record<ExtraLang, LegalDoc> = {
         'Artificial intelligence and voice service providers — text and audio for the AI tutor, scoring, speech recognition and speech synthesis.',
         'Telegram — sign-in and messages.',
         'Hamyon — payment processing.',
-        'Railway — hosting (servers located in Europe), backups in secure storage.',
+        'Railway — hosting (servers located in Singapore), a backup copy of the data is made every day.',
         'Competent authorities, where required by law.',
       ] },
       { h: '4. Retention', p: ['Data is kept while your account exists. If you delete your account, your personal data (progress, results, memory, phone, sessions) is deleted; accounting records required by law (payments) may be kept in anonymised form for the required period.'] },
@@ -71,7 +72,7 @@ export const PRIVACY_X: Record<ExtraLang, LegalDoc> = {
         'Жасанды интеллект және дауыс қызметтерінің провайдерлері — AI ұстаз, бағалау, сөйлеуді тану және дауыс синтезі үшін мәтін мен дыбыс.',
         'Telegram — кіру және хабарлар.',
         'Hamyon — төлем қабылдау.',
-        'Railway — хостинг (серверлер Еуропада орналасқан), сақтық көшірмелер қауіпсіз қоймада.',
+        'Railway — хостинг (серверлер Сингапурда орналасқан), деректердің сақтық көшірмесі күн сайын жасалады.',
         'Заң талап еткен жағдайда уәкілетті органдарға.',
       ] },
       { h: '4. Сақтау мерзімі', p: ['Деректер аккаунтыңыз бар болғанша сақталады. Аккаунтты жойсаңыз, жеке деректеріңіз (прогресс, нәтижелер, жады, телефон, сессиялар) жойылады; заң талап ететін есеп жазбалары (төлемдер) анонимді түрде қажетті мерзімге сақталуы мүмкін.'] },
@@ -108,7 +109,7 @@ export const PRIVACY_X: Record<ExtraLang, LegalDoc> = {
         'Жасалма интеллект жана үн кызматтарынын провайдерлери — AI окутуучу, баалоо, сүйлөөнү таануу жана үн синтези үчүн текст жана үн.',
         'Telegram — кирүү жана билдирүүлөр.',
         'Hamyon — төлөм кабыл алуу.',
-        'Railway — хостинг (серверлер Европада жайгашкан), камдык көчүрмөлөр коопсуз сактагычта.',
+        'Railway — хостинг (серверлер Сингапурда жайгашкан), маалыматтардын камдык көчүрмөсү күн сайын жасалат.',
         'Мыйзам талап кылган учурда ыйгарым укуктуу органдарга.',
       ] },
       { h: '4. Сактоо мөөнөтү', p: ['Маалыматтар аккаунтуңуз бар болгонго чейин сакталат. Аккаунтту өчүрсөңүз, жеке маалыматтарыңыз (прогресс, жыйынтыктар, эстутум, телефон, сессиялар) өчүрүлөт; мыйзам талап кылган эсеп жазуулары (төлөмдөр) аноним түрүндө керектүү мөөнөткө сакталышы мүмкүн.'] },
@@ -145,7 +146,7 @@ export const PRIVACY_X: Record<ExtraLang, LegalDoc> = {
         'Провайдерҳои хизматҳои зеҳни сунъӣ ва овоз — матн ва овоз барои устоди AI, баҳодиҳӣ, шинохти нутқ ва синтези овоз.',
         'Telegram — воридшавӣ ва паёмҳо.',
         'Hamyon — қабули пардохт.',
-        'Railway — хостинг (серверҳо дар Аврупо ҷойгиранд), нусхаҳои эҳтиётӣ дар анбори бехатар.',
+        'Railway — хостинг (серверҳо дар Сингапур ҷойгиранд), нусхаи эҳтиётии маълумот ҳар рӯз гирифта мешавад.',
         'Дар ҳолатҳои пешбининамудаи қонун — ба мақомоти салоҳиятдор.',
       ] },
       { h: '4. Мӯҳлати нигоҳдорӣ', p: ['Маълумот то вақте ки ҳисоби шумо вуҷуд дорад, нигоҳ дошта мешавад. Агар ҳисобро нест кунед, маълумоти шахсии шумо (пешрафт, натиҷаҳо, хотира, телефон, сессияҳо) нест карда мешавад; сабтҳои баҳисобгирие, ки қонун талаб мекунад (пардохтҳо), метавонанд ба таври беном ба мӯҳлати зарурӣ нигоҳ дошта шаванд.'] },

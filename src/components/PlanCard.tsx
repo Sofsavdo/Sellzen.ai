@@ -16,6 +16,7 @@ import { useProfile } from '../lib/store';
 import { dueMistakes } from '../lib/mistakes';
 import { openExamTab } from '../lib/examTab';
 import { L } from '../i18n';
+import { FreeLeft } from './DailyLimit';
 import { T, useGeDict } from '../lang/courseDict';
 
 export const ERR_UZ: Record<string, string> = {
@@ -109,7 +110,7 @@ function PlanBody() {
     <section className="card plan-today">
       <div className="plan-head"><h3><CalendarCheck size={18} />  {L('Bugungi reja')} <span className="pill">{plan.reduce((s, t) => s + t.minutes, 0)}  {L('daqiqa')}</span></h3><button type="button" className="linkbtn" onClick={() => setEdit((e) => !e)}>{edit ? L('Yopish') : L('Sozlash')}</button></div>
       {runTasks.length > 0 && <button type="button" className="btn primary plan-go" onClick={begin}><Play size={16} />  {L('Rejani boshlash')} · {L('{0} ta vazifa', [runTasks.length])}</button>}
-      <p className="plan-line">{L('{0} daq', [plan.reduce((s, t) => s + t.minutes, 0)])} · {L('Haftada {0}/{1} dars', [weekDone, weekTarget])}</p>
+      <p className="plan-line">{L('{0} daq', [plan.reduce((s, t) => s + t.minutes, 0)])} · {L('Haftada {0}/{1} dars', [weekDone, weekTarget])}<FreeLeft course="ge" /></p>
       {edit && (
         <div className="q">
           <p><b>{L('Maqsadingiz')}</b></p>

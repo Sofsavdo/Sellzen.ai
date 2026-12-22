@@ -32,6 +32,12 @@ async function shrink(file: File): Promise<File> {
   } catch { return file; }
 }
 
+/** TezCheck to'lovining holat oynasi shu sessiyada bir marta ko'rsatiladi (har ilova ochilganda qayta chiqmasin). */
+function tezShown(id: string): boolean {
+  try { const k = 'sz.tezShown'; if (sessionStorage.getItem(k) === id) return true; sessionStorage.setItem(k, id); } catch { /* */ }
+  return false;
+}
+
 /** Kartaga o'tkazma orqali to'lov oynasi: aniq summa, karta, 5 daqiqalik taymer va holatni kuzatish. */
 export function PaySheet() {
   const [open, setOpen] = useState(false);
@@ -125,7 +131,14 @@ export function PaySheet() {
           const v = await payStatus(id);
           if (v.status === 'success') { won(v); return; }
           if (v.status !== 'pending' && v.status !== 'prepared') { rememberOpen(null); return; }
-          if (v.method === 'tez') { if (v.expire_at && v.expires_in <= 0) { rememberOpen(null); return; } watchTez(id, Date.now() + 600_000, g); return; }
+          if (v.method === 'tez') {
+            if (v.expire_at && v.expires_in <= 0) { rememberOpen(null); return; }
+            watchTez(id, Date.now() + 600_000, g);
+            // To'lov sahifasidan qaytgan odamga bir marta holat oynasi: «tekshirilmoqda», chek yuborish, sahifani qayta ochish.
+            // Ilgari oyna umuman chiqmasdi — to'lagan, lekin yoqilmagan odam «To'ladim» tugmasini topolmasdi (tahlil, 2026-12-22).
+            if (!tezShown(id)) { setPay(v); deadline.current = Date.now() + v.expires_in * 1000; setLeft(v.expires_in); setStage('pending'); setOpen(true); }
+            return;
+          }
           setPay(v); deadline.current = Date.now() + v.expires_in * 1000; setLeft(v.expires_in); setStage('pending'); setOpen(true);
         } catch (e) {
           // Tarmoq uzilishi yoki server xatosida to'lovni unutmaymiz (keyingi ochilishda yana tekshiriladi); server rad etsa (4xx) — unutamiz
@@ -276,6 +289,26 @@ export function PaySheet() {
                 <button className="btn sm" onClick={() => setAsking(false)}>{L('Davom etaman')}</button>
               </div>
             )}
+            <div className="row"><button className="btn" onClick={cancel}>{L('Bekor qilish')}</button><button className="btn" onClick={() => void claim()}>{L('To‘ladim, lekin yoqilmadi')}</button></div>
+            {adminLink}
+          </div>
+        )}
+
+        {stage === 'pending' && pay && pay.method === 'tez' && (
+          <div className="pay-body">
+            <p className="evidence"><Loader2 className="spin" size={14} />  {L('To‘lovingiz tekshirilmoqda. To‘lagan bo‘lsangiz, obuna bir necha soniyada o‘zi yoqiladi.')}</p>
+            {asking && (
+              <div className="pay-why" role="group" aria-label={asking === 'close' ? L('Nega to‘lamayapsiz?') : L('Nega bekor qilyapsiz?')}>
+                <b>{asking === 'close' ? L('Ketishdan oldin: nega to‘lamayapsiz?') : L('Nega bekor qilyapsiz?')}</b>
+                <button className="btn sm" onClick={() => void cancelWith('price')}>{L('Narx qimmat')}</button>
+                <button className="btn sm" onClick={() => void cancelWith('method')}>{L('Boshqa to‘lov usuli kerak')}</button>
+                <button className="btn sm" onClick={() => void cancelWith('later')}>{L('Keyinroq to‘layman')}</button>
+                <button className="btn sm" onClick={() => void cancelWith('other')}>{L('Boshqa sabab')}</button>
+                {asking === 'close' && <button className="btn sm" onClick={() => { setAsking(false); setOpen(false); }}>{L('To‘lovni ochiq qoldirib yopish')}</button>}
+                <button className="btn sm" onClick={() => setAsking(false)}>{L('Davom etaman')}</button>
+              </div>
+            )}
+            {pay.pay_url && <button className="btn primary" style={{ width: '100%' }} onClick={() => { if (pay.pay_url) goToPayPage(pay.pay_url); }}><Wallet size={16} />  {L('To‘lov sahifasini qayta ochish')}</button>}
             <div className="row"><button className="btn" onClick={cancel}>{L('Bekor qilish')}</button><button className="btn" onClick={() => void claim()}>{L('To‘ladim, lekin yoqilmadi')}</button></div>
             {adminLink}
           </div>
