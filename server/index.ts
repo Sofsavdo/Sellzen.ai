@@ -49,7 +49,7 @@ import { attachLive, liveConfigFromEnv, recordLive } from './live';
 import { EXAMINER_VOICE, EXAM_VOICE_DAILY, TTS_DAILY_LIMIT, TtsError, VOICE_DAILY_ANSWERS, cleanText, estimateCostUsd, isCached, isEmotion, synthesize, ttsConfigFromEnv } from './tts';
 import { backupStatus, startAutoBackup } from './autoBackup';
 import { ShareCardStore, ownLink, preparedBody } from './shareCard';
-import { AttemptLimiter, hashPassword, loginGoogle, normPhone, passwordProblem, phoneRecord, registerPhone, sessionFor, verifyPassword } from './credentials';
+import { AttemptLimiter, HOUR_MSG, hashPassword, loginGoogle, normPhone, passwordProblem, phoneRecord, registerPhone, sessionFor, verifyPassword } from './credentials';
 import { blockedIps, clientIp, isBlockedIp, isPrivateIp, isScannerUa, partnersOpen, ProbeShield } from './shield';
 import { GoogleAuthError, verifyGoogleIdToken } from './google';
 import { erasePlayer } from './erase';
@@ -140,14 +140,15 @@ const TRUST_PROXY = process.env.TRUST_PROXY === '1';
 const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID ?? '').trim() || null;
 const phoneFails = new AttemptLimiter(5, 15 * 60_000);   // bitta raqamga 15 daqiqada 5 ta xato parol — keyin blok
 const ipFails = new AttemptLimiter(20, 15 * 60_000);     // bitta IP'dan 15 daqiqada 20 ta muvaffaqiyatsiz kirish
-const signupsByIp = new AttemptLimiter(5, 60 * 60_000);  // bitta IP'dan soatiga 5 ta yangi hisob (spam hisoblarga qarshi; 2026-12-14 hodisasidan keyin 10 → 5)
+const signupsByIp = new AttemptLimiter(5, 60 * 60_000, HOUR_MSG);  // bitta IP'dan soatiga 5 ta yangi hisob (spam hisoblarga qarshi; 2026-12-14 hodisasidan keyin 10 → 5)
 const partnerFails = new AttemptLimiter(5, 15 * 60_000); // noto'g'ri partner kaliti urinishlari (IP bo'yicha)
 const promoFails = new AttemptLimiter(8, 15 * 60_000);   // promo kodni topishga urinishlar (IP bo'yicha)
 const resetFails = new AttemptLimiter(10, 15 * 60_000); // parol tiklash: noto'g'ri/eskirgan kalit bilan urinishlar
 const BLOCKED_IPS = blockedIps(); // 2026-12-14 hujumchilari + BLOCKED_IPS
 const probeShield = new ProbeShield(40, 60_000, 60 * 60_000); // bir IP'dan daqiqada 40 ta 404 — 1 soat blok (skanerlar)
-const supportByIp = new AttemptLimiter(20, 60 * 60_000); // adminga yozish: bitta IP'dan soatiga 20 ta xabar (soxta hisoblar bilan spam)
-const payByIp = new AttemptLimiter(12, 60 * 60_000);     // to'lov ochish: bitta IP'dan soatiga 12 ta (adminga soxta «to'lovga kirdi» xabarlari)
+const supportByIp = new AttemptLimiter(20, 60 * 60_000, HOUR_MSG); // adminga yozish: bitta IP'dan soatiga 20 ta xabar (soxta hisoblar bilan spam)
+const payByIp = new AttemptLimiter(20, 60 * 60_000, HOUR_MSG); // to'lov ochish: bitta IP'dan soatiga 20 ta YANGI to'lov (adminga soxta «to'lovga kirdi» xabarlari).
+// Faqat yangi ochilgan to'lov sanaladi: ochiq to'lovni qayta ochish (TezCheck'dan qaytish, ikki bosish) sanalmaydi — mobil operatorlarda ko'p odam bitta IP'da (jurnal 2026-12-15..17: 16 ta 429).
 const DB_FILE = process.env.DB_PATH ?? new URL('./data.sqlite', import.meta.url).pathname;
 const db = createDb(DB_FILE);
 // agentni oldindan topish/yaratish (kalit boshqa ElevenLabs hisobiga almashtirilgan bo'lsa — shu hisobda yaratiladi; ID bazada saqlanadi)
@@ -214,6 +215,22 @@ const ownLiveReady = (): boolean => { const c = getCardCfg(); return c.mode === 
 ensureTezTables(db);
 const tzCfg = tezConfigFromEnv();
 const tzApi = tzCfg ? tezcheckApi(tzCfg) : null;
+
+/** TezCheck webhook'idan keyin holatni TezCheck'dan so'rab yakunlash. Webhook bir marta qabul qilinadi (takrori e'tiborsiz),
+ *  shuning uchun TezCheck API vaqtincha javob bermasa (tarmoq, timeout) yoki hisob hali «to'lanmagan» desa — 30 s, 2 daq, 10 daq dan keyin
+ *  qayta so'raymiz: aks holda pul tushgan, lekin obuna yoqilmagan bo'lib qolishi mumkin edi (yopilgan/bekor qilingan to'lovlarni reconcile tekshirmaydi). */
+const TEZ_RETRY_MS = [30_000, 120_000, 600_000];
+function settleTez(id: string, attempt: number): void {
+  if (!tzApi) return;
+  const p = db.prepare('SELECT * FROM payments WHERE id = ?').get(id) as PaymentRow | undefined;
+  if (!p || !p.hamyon_payment_id || !['pending', 'prepared', 'cancelled', 'expired'].includes(p.status)) return; // yakunlangan yoki topilmadi
+  const again = (why: string): void => {
+    if (attempt >= TEZ_RETRY_MS.length) { console.warn('[tezcheck] %s: %s, qayta urinishlar tugadi', id.slice(0, 12), why); return; }
+    setTimeout(() => settleTez(id, attempt + 1), TEZ_RETRY_MS[attempt]).unref?.();
+  };
+  void settleFromProvider(db, tzApi, p).then((st) => { if (st === null || st === 'pending') again(st ?? 'no-response'); })
+    .catch((e) => { console.error('[tezcheck] settle %s: %s', id.slice(0, 12), (e as Error).message); again('error'); });
+}
 /** Holat/bekor qilish/reconcile uchun: tz_ to'lovlar TezCheck'ka, qolganlari karta to'loviga. */
 const anyPayApi = withTezcheck(payApi, tzApi);
 const cardReady = (): boolean => !!hapi || ownLiveReady();
@@ -1710,12 +1727,14 @@ const httpServer = createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/me') { const tk = String(req.headers['x-token'] ?? ''); const e = entitlements(db, tk); const pid = byToken(db, tk).id; const xl = reqLang(req); if (/^(uz|en|ru|kk|ky|tg)$/.test(xl)) db.prepare('UPDATE players SET lang = ? WHERE id = ?').run(xl, pid); return send(res, 200, { ...e, ai: assessmentUsage(db, pid), taste: tasteView(db, pid), role: roleOf(db, pid), photo: (db.prepare('SELECT photo_url FROM players WHERE id = ?').get(pid) as { photo_url: string | null } | undefined)?.photo_url ?? null }); }
     if (req.method === 'POST' && url.pathname === '/api/pay/create') {
       if (!payReady()) throw new ApiError(503, 'To‘lov hali ulanmagan');
-      if (!isPrivateIp(ip)) { payByIp.check(ip); payByIp.fail(ip); }
+      if (!isPrivateIp(ip)) payByIp.check(ip);
       const b = await readJson(req);
       // Usul: o'quvchi tanlagani; tanlangan usul ulanmagan bo'lsa — ulanganiga
       const method = (b.method === 'tez' && tzApi) || (!cardOffered() && tzApi) ? 'tez' : 'card';
-      const created = await createPayment(db, method === 'tez' && tzApi ? tzApi : payApi, String(b.token ?? ''), String(b.track ?? ''), Number(b.days), Date.now(), process.env, method);
+      const t0 = Date.now();
+      const created = await createPayment(db, method === 'tez' && tzApi ? tzApi : payApi, String(b.token ?? ''), String(b.track ?? ''), Number(b.days), t0, process.env, method);
       const cid = (created as { id?: unknown }).id;
+      if (!isPrivateIp(ip) && typeof cid === 'string' && Number((db.prepare('SELECT created_at FROM payments WHERE id = ?').get(cid) as { created_at?: number } | undefined)?.created_at ?? 0) >= t0) payByIp.fail(ip);
       if (typeof cid === 'string') payNotice('started', cid);
       return send(res, 200, withHolder(created));
     }
@@ -1787,7 +1806,7 @@ const httpServer = createServer(async (req, res) => {
       if (act === 'test') return send(res, 200, { ok: true, test: true }); // sinov to'lovi — haqiqiy pul emas, tarif yoqilmaydi
       const p = /^[a-f0-9]{8,40}$/.test(ref) ? (db.prepare('SELECT * FROM payments WHERE id = ?').get(ref) as PaymentRow | undefined) : undefined;
       send(res, 200, { ok: true }); // 10 soniya ichida javob: holat TezCheck'dan qayta so'raladi (to'langan + live + summa mos bo'lsa yoqiladi)
-      if (p && p.hamyon_payment_id === `tz_${billId}`) void settleFromProvider(db, tzApi, p).catch((e) => console.error('[tezcheck]', (e as Error).message));
+      if (p && p.hamyon_payment_id === `tz_${billId}`) settleTez(p.id, 0);
       return;
     }
     // Admin akkaunti (rol 'admin') ham metodist rolini bera oladi

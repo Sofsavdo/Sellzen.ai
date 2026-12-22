@@ -158,6 +158,7 @@ export default function Speaking() {
       if (useAiNow && aiAsked < 4 && ex.turns.length > before && last && last.words >= 8 && step.wait === 'answer' && (step.part === 1 || step.part === 3)) {
         const r2 = await aiFollowup(last.q, last.text, personaLevel());
         if (sig.current.cancelled) return;
+        if (r2.closed) aiAsked = 4; // tarif yo'q yoki limit tugagan: har javobdan keyin bekorga kutmaymiz (jurnal: haftasiga ~680 ta 402)
         if (r2.question) { aiAsked += 1; ex.overrideQuestion(r2.question); step = { ...step, say: r2.question }; }
         // Aniq grammatik xato topilgan bo'lsa qoidaviy tuzatish qoladi, aks holda AI reaksiyasi
         if (r2.reaction && !(step.reaction && detectSlip(last.text))) step = { ...step, reaction: r2.reaction };

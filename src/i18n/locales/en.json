@@ -18078,5 +18078,11 @@
  "jarayonda": "in progress",
  "seriya tugadi": "series finished",
  "xato: {0}": "errors: {0}",
- "{0} Pul baribir tushganini aniq bilsangiz, obunani qo‘lda yoqing. Yoqilsinmi?": "{0} If you know for sure the money arrived anyway, turn the subscription on by hand. Turn it on?"
+ "{0} Pul baribir tushganini aniq bilsangiz, obunani qo‘lda yoqing. Yoqilsinmi?": "{0} If you know for sure the money arrived anyway, turn the subscription on by hand. Turn it on?",
+ "Juda ko‘p urinish. Bir soatdan keyin qayta urinib ko‘ring.": "Too many attempts. Please try again in an hour.",
+ "Tarifni tanlang — Click yoki Payme to‘lov sahifasi ochiladi. Summani tasdiqlang, obuna bir necha soniyada o‘zi yoqiladi.": "Choose a plan — the Click or Payme payment page opens. Confirm the amount and your subscription turns on by itself within a few seconds.",
+ "To‘lovdan keyin ilovaga qayting: tabrik oynasi chiqadi. Obuna yoqilmasa, chek rasmini adminga yuboring.": "After paying, come back to the app: a congratulations window appears. If the subscription doesn't turn on, send a photo of the receipt to the admin.",
+ "Yordamchi hozir band. Savolingizni qayta yuboring yoki adminga yozing.": "The assistant is busy right now. Send your question again or write to the admin.",
+ "To‘lovingiz tekshirilmoqda. To‘lagan bo‘lsangiz, obuna bir necha soniyada o‘zi yoqiladi.": "We're checking your payment. If you've paid, your subscription turns on by itself within a few seconds.",
+ "To‘lov sahifasini qayta ochish": "Open the payment page again"
 }

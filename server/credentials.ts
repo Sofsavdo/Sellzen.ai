@@ -43,12 +43,15 @@ export async function verifyPassword(pw: string, stored: string | null | undefin
 }
 
 // ---- Urinishlar cheklovi (xotirada: server qayta ishga tushsa nolga tushadi) ----
+/** Soatlik cheklovlar uchun xabar (ilgari hamma cheklovda «15 daqiqadan keyin» deyilardi, blok esa 1 soat turardi). */
+export const HOUR_MSG = 'Juda ko‘p urinish. Bir soatdan keyin qayta urinib ko‘ring.';
 export class AttemptLimiter {
   private m = new Map<string, number[]>();
-  constructor(private max = 5, private windowMs = 15 * 60_000) {}
+  /** msg — blok xabari (oyna 15 daqiqadan boshqa bo'lsa, vaqtni to'g'ri aytish uchun). */
+  constructor(private max = 5, private windowMs = 15 * 60_000, private msg = 'Juda ko‘p urinish. 15 daqiqadan keyin qayta urinib ko‘ring.') {}
   private recent(key: string, now: number): number[] { const a = (this.m.get(key) ?? []).filter((t) => now - t < this.windowMs); this.m.set(key, a); return a; }
   /** Bloklangan bo'lsa 429. */
-  check(key: string, now = Date.now()): void { if (this.recent(key, now).length >= this.max) throw new ApiError(429, 'Juda ko‘p urinish. 15 daqiqadan keyin qayta urinib ko‘ring.'); }
+  check(key: string, now = Date.now()): void { if (this.recent(key, now).length >= this.max) throw new ApiError(429, this.msg); }
   fail(key: string, now = Date.now()): void { this.recent(key, now).push(now); if (this.m.size > 20_000) for (const [k, v] of this.m) if (!v.some((t) => now - t < this.windowMs)) this.m.delete(k); }
   ok(key: string): void { this.m.delete(key); }
 }

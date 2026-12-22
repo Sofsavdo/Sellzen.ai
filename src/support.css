@@ -3,6 +3,8 @@
 .support-fab svg { width: 100%; height: 100%; }
 .support-fab { transition: transform .25s, opacity .25s; }
 .support-fab.tuck { transform: translateX(62%); opacity: .55; }
+/* Kunlik reja paneli (pastda «Keyingisi» / ✕) ochiq: tugma panel ustida turadi, uni to'smaydi */
+body.has-planrun .support-fab { bottom: calc(166px + env(safe-area-inset-bottom)); }
 @media (max-width: 700px) { .support-fab { width: 48px; height: 48px; right: 10px; } }
 .support-badge { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #e5384f; color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; }
 .support-online { position: absolute; right: 2px; bottom: 2px; width: 13px; height: 13px; border-radius: 50%; background: #22c55e; border: 2px solid #fff; }

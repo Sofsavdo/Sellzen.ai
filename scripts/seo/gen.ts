@@ -3,7 +3,7 @@
 // Ishlatish: npx tsx scripts/seo/gen.ts   (test: scripts/seo/gen.test.ts — fayllar kontent bilan mosligini tekshiradi)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { articleFiles, articleUrls } from './articles';
-import { LEGAL_DATE_X, LEGAL_UPDATED_X, PRIVACY_X, TERMS_X, type ExtraLang } from './legal-i18n';
+import { LEGAL_DATE_X, PRIVACY_DATE_X, LEGAL_UPDATED_X, PRIVACY_X, TERMS_X, type ExtraLang } from './legal-i18n';
 import { join } from 'node:path';
 import { LISTENING_TABLE, READING_ACADEMIC_TABLE, READING_GENERAL_TABLE } from '../../src/lib/band';
 import { UZ_MULTILEVEL } from '../../src/content/examFormats';
@@ -359,6 +359,8 @@ ${[...groups].map(([k, list]) => `<section class="card"><h2 style="margin-top:0"
 // ---- Huquqiy sahifalar: Maxfiylik siyosati va Foydalanish shartlari (reklama platformalari va foydalanuvchi uchun ochiq havola kerak) ----
 interface Sec { h: string; p?: string[]; ul?: string[] }
 const LEGAL_DATE = { uz: '2026-yil 4-dekabr', ru: '4 декабря 2026 г.' };
+// Maxfiylik siyosati 22-dekabrda yangilangan (server joylashuvi va zaxira haqidagi qator haqiqatga moslandi); shartlar — 4-dekabr
+const PRIVACY_DATE = { uz: '2026-yil 22-dekabr', ru: '22 декабря 2026 г.' };
 const secHtml = (secs: Sec[]) => secs.map((x) => `<section class="card"><h2 style="margin-top:0">${esc(x.h)}</h2>${(x.p ?? []).map((t) => `<p>${esc(t)}</p>`).join('')}${x.ul ? `<ul>${x.ul.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</section>`).join('\n');
 const LEGAL: Record<'privacy' | 'terms', Record<'uz' | 'ru', { title: string; desc: string; lead: string; secs: Sec[] }>> = {
   privacy: {
@@ -388,7 +390,7 @@ const LEGAL: Record<'privacy' | 'terms', Record<'uz' | 'ru', { title: string; de
           'Sun’iy intellekt va ovoz xizmatlari provayderlari — AI ustoz, baholash, nutqni tanish va ovoz sintezi uchun matn va ovoz.',
           'Telegram — kirish va xabarlar.',
           'Hamyon — to‘lovni qabul qilish.',
-          'Railway — hosting (serverlar Yevropada joylashgan), zaxira nusxalar xavfsiz omborda.',
+          'Railway — hosting (serverlar Singapurda joylashgan), ma’lumotlarning zaxira nusxasi har kuni olinadi.',
           'Qonun talab qilgan hollarda vakolatli organlarga.',
         ] },
         { h: '4. Saqlash muddati', p: ['Ma’lumotlar hisobingiz mavjud bo‘lguncha saqlanadi. Hisobni o‘chirsangiz, shaxsiy ma’lumotlaringiz (progress, natijalar, xotira, telefon, sessiyalar) o‘chiriladi; qonun talab qiladigan hisob-kitob yozuvlari (to‘lovlar) anonim holda kerakli muddatga saqlanib qolishi mumkin.'] },
@@ -425,7 +427,7 @@ const LEGAL: Record<'privacy' | 'terms', Record<'uz' | 'ru', { title: string; de
           'Провайдеры сервисов искусственного интеллекта и голоса — текст и голос для AI-наставника, оценивания, распознавания речи и синтеза голоса.',
           'Telegram — вход и сообщения.',
           'Hamyon — приём платежей.',
-          'Railway — хостинг (серверы в Европе), резервные копии в защищённом хранилище.',
+          'Railway — хостинг (серверы в Сингапуре), резервная копия данных создаётся ежедневно.',
           'Уполномоченные органы — в случаях, предусмотренных законом.',
         ] },
         { h: '4. Срок хранения', p: ['Данные хранятся, пока существует ваш аккаунт. Если вы удалите аккаунт, личные данные (прогресс, результаты, память наставника, телефон, сессии) будут удалены; учётные записи, которые обязаны храниться по закону (платежи), могут сохраняться в обезличенном виде необходимый срок.'] },
@@ -497,7 +499,7 @@ export const LEGAL_PATHS = {
 function legalPage(kind: 'privacy' | 'terms', lang: Lang): string {
   const c = lang === 'uz' || lang === 'ru' ? LEGAL[kind][lang] : (kind === 'privacy' ? PRIVACY_X : TERMS_X)[lang];
   const updated = lang === 'uz' ? 'Oxirgi yangilanish' : lang === 'ru' ? 'Последнее обновление' : LEGAL_UPDATED_X[lang];
-  const date = lang === 'uz' || lang === 'ru' ? LEGAL_DATE[lang] : LEGAL_DATE_X[lang];
+  const date = kind === 'privacy' ? (lang === 'uz' || lang === 'ru' ? PRIVACY_DATE[lang] : PRIVACY_DATE_X[lang]) : lang === 'uz' || lang === 'ru' ? LEGAL_DATE[lang] : LEGAL_DATE_X[lang];
   const body = `<h1>${esc(c.title)}</h1><p class="lead">${esc(c.lead)}</p><p class="muted">${updated}: ${date}</p>\n${secHtml(c.secs)}`;
   return layout({ slug: '', title: c.title, description: c.desc, body, lang, kind: 'page', langPaths: LEGAL_PATHS[kind] });
 }
@@ -536,7 +538,8 @@ export function generate(): Record<string, string> {
   const LEGAL_ISO = '2026-12-04';
   const CHANGED: Record<string, string> = { '/ru/vositalar/multilevel-bally': '2026-12-20', '/vositalar/multilevel-ball-hisoblash': '2026-12-20', '/vositalar/ielts-cefr-multilevel': '2026-12-20', ...Object.fromEntries(RU_NEW.map((p) => [pathOf('ru', p.slug), '2026-12-20'])), '/ru/vositalar/': '2026-12-20' };
   const legalUrls = new Set<string>(Object.values(LEGAL_PATHS).flatMap((v) => Object.values(v)));
-  const modOf = (u: string) => CHANGED[u] ?? (legalUrls.has(u) ? LEGAL_ISO : LASTMOD);
+  const privacyUrls = new Set<string>(Object.values(LEGAL_PATHS.privacy));
+  const modOf = (u: string) => CHANGED[u] ?? (privacyUrls.has(u) ? '2026-12-22' : legalUrls.has(u) ? LEGAL_ISO : LASTMOD);
   const urls = ['/', '/vositalar/', ...PAGES.map((p) => pathOf('uz', p.slug)), '/ru/vositalar/', ...RU_PAGES.map((p) => pathOf('ru', p.slug)), ...Object.values(LEGAL_PATHS).flatMap((v) => Object.values(v)), ...articleUrls()];
   files['sitemap.xml'] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${SITE}${u}</loc><lastmod>${modOf(u)}</lastmod>${u === '/' ? '<changefreq>weekly</changefreq><priority>1.0</priority>' : ''}</url>`).join('\n')}\n</urlset>\n`;
   for (const [p, h] of Object.entries(files)) { const l = PAGE_LANGS.find((x) => p.startsWith(`${x}/`)); if (l && p.endsWith('.html')) files[p] = withAppLang(h, l); }

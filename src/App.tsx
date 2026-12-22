@@ -1,5 +1,5 @@
 import { ArrowLeft, X } from 'lucide-react';
-import { Suspense, lazy, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { Gate } from './components/Gate';
 import { useHash } from './components/hooks';
 import { Footer } from './components/Footer';
@@ -10,6 +10,7 @@ import { Toasts } from './components/Toasts';
 import { sectionOf } from './components/nav';
 import { clearCourse } from './lib/courseFrom';
 import { authRoute, setupRoute } from './lib/setupGate';
+import { lazyPage } from './lib/lazyPage';
 import { getAccount, onAccountChange } from './lib/account';
 import { cloudVerified } from './lib/cloud';
 import { SubNav } from './components/SubNav';
@@ -65,25 +66,25 @@ import Login from './pages/Login';
 import { L } from './i18n';
 // Kam ishlatiladigan og'ir sahifalar alohida bo'laklarda (vite.config.ts manualChunks): xodimlar paneli, sertifikat
 // chizish + QR, IELTS kursi kontenti. Ular kerak bo'lganda yuklanadi — asosiy "app" bo'lagi kichrayadi.
-const Studio = lazy(() => import('./pages/Studio'));
-const Admin = lazy(() => import('./pages/Admin'));
-const Creator = lazy(() => import('./pages/Creator'));
-const Partners = lazy(() => import('./pages/Partners'));
-const ResetPassword = lazy(() => import('./pages/ResetPassword'));
-const Leads = lazy(() => import('./pages/Leads'));
-const IeltsCourse = lazy(() => import('./pages/IeltsCourse'));
-const SatCourse = lazy(() => import('./pages/SatCourse'));
-const CefrCourse = lazy(() => import('./pages/CefrCourse'));
-const FullCefr = lazy(() => import('./pages/FullCefr'));
-const CefrWriting = lazy(() => import('./pages/CefrWriting'));
-const CefrSpeaking = lazy(() => import('./pages/CefrSpeaking'));
-const FullSat = lazy(() => import('./pages/FullSat'));
-const MockCefr = lazy(() => import('./pages/MockExam').then((m) => ({ default: m.MockCefr })));
-const MockSat = lazy(() => import('./pages/MockExam').then((m) => ({ default: m.MockSat })));
-const Certificates = lazy(() => import('./pages/Certificates'));
-const Install = lazy(() => import('./pages/Install'));
-const Course = lazy(() => import('./pages/Course'));
-const CertificateVerify = lazy(() => import('./pages/CertificateVerify'));
+const Studio = lazyPage(() => import('./pages/Studio'));
+const Admin = lazyPage(() => import('./pages/Admin'));
+const Creator = lazyPage(() => import('./pages/Creator'));
+const Partners = lazyPage(() => import('./pages/Partners'));
+const ResetPassword = lazyPage(() => import('./pages/ResetPassword'));
+const Leads = lazyPage(() => import('./pages/Leads'));
+const IeltsCourse = lazyPage(() => import('./pages/IeltsCourse'));
+const SatCourse = lazyPage(() => import('./pages/SatCourse'));
+const CefrCourse = lazyPage(() => import('./pages/CefrCourse'));
+const FullCefr = lazyPage(() => import('./pages/FullCefr'));
+const CefrWriting = lazyPage(() => import('./pages/CefrWriting'));
+const CefrSpeaking = lazyPage(() => import('./pages/CefrSpeaking'));
+const FullSat = lazyPage(() => import('./pages/FullSat'));
+const MockCefr = lazyPage(() => import('./pages/MockExam').then((m) => m && { default: m.MockCefr }));
+const MockSat = lazyPage(() => import('./pages/MockExam').then((m) => m && { default: m.MockSat }));
+const Certificates = lazyPage(() => import('./pages/Certificates'));
+const Install = lazyPage(() => import('./pages/Install'));
+const Course = lazyPage(() => import('./pages/Course'));
+const CertificateVerify = lazyPage(() => import('./pages/CertificateVerify'));
 const Loading = () => <div className="page-loading" role="status" aria-label={L('Yuklanmoqda…')}><div className="card skel" /><div className="card skel" /></div>; // sahifa joyini egallaydi — footer sakramaydi
 
 const routes: Record<string, () => ReactNode> = {

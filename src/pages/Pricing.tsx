@@ -103,8 +103,14 @@ export default function Pricing() {
       <div className="card">
         <details className="fold"><summary>{L('To‘lov qanday ishlaydi')}</summary>
         <ul className="plain">
-          <li>{L('Ilova ko‘rsatgan karta raqamiga aynan ko‘rsatilgan summani o‘tkazing. Obuna o‘zi yoqiladi, hech narsa bosish shart emas.')}</li>
-          <li>{L('Obuna yoqilmasa, «To‘ladim, lekin yoqilmadi» tugmasini bosib, chek rasmini yuboring.')}</li>
+          {cfg?.methods?.tez && !cfg.methods.card ? <>
+            {/* Egasi, 2026-12-18: to'lov faqat TezCheck (Click/Payme sahifasi) — karta raqami va «To'ladim» tugmasi ko'rsatilmaydi */}
+            <li>{L('Tarifni tanlang — Click yoki Payme to‘lov sahifasi ochiladi. Summani tasdiqlang, obuna bir necha soniyada o‘zi yoqiladi.')}</li>
+            <li>{L('To‘lovdan keyin ilovaga qayting: tabrik oynasi chiqadi. Obuna yoqilmasa, chek rasmini adminga yuboring.')}</li>
+          </> : <>
+            <li>{L('Ilova ko‘rsatgan karta raqamiga aynan ko‘rsatilgan summani o‘tkazing. Obuna o‘zi yoqiladi, hech narsa bosish shart emas.')}</li>
+            <li>{L('Obuna yoqilmasa, «To‘ladim, lekin yoqilmadi» tugmasini bosib, chek rasmini yuboring.')}</li>
+          </>}
           <li>{L('Tushunmagan joyingiz bo‘lsa, adminga yozing:')} <AdminContact admin={cfg?.admin} /></li>
           <li>{L('Obuna avtomatik yangilanmaydi — muddat tugagach, xohlasangiz qayta to‘laysiz.')}</li>
           <li>{L('Obuna hisobingizga yoziladi: boshqa qurilmada ham shu hisob bilan kirasiz.')}</li>
